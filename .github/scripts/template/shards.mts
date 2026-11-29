@@ -1,5 +1,5 @@
 /**
- * Seconds each journey took on `blacksmith-4vcpu-ubuntu-2404`, keyed `<feature> › <id>`: run 46075268041. The first
+ * Seconds each journey took on `blacksmith-2vcpu-ubuntu-2404`, keyed `<feature> › <id>`: run 46075268041. The first
  * journey of a process also paid for the scaffold and the MongoDB container. A journey missing here fails to register.
  */
 export const JOURNEY_SECONDS = {
