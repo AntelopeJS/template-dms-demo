@@ -68,7 +68,9 @@ class CreationTimeIfMissing extends AutoDateModifier {
     object: Parameters<AutoDateModifier["insert"]>[0],
     field: string,
   ): void {
-    object[field] ??= new Date(helioNow());
+    if (Object.getOwnPropertyDescriptor(object, field) === undefined) {
+      object[field] = new Date(helioNow());
+    }
   }
 }
 
