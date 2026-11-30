@@ -177,7 +177,7 @@ function relink(source: string, copy: string): void {
   }
 }
 
-/** What a journey drives the scaffolded project through: commands, HTTP, the run's MongoDB and started apps. */
+/** What a journey drives the scaffolded project through: commands, HTTP, the run's PostgreSQL and started apps. */
 export class JourneyContext {
   readonly work: string;
   readonly home: string;
@@ -215,7 +215,8 @@ export class JourneyContext {
       XDG_CONFIG_HOME: join(this.home, ".config"),
       npm_config_cache: join(SHARED_CACHE, "npm"),
       GIT_CONFIG_NOSYSTEM: "1",
-      MONGODB_URL: "mongodb://127.0.0.1:9",
+      DATABASE_URL:
+        "postgres://postgres:postgres@127.0.0.1:9/template_dms_demo",
       ...extra,
     };
   }
@@ -333,17 +334,20 @@ export class JourneyContext {
     return failed.length === 0;
   }
 
-  /** The connection string of the run's MongoDB, emptied before each journey. */
-  get mongoUrl(): string {
-    return this.run.mongoUrl;
+  /** The connection string of `database` on the run's PostgreSQL, which holds no database but `postgres` before each journey. */
+  databaseUrl(database: string): string {
+    return `${this.run.databaseUrl}/${database}`;
   }
 
-  /** Runs `mongosh` with `args` inside the run's MongoDB container. */
-  mongosh(name: string, args: string[]): Promise<CommandResult> {
+  /** Runs `psql` with `args` inside the run's PostgreSQL container, as its `postgres` role. */
+  psql(name: string, args: string[]): Promise<CommandResult> {
     return this.command(name, "docker", [
       "exec",
-      this.run.mongoContainer,
-      "mongosh",
+      this.run.postgresContainer,
+      "psql",
+      "-U",
+      "postgres",
+      "-X",
       ...args,
     ]);
   }

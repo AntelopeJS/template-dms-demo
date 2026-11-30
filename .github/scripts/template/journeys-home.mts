@@ -6,8 +6,9 @@ import { items, pick, text, type Json } from "./json.mts";
 import {
   call,
   createOwner,
-  demoCollection,
-  mongo,
+  DEMO_SCHEMA,
+  literal,
+  query,
   scaffolded,
   startBackend,
   type Backend,
@@ -201,10 +202,10 @@ async function checkFigures(
       counted.find((item) => pick(item, "id") === id),
       "value",
     );
-  const stored = await mongo(
+  const stored = await query(
     context,
-    "mongosh lists the demo collections",
-    `db.getCollectionNames().filter((name) => name.startsWith("${demoCollection("helio_")}")).length`,
+    "psql counts the demo tables",
+    `(select count(*) from information_schema.tables where table_schema = ${literal(DEMO_SCHEMA)} and table_name like 'helio\\_%')`,
   );
   const listing = await listingControllers(context, backend, owner, project);
   const menuPages = declaredMenuPages(project);
@@ -225,7 +226,7 @@ async function checkFigures(
       menuPages,
     ),
     equal(
-      "the collections figure is the number of Helio collections in MongoDB",
+      "the collections figure is the number of Helio tables in PostgreSQL",
       value("collections") ?? null,
       stored.value,
     ),

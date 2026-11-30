@@ -14,10 +14,12 @@ import {
 import { isNumber, parseJson, pick, text, type Json } from "./json.mts";
 import { journeyProcesses, running, withDescendants } from "./processes.mts";
 
-/** The database `antelope.config.ts` names when `MONGODB_DATABASE` is unset. */
+/** The database `antelope.config.ts` names when `DATABASE_URL` is unset. */
 export const DATABASE = "template_dms_demo";
-/** The databases MongoDB holds before anything writes to it. */
-const SYSTEM_DATABASES = ["admin", "config", "local"];
+/** The databases PostgreSQL holds before anything writes to it. */
+const SYSTEM_DATABASES = ["postgres", "template0", "template1"];
+/** The PostgreSQL schema the template's own tables live in. */
+export const DEMO_SCHEMA = "template-dms-demo";
 /** A password the README's policy accepts. */
 export const PASSWORD = "Verify1!pass";
 const API_ATTEMPTS = 120;
@@ -25,9 +27,14 @@ const POLL_MS = 500;
 const STOP_MS = 30_000;
 const SIGNAL_MS = 5000;
 
-/** The collection a table of the template's own schema is stored in. */
-export function demoCollection(table: string): string {
-  return `template-dms-demo__${table}`;
+/** The SQL name of a table of the template's own schema. */
+export function demoTable(table: string): string {
+  return `"${DEMO_SCHEMA}"."${table}"`;
+}
+
+/** An SQL string literal holding `value`. */
+export function literal(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
 }
 
 /**
@@ -100,8 +107,8 @@ export async function waitForApi(
 }
 
 /**
- * Starts the backend as `pnpm dev` does (`ajs project dev --watch`), with `MONGODB_URL` pointing at the run's
- * MongoDB as the README's optional `.env` would, and waits for the onboarding line and the API.
+ * Starts the backend as `pnpm dev` does (`ajs project dev --watch`), with `DATABASE_URL` pointing at the run's
+ * PostgreSQL as the README's optional `.env` would, and waits for the onboarding line and the API.
  */
 export async function startBackend(
   context: JourneyContext,
@@ -110,7 +117,7 @@ export async function startBackend(
 ): Promise<Backend> {
   const app = await context.dev("ajs project dev --watch", project, {
     args: ["--watch", ...(options.args ?? [])],
-    env: { MONGODB_URL: context.mongoUrl, ...options.env },
+    env: { DATABASE_URL: context.databaseUrl(DATABASE), ...options.env },
   });
   const line = ONBOARDING_LINE.exec(outputOf(app));
   const api = devOrigin(project);
@@ -243,36 +250,49 @@ export async function createOwner(
   return { email, token };
 }
 
-/** Reads the run's MongoDB through its own shell: `expression` runs against `database` and its JSON comes back. */
-export async function mongo(
+/** Reads the run's PostgreSQL through `psql`: `expression` is an SQL expression evaluated in `database`, and its JSON comes back. */
+export async function query(
   context: JourneyContext,
   name: string,
   expression: string,
   database = DATABASE,
 ): Promise<{ step: string; value: Json }> {
-  const read = await context.mongosh(name, [
-    "--quiet",
+  const read = await context.psql(name, [
+    "-d",
     database,
-    "--eval",
-    `JSON.stringify(${expression})`,
+    "-Atqc",
+    `select to_json(${expression})`,
   ]);
   return { step: read.step, value: parseJson(read.stdout.trim()) };
 }
 
-/** The databases the run's MongoDB holds besides its own. */
+/** The databases the run's PostgreSQL holds besides its own. */
 export async function databases(
   context: JourneyContext,
   name: string,
 ): Promise<{ step: string; names: Json }> {
-  const read = await mongo(
+  const read = await query(
     context,
     name,
-    "db.adminCommand({ listDatabases: 1 }).databases.map((entry) => entry.name).sort()",
+    "(select coalesce(json_agg(datname order by datname collate \"C\"), '[]') from pg_database)",
   );
   const names = Array.isArray(read.value)
     ? read.value.filter((entry) => !SYSTEM_DATABASES.includes(text(entry)))
     : read.value;
   return { step: read.step, names };
+}
+
+/** Creates `database` in the run's PostgreSQL, which `@antelopejs/postgres` expects to exist. */
+export async function createDatabase(
+  context: JourneyContext,
+  name: string,
+  database: string,
+): Promise<void> {
+  const created = await context.psql(name, [
+    "-c",
+    `create database "${database}"`,
+  ]);
+  context.expect(created.step, [exitIs(created, 0)], { critical: true });
 }
 
 /** A long-running command started in its own process group, outside the harness, the file its output goes to, and the journey's processes that were already running when it started. */

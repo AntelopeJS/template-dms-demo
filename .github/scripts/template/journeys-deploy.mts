@@ -16,6 +16,7 @@ import {
   alive,
   call,
   createOwner,
+  DATABASE,
   logOf,
   scaffolded,
   startDetached,
@@ -121,7 +122,10 @@ const productionEnv: Journey = {
     const project = await scaffolded(context);
     const port = await freePort();
     onPort(context, project, port);
-    const base = { MONGODB_URL: context.mongoUrl, HELIO_SIMULATORS: "off" };
+    const base = {
+      DATABASE_URL: context.databaseUrl(DATABASE),
+      HELIO_SIMULATORS: "off",
+    };
     for (const missing of REQUIRED)
       await refusedWithout(context, project, base, missing);
     const env = { ...base, ...PRODUCTION };
