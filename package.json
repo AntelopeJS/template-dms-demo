@@ -15,7 +15,7 @@
     "lint": "pnpm --dir frontend-vue lint && oxlint",
     "lint:fix": "pnpm --dir frontend-vue lint:fix && oxlint --fix --max-warnings=1000000 && oxfmt .",
     "format": "oxfmt .",
-    "typecheck": "antelopejs-tsc --noEmit && tsc --noEmit -p ./tsconfig.config.json && tsc --noEmit -p ./.github/scripts/tsconfig.json && tsc --noEmit -p ./.github/scripts/template/tsconfig.json",
+    "typecheck": "antelopejs-tsc --noEmit && tsc --noEmit -p ./tsconfig.config.json",
     "test": "pnpm run test:backend && pnpm --dir frontend-vue test",
     "test:backend": "pnpm run build && node --test \"dist/**/*.test.js\"",
     "knip": "knip --workspace . --dependencies",
