@@ -117,7 +117,7 @@ async function checkStoredSchema(context: JourneyContext): Promise<void> {
   const fields = await query(
     context,
     "psql lists the fields of the stored customers",
-    `(select coalesce(json_agg(field order by field collate "C"), '[]') from (select column_name::text as field from information_schema.columns where table_schema = ${literal(DEMO_SCHEMA)} and table_name = 'helio_customers' and column_name <> '_extra' union select jsonb_object_keys(_extra) from ${CUSTOMERS}) as fields)`,
+    `(select coalesce(json_agg(field order by field collate "C"), '[]') from (select jsonb_object_keys(jsonb_strip_nulls(to_jsonb(customer) - '_extra')) as field from ${CUSTOMERS} as customer union select jsonb_object_keys(_extra) from ${CUSTOMERS}) as fields)`,
   );
   context.expect(fields.step, [
     equal(
