@@ -86,7 +86,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.25.5",
+        version: "0.25.6",
       },
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
@@ -132,7 +132,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-saas",
-        version: "0.16.0",
+        version: "0.16.1",
       },
       config: {
         stripe: {
@@ -146,7 +146,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-assistant",
-        version: "0.4.0",
+        version: "0.4.1",
       },
       config: {
         /** The sidecar runs on this host, so it reaches the API over loopback. */
@@ -167,7 +167,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-media",
-        version: "0.9.2",
+        version: "0.9.3",
       },
     },
     "dms-marketing": {
