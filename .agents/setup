@@ -4,7 +4,8 @@ set -euo pipefail
 readonly NODE_VERSION="24.21.0"
 readonly NODE_ARCHIVE_SHA256="fd8e59d5a511510f6a298afb548f18c7d2b1be404d8b4a27d94fbe49f56cb2d6"
 readonly NODE_MAJOR="24"
-readonly MONGODB_MAJOR="8.0"
+readonly POSTGRES_MAJOR="17"
+readonly POSTGRES_DATABASE="template_dms_demo"
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PNPM_VERSION="$(sed -n 's/^  "packageManager": "pnpm@\([^"+]*\).*/\1/p' "$repo_root/package.json")"
@@ -66,9 +67,9 @@ configure_pnpm() {
   fi
 }
 
-install_mongodb() {
-  if command -v mongod >/dev/null 2>&1; then
-    mongod --version | sed -n '1p'
+install_postgres() {
+  if command -v psql >/dev/null 2>&1 && [[ -d "/usr/lib/postgresql/$POSTGRES_MAJOR" ]]; then
+    "/usr/lib/postgresql/$POSTGRES_MAJOR/bin/postgres" --version
     return
   fi
 
@@ -85,37 +86,45 @@ install_mongodb() {
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl gnupg
   fi
 
-  local keyring="/usr/share/keyrings/mongodb-server-$MONGODB_MAJOR.gpg"
+  local keyring="/usr/share/keyrings/postgresql.gpg"
   if [[ ! -f "$keyring" ]]; then
-    curl -fsSL "https://www.mongodb.org/static/pgp/server-$MONGODB_MAJOR.asc" \
-      | gpg --batch --dearmor --output "$tmp_dir/mongodb.gpg"
-    sudo install -m 0644 "$tmp_dir/mongodb.gpg" "$keyring"
+    curl -fsSL "https://www.postgresql.org/media/keys/ACCC4CF8.asc" \
+      | gpg --batch --dearmor --output "$tmp_dir/postgresql.gpg"
+    sudo install -m 0644 "$tmp_dir/postgresql.gpg" "$keyring"
   fi
 
-  local repo_file="/etc/apt/sources.list.d/mongodb-org-$MONGODB_MAJOR.list"
-  local repo_line="deb [ arch=amd64,arm64 signed-by=$keyring ] https://repo.mongodb.org/apt/debian bookworm/mongodb-org/$MONGODB_MAJOR main"
+  local codename
+  codename="$(. /etc/os-release && printf '%s' "$VERSION_CODENAME")"
+  local repo_file="/etc/apt/sources.list.d/pgdg.list"
+  local repo_line="deb [ signed-by=$keyring ] https://apt.postgresql.org/pub/repos/apt $codename-pgdg main"
   if [[ ! -f "$repo_file" ]] || ! grep -Fqx "$repo_line" "$repo_file"; then
     printf '%s\n' "$repo_line" | sudo tee "$repo_file" >/dev/null
   fi
 
   sudo apt-get update
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y mongodb-org
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "postgresql-$POSTGRES_MAJOR"
 }
 
-start_mongodb() {
-  sudo systemctl enable --now mongod >/dev/null
+start_postgres() {
+  sudo systemctl enable --now postgresql >/dev/null
 
   local attempt
-  for attempt in {1..10}; do
-    if mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' 2>/dev/null | grep -Fxq "1"; then
-      echo "MongoDB is ready"
-      return
+  for attempt in {1..20}; do
+    if pg_isready -h 127.0.0.1 -q; then
+      break
     fi
     sleep 0.5
   done
+  if ! pg_isready -h 127.0.0.1 -q; then
+    echo "PostgreSQL did not become ready" >&2
+    return 1
+  fi
 
-  echo "MongoDB did not become ready" >&2
-  return 1
+  sudo -u postgres psql -v ON_ERROR_STOP=1 -Atqc "alter role postgres with password 'postgres'"
+  if [[ "$(sudo -u postgres psql -Atqc "select 1 from pg_database where datname = '$POSTGRES_DATABASE'")" != "1" ]]; then
+    sudo -u postgres createdb "$POSTGRES_DATABASE"
+  fi
+  PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DATABASE" -Atqc "select 'PostgreSQL is ready'"
 }
 
 install_dependencies() (
@@ -153,8 +162,8 @@ if ! node_is_compatible; then
 fi
 
 run_step "Configure pnpm $PNPM_VERSION" configure_pnpm
-run_step "Install MongoDB $MONGODB_MAJOR" install_mongodb
-run_step "Start MongoDB" start_mongodb
+run_step "Install PostgreSQL $POSTGRES_MAJOR" install_postgres
+run_step "Start PostgreSQL" start_postgres
 run_step "Install dependencies" install_dependencies
 run_step "Verify AntelopeJS CLI matches pnpm-lock.yaml" verify_antelope_cli
 run_step "Build project" build_project

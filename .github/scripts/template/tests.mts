@@ -2,24 +2,45 @@ import { execFileSync } from "node:child_process";
 import { describe, test } from "node:test";
 
 import { JourneyAbort, JourneyContext, type Journey } from "./harness.mts";
-import { currentRun } from "./run.mts";
+import { DATABASE } from "./project.mts";
+import { currentRun, type Run } from "./run.mts";
 import { inShard, parseShard } from "./shards.mts";
 
 const JOURNEY_TIMEOUT_MS = 2_400_000;
 const shard = parseShard(process.env.ANTELOPEJS_CI_SHARD);
-const MONGO_RESET =
-  "db.getMongo().getDBNames().filter((name) => !['admin', 'config', 'local'].includes(name)).forEach((name) => db.getSiblingDB(name).dropDatabase())";
+function psql(run: Run, args: string[]): string {
+  return execFileSync(
+    "docker",
+    [
+      "exec",
+      run.postgresContainer,
+      "psql",
+      "-U",
+      "postgres",
+      "-X",
+      "-Atq",
+      ...args,
+    ],
+    { encoding: "utf8" },
+  );
+}
+
+/** Drops every database a journey made and recreates the default one, which `@antelopejs/postgres` does not create. */
+function resetDatabases(run: Run): void {
+  const names = psql(run, [
+    "-c",
+    "select datname from pg_database where datname not in ('postgres', 'template0', 'template1')",
+  ])
+    .split("\n")
+    .filter((name) => name !== "");
+  for (const name of names)
+    psql(run, ["-c", `drop database "${name}" with (force)`]);
+  psql(run, ["-c", `create database "${DATABASE}"`]);
+}
 
 async function runJourney(feature: string, id: string, journey: Journey) {
   const run = await currentRun();
-  execFileSync("docker", [
-    "exec",
-    run.mongoContainer,
-    "mongosh",
-    "--quiet",
-    "--eval",
-    MONGO_RESET,
-  ]);
+  resetDatabases(run);
   const context = new JourneyContext(run, feature, id);
   try {
     await journey.run(context);

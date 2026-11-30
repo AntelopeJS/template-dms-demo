@@ -9,12 +9,13 @@ import {
 import { isNumber, items, pick, text } from "./json.mts";
 import {
   call,
+  createDatabase,
   createOwner,
   databases,
   DATABASE,
-  demoCollection,
-  mongo,
+  DEMO_SCHEMA,
   PASSWORD,
+  query,
   scaffolded,
   startBackend,
   type Backend,
@@ -25,9 +26,9 @@ const OWNER = "owner@example.com";
 const MAPPED = "verify_mapped";
 const scaffoldDev: Journey = {
   title:
-    "a project scaffolded from the template installs, starts with `ajs project dev --watch` against the run's MongoDB until it prints the onboarding address, and Ctrl+C exits 130 and frees the API port (the pack's `scaffold-dev` with `MONGODB_URL` set, which a DMS needs)",
+    "a project scaffolded from the template installs, starts with `ajs project dev --watch` against the run's PostgreSQL until it prints the onboarding address, and Ctrl+C exits 130 and frees the API port (the pack's `scaffold-dev` with `DATABASE_URL` set, which a DMS needs)",
   entryPoint:
-    '`ajs project init --template "DMS Demo"`, `pnpm install`, then `ajs project dev --watch` (what `pnpm dev` runs) with `MONGODB_URL` set as the README\'s optional `.env` does',
+    '`ajs project init --template "DMS Demo"`, `pnpm install`, then `ajs project dev --watch` (what `pnpm dev` runs) with `DATABASE_URL` set as the README\'s optional `.env` does',
   async run(context) {
     const project = await scaffolded(context);
     const backend = await startBackend(context, project);
@@ -44,10 +45,10 @@ async function usersCount(
   context: JourneyContext,
   name: string,
 ): Promise<number> {
-  const read = await mongo(
+  const read = await query(
     context,
     name,
-    `db.getCollection("dms-core__users").countDocuments()`,
+    `(select count(*) from "dms-core".users)`,
   );
   return isNumber(read.value) ? read.value : -1;
 }
@@ -112,13 +113,13 @@ async function checkRefusedRegistrations(
     equal("a # is not a special character of the policy", hash.status, 400),
     equal(
       "no refused request created a user",
-      await usersCount(context, "mongosh counts the users"),
+      await usersCount(context, "psql counts the users"),
       0,
     ),
   ]);
 }
 
-/** The printed token creates the owner once; the owner logs in and MongoDB keeps only a hash of the password. */
+/** The printed token creates the owner once; the owner logs in and PostgreSQL keeps only a hash of the password. */
 async function checkOwner(
   context: JourneyContext,
   backend: Backend,
@@ -163,10 +164,10 @@ async function checkOwner(
     "/api/auth/login",
     { body: { email: OWNER, password: "Wrong1!pass" } },
   );
-  const stored = await mongo(
+  const stored = await query(
     context,
-    "mongosh reads the owner",
-    `db.getCollection("dms-core__users").find().toArray()`,
+    "psql reads the owner",
+    `(select coalesce(json_agg(to_jsonb(users)), '[]') from "dms-core".users)`,
   );
   context.expect(stored.step, [
     equal("a second owner is a 400", again.status, 400),
@@ -187,7 +188,7 @@ async function checkOwner(
     equal("the profile without a token is a 401", anonymous.status, 401),
     equal("a wrong password is a 401", wrong.status, 401),
     equal(
-      "MongoDB holds the one owner, without the password in clear",
+      "PostgreSQL holds the one owner, without the password in clear",
       [
         items(stored.value).length,
         pick(stored.value, 0, "email") ?? null,
@@ -211,9 +212,8 @@ const onboarding: Journey = {
   },
 };
 
-const COLLECTIONS = "db.getCollectionNames().sort()";
-const PLANS =
-  'db.getCollection("dms-core__plans").find().toArray().map((plan) => [plan.slug, plan.isPublic]).sort()';
+const TABLES = `(select coalesce(json_agg(table_schema || '.' || table_name order by table_schema collate "C", table_name collate "C"), '[]') from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema'))`;
+const PLANS = `(select coalesce(json_agg(json_build_array(slug, "isPublic") order by slug collate "C"), '[]') from "dms-core".plans)`;
 /** The plans Helio's first write provisions: four on sale and the hidden internal one. */
 const PROVISIONED_PLANS = [
   ["business", true],
@@ -225,96 +225,96 @@ const PROVISIONED_PLANS = [
 
 const databaseMapping: Journey = {
   title:
-    "with only `MONGODB_URL` set, the DMS and Helio write every collection into the `template_dms_demo` database the README names and no other; with `MONGODB_DATABASE` set, the next start writes into that database and leaves the default one as it was",
+    "with `DATABASE_URL` naming another database, the DMS and Helio write every table into it and none into the `template_dms_demo` database the README names; the next start with the default `DATABASE_URL` writes the same tables into `template_dms_demo` and leaves the other database as it was",
   entryPoint:
-    "`pnpm dev` with `MONGODB_URL`, then again with `MONGODB_DATABASE`, the variables the README's Environment table maps",
+    "`pnpm dev` with `DATABASE_URL` naming another database, then again with the README's default `DATABASE_URL`, the variable its Environment table maps",
   async run(context) {
     const project = await scaffolded(context);
+    await createDatabase(context, `psql creates ${MAPPED}`, MAPPED);
     const first = await startBackend(context, project, {
-      env: { HELIO_SIMULATORS: "off" },
+      env: {
+        HELIO_SIMULATORS: "off",
+        DATABASE_URL: context.databaseUrl(MAPPED),
+      },
     });
     await provisioned(
       context,
-      "mongosh reads the provisioning of the default tenant",
+      "psql reads the provisioning of the configured database",
+      MAPPED,
     );
-    const created = await databases(context, "mongosh lists the databases");
-    const plans = await mongo(
+    const mappedPlans = await query(
       context,
-      `mongosh lists the plans of ${DATABASE}`,
+      `psql lists the plans of ${MAPPED}`,
       PLANS,
+      MAPPED,
     );
-    const written = await mongo(
+    const mapped = await query(
       context,
-      `mongosh lists the collections of ${DATABASE}`,
-      COLLECTIONS,
+      `psql lists the tables of ${MAPPED}`,
+      TABLES,
+      MAPPED,
     );
-    const names = items(written.value).map((name) => text(name));
-    context.expect(written.step, [
+    const left = await query(
+      context,
+      `psql lists the tables of ${DATABASE}`,
+      TABLES,
+    );
+    const names = items(mapped.value).map((name) => text(name));
+    context.expect(left.step, [
       equal(
         "the first write provisioned the plans, the internal one hidden",
-        plans.value,
-        PROVISIONED_PLANS,
-      ),
-      equal(
-        "the only database the start created is the default one",
-        created.names,
-        [DATABASE],
-      ),
-      equal(
-        "the DMS users and Helio customers are in it",
-        ["dms-core__users", demoCollection("helio_customers")].filter(
-          (name) => !names.includes(name),
-        ),
-        [],
-      ),
-    ]);
-    const stopped = await context.stop("Ctrl+C", first.app);
-    context.expect(stopped.step, [interrupted(stopped)], { critical: true });
-    await startBackend(context, project, {
-      env: { HELIO_SIMULATORS: "off", MONGODB_DATABASE: MAPPED },
-    });
-    await provisioned(
-      context,
-      "mongosh reads the provisioning of the configured database",
-      MAPPED,
-    );
-    const mappedPlans = await mongo(
-      context,
-      `mongosh lists the plans of ${MAPPED}`,
-      PLANS,
-      MAPPED,
-    );
-    const both = await databases(context, "mongosh lists the databases again");
-    const mapped = await mongo(
-      context,
-      `mongosh lists the collections of ${MAPPED}`,
-      COLLECTIONS,
-      MAPPED,
-    );
-    const kept = await mongo(
-      context,
-      `mongosh lists the collections of ${DATABASE} again`,
-      COLLECTIONS,
-    );
-    context.expect(kept.step, [
-      equal("the second start created the configured database", both.names, [
-        DATABASE,
-        MAPPED,
-      ]),
-      equal(
-        "its first write provisioned the same plans",
         mappedPlans.value,
         PROVISIONED_PLANS,
       ),
       equal(
-        "it holds the same collections as the default one",
-        mapped.value,
-        written.value,
+        "the DMS users and Helio customers are in the configured database",
+        ["dms-core.users", `${DEMO_SCHEMA}.helio_customers`].filter(
+          (name) => !names.includes(name),
+        ),
+        [],
+      ),
+      equal("the default database holds no table", left.value, []),
+    ]);
+    const stopped = await context.stop("Ctrl+C", first.app);
+    context.expect(stopped.step, [interrupted(stopped)], { critical: true });
+    await startBackend(context, project, { env: { HELIO_SIMULATORS: "off" } });
+    await provisioned(
+      context,
+      "psql reads the provisioning of the default tenant",
+    );
+    const plans = await query(
+      context,
+      `psql lists the plans of ${DATABASE}`,
+      PLANS,
+    );
+    const written = await query(
+      context,
+      `psql lists the tables of ${DATABASE} again`,
+      TABLES,
+    );
+    const kept = await query(
+      context,
+      `psql lists the tables of ${MAPPED} again`,
+      TABLES,
+      MAPPED,
+    );
+    const both = await databases(context, "psql lists the databases");
+    context.expect(kept.step, [
+      equal("only the two databases exist", both.names, [DATABASE, MAPPED]),
+      equal(
+        "the default database's first write provisioned the same plans",
+        plans.value,
+        PROVISIONED_PLANS,
       ),
       equal(
-        "the default database kept its collections",
-        kept.value,
+        "it holds the same tables as the configured one",
         written.value,
+        mapped.value,
+      ),
+      equal(
+        "the configured database kept its tables",
+        kept.value,
+        mapped.value,
       ),
     ]);
   },
