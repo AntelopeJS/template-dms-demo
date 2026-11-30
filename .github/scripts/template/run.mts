@@ -148,7 +148,7 @@ async function startPostgres(container: string): Promise<string> {
     "--name",
     container,
     "-e",
-    "POSTGRES_PASSWORD=postgres",
+    "POSTGRES_HOST_AUTH_METHOD=trust",
     "-p",
     "127.0.0.1::5432",
     POSTGRES_IMAGE,
@@ -162,7 +162,7 @@ async function startPostgres(container: string): Promise<string> {
   if (!postgresAnswers(container))
     throw new Error(`${POSTGRES_IMAGE} did not answer in ${container}`);
   const published = docker(["port", container, "5432/tcp"]).split("\n")[0];
-  return `postgres://postgres:postgres@${published}`;
+  return `postgres://postgres@${published}`;
 }
 
 /** The pnpm store and npm cache the journeys share across their own HOMEs, outside every run so a later run reuses them. */

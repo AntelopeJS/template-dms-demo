@@ -120,11 +120,16 @@ start_postgres() {
     return 1
   fi
 
-  sudo -u postgres psql -v ON_ERROR_STOP=1 -Atqc "alter role postgres with password 'postgres'"
+  local hba_file trust_line="host all postgres 127.0.0.1/32 trust"
+  hba_file="$(sudo -u postgres psql -Atqc "show hba_file")"
+  if ! sudo grep -Fqx "$trust_line" "$hba_file"; then
+    sudo sed -i "1i $trust_line" "$hba_file"
+    sudo -u postgres psql -Atqc "select pg_reload_conf()" >/dev/null
+  fi
   if [[ "$(sudo -u postgres psql -Atqc "select 1 from pg_database where datname = '$POSTGRES_DATABASE'")" != "1" ]]; then
     sudo -u postgres createdb "$POSTGRES_DATABASE"
   fi
-  PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DATABASE" -Atqc "select 'PostgreSQL is ready'"
+  psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DATABASE" -Atqc "select 'PostgreSQL is ready'"
 }
 
 install_dependencies() (

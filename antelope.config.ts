@@ -205,7 +205,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-antelope-cloud",
-        version: "0.1.2",
+        version: "0.1.1",
       },
       config: {
         repositoryPath: __dirname,
@@ -219,7 +219,7 @@ export default defineConfig({
         version: "0.4.6",
       },
       config: {
-        url: "postgres://postgres:postgres@localhost:5432/template_dms_demo",
+        url: "postgres://postgres@localhost:5432/template_dms_demo",
       },
     },
     "auth-jwt": {

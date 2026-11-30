@@ -215,8 +215,7 @@ export class JourneyContext {
       XDG_CONFIG_HOME: join(this.home, ".config"),
       npm_config_cache: join(SHARED_CACHE, "npm"),
       GIT_CONFIG_NOSYSTEM: "1",
-      DATABASE_URL:
-        "postgres://postgres:postgres@127.0.0.1:9/template_dms_demo",
+      DATABASE_URL: "postgres://postgres@127.0.0.1:9/template_dms_demo",
       ...extra,
     };
   }
