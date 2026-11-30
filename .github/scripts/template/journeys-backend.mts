@@ -174,6 +174,35 @@ async function checkStoredCustomers(
   return text(items(stored.value)[0]);
 }
 
+/** The rows the Projects page asks for on its first load, how long the list may take, and how long to wait for a hung one. */
+const PROJECTS_PAGE = { limit: 25, maxSeconds: 2, giveUpSeconds: 30 };
+
+async function checkProjectsList(
+  context: JourneyContext,
+  backend: Backend,
+  owner: Owner,
+): Promise<void> {
+  const listed = await call(
+    context,
+    backend,
+    "the projects list the Projects page loads",
+    `/api/helio/projects/list?limit=${PROJECTS_PAGE.limit}`,
+    { token: owner.token, maxSeconds: PROJECTS_PAGE.giveUpSeconds },
+  );
+  context.expect(listed.step, [
+    equal(
+      `the projects list answers 200 with its first ${PROJECTS_PAGE.limit} rows`,
+      [listed.status, items(pick(listed.body, "results")).length],
+      [200, PROJECTS_PAGE.limit],
+    ),
+    equal(
+      `the projects list answers within ${PROJECTS_PAGE.maxSeconds} s (took ${listed.seconds} s)`,
+      listed.seconds < PROJECTS_PAGE.maxSeconds,
+      true,
+    ),
+  ]);
+}
+
 async function checkGuards(
   context: JourneyContext,
   backend: Backend,
@@ -307,9 +336,9 @@ async function checkCustomerWrites(
 
 const helioData: Journey = {
   title:
-    "Helio's tables live in the `template-dms-demo` schema's `helio_*` tables the template names, and its customers hold the fields `Customer` declares: the list answers every stored row, the guarded routes refuse a request without a token, a business needs a valid VAT number, and only an archived customer can be deleted",
+    "Helio's tables live in the `template-dms-demo` schema's `helio_*` tables the template names, and its customers hold the fields `Customer` declares: the list answers every stored row, the Projects page's first 25 projects answer within 2 s, the guarded routes refuse a request without a token, a business needs a valid VAT number, and only an archived customer can be deleted",
   entryPoint:
-    "`/api/helio/customers/list`, `new`, `archive` and `delete`, and the guarded `/api/helio/crm`, `/api/helio/project-detail` and `/api/helio/dashboard` routes, which the pages of the dashboard call",
+    "`/api/helio/customers/list`, `new`, `archive` and `delete`, `/api/helio/projects/list`, and the guarded `/api/helio/crm`, `/api/helio/project-detail` and `/api/helio/dashboard` routes, which the pages of the dashboard call",
   async run(context) {
     const project = await scaffolded(context);
     const backend = await startBackend(context, project, {
@@ -319,6 +348,7 @@ const helioData: Journey = {
     const owner = await createOwner(context, backend);
     await checkStoredSchema(context);
     const customerId = await checkStoredCustomers(context, backend, owner);
+    await checkProjectsList(context, backend, owner);
     await checkGuards(context, backend, owner, customerId);
     await checkCustomerWrites(context, backend, owner);
   },

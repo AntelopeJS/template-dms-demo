@@ -216,7 +216,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/postgres",
-        version: "0.4.6",
+        version: "0.4.7-next.150.g2c035d4",
       },
       config: {
         url: "postgres://postgres@localhost:5432/template_dms_demo",

@@ -141,6 +141,8 @@ export async function startBackend(
 export interface Reply {
   step: string;
   status: number;
+  /** How long the request took, as curl's `time_total` measured it. */
+  seconds: number;
   body: Json;
 }
 
@@ -150,6 +152,8 @@ export interface Send {
   token?: string;
   body?: Json;
   language?: string;
+  /** How long to wait for the answer; a request still open then has status 0. */
+  maxSeconds?: number;
 }
 
 /** One request to the API through curl, with a bearer token, a content language and a JSON body when given. */
@@ -167,7 +171,7 @@ export async function call(
     "-o",
     bodyFile,
     "-w",
-    "%{http_code}",
+    "%{http_code} %{time_total}",
     "-X",
     method,
     "-H",
@@ -179,6 +183,8 @@ export async function call(
     args.push("-H", `x-content-language: ${send.language}`);
   if (send.body !== undefined)
     args.push("--data-binary", JSON.stringify(send.body));
+  if (send.maxSeconds !== undefined)
+    args.push("--max-time", String(send.maxSeconds));
   args.push(`${backend.api}${path}`);
   const result = await context.command(name, "curl", args);
   let body = "";
@@ -187,9 +193,11 @@ export async function call(
   } catch {
     body = "";
   }
+  const [status = "", seconds = ""] = result.stdout.trim().split(" ");
   return {
     step: result.step,
-    status: Number(result.stdout.trim()),
+    status: Number(status),
+    seconds: Number(seconds),
     body: parseJson(body),
   };
 }
