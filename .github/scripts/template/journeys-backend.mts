@@ -58,7 +58,7 @@ const STORED_TABLES = [
   "helio_tickets",
 ];
 
-/** The fields the stored customers hold between them, as `Customer` declares them: its columns and the keys of `_extra`. */
+/** The fields the stored customers hold between them, the keys of `_extra` included: the ones `Customer` declares. */
 const CUSTOMER_FIELDS = [
   "_id",
   "_instance",

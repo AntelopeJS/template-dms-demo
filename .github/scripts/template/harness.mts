@@ -333,7 +333,7 @@ export class JourneyContext {
     return failed.length === 0;
   }
 
-  /** The connection string of `database` on the run's PostgreSQL, which holds no database but `postgres` before each journey. */
+  /** The connection string of `database` on the run's PostgreSQL, which holds only `postgres` and an empty `template_dms_demo` before each journey. */
   databaseUrl(database: string): string {
     return `${this.run.databaseUrl}/${database}`;
   }
