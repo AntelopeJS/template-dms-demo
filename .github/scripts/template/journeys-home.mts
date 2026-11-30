@@ -153,12 +153,18 @@ function declaredControllerPaths(project: string): string[] {
   return [...new Set(paths)].sort();
 }
 
+/** DMS packages the config names that add no feature: the frontend builder, and the Cloud module, inert without `ANTELOPE_CLOUD_SECRET_KEY`. */
+const WITHOUT_FEATURE_LAYER = new Set([
+  "@antelopejs/dms-frontend",
+  "@antelopejs/dms-antelope-cloud",
+]);
+
 /** The DMS feature modules `antelope.config.ts` loads: every `@antelopejs/dms-<feature>` module, whose frontend layer the figure counts. */
 function loadedFeatureModules(project: string): number {
   const config = readFileSync(join(project, "antelope.config.ts"), "utf8");
   const modules = [...config.matchAll(/"(@antelopejs\/dms-[\w-]+)"/g)]
     .map((match) => match[1] ?? "")
-    .filter((name) => name !== "@antelopejs/dms-frontend");
+    .filter((name) => !WITHOUT_FEATURE_LAYER.has(name));
   return new Set(modules).size;
 }
 
