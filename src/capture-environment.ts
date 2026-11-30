@@ -5,7 +5,7 @@ const API_HOST = "127.0.0.1";
 
 /** The value of `name` in `env`, or `fallback` when it is unset, empty or only spaces. */
 function valueOr(env: NodeJS.ProcessEnv, name: string, fallback: string) {
-  const value = env[name]?.trim();
+  const value = new Map(Object.entries(env)).get(name)?.trim();
   return value ? value : fallback;
 }
 
