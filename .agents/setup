@@ -120,16 +120,21 @@ start_postgres() {
     return 1
   fi
 
-  local hba_file trust_line="host all postgres 127.0.0.1/32 trust"
+  local hba_file trust_line reload=false
   hba_file="$(sudo -u postgres psql -Atqc "show hba_file")"
-  if ! sudo grep -Fqx "$trust_line" "$hba_file"; then
-    sudo sed -i "1i $trust_line" "$hba_file"
+  for trust_line in "host all postgres ::1/128 trust" "host all postgres 127.0.0.1/32 trust"; do
+    if ! sudo grep -Fqx "$trust_line" "$hba_file"; then
+      sudo sed -i "1i $trust_line" "$hba_file"
+      reload=true
+    fi
+  done
+  if [[ "$reload" == true ]]; then
     sudo -u postgres psql -Atqc "select pg_reload_conf()" >/dev/null
   fi
   if [[ "$(sudo -u postgres psql -Atqc "select 1 from pg_database where datname = '$POSTGRES_DATABASE'")" != "1" ]]; then
     sudo -u postgres createdb "$POSTGRES_DATABASE"
   fi
-  psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DATABASE" -Atqc "select 'PostgreSQL is ready'"
+  psql "postgres://postgres@localhost:5432/$POSTGRES_DATABASE" -Atqc "select 'PostgreSQL is ready'"
 }
 
 install_dependencies() (
