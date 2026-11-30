@@ -10,15 +10,17 @@ import { provisioned } from "./provisioning.mts";
 import {
   call,
   createOwner,
-  demoCollection,
-  mongo,
+  DEMO_SCHEMA,
+  demoTable,
+  literal,
+  query,
   scaffolded,
   startBackend,
   type Backend,
   type Owner,
 } from "./project.mts";
 
-const CUSTOMERS = demoCollection("helio_customers");
+const CUSTOMERS = demoTable("helio_customers");
 const SIMULATORS_OFF = { HELIO_SIMULATORS: "off" };
 const NEW_CUSTOMER = {
   name: "Verify Solar SRL",
@@ -38,8 +40,8 @@ const NEW_CUSTOMER = {
   isVip: false,
 };
 
-/** The collections the template's tables are stored in, as a running project already holds them. */
-const STORED_COLLECTIONS = [
+/** The tables of the template's schema, as a running project already holds them. */
+const STORED_TABLES = [
   "helio_activity",
   "helio_customers",
   "helio_deals",
@@ -54,9 +56,9 @@ const STORED_COLLECTIONS = [
   "helio_sites",
   "helio_team",
   "helio_tickets",
-].map(demoCollection);
+];
 
-/** The fields the stored customers hold between them, as `Customer` declares them. */
+/** The fields the stored customers hold between them, the keys of `_extra` included: the ones `Customer` declares. */
 const CUSTOMER_FIELDS = [
   "_id",
   "_instance",
@@ -107,21 +109,21 @@ function customerIds(value: Json | undefined): Json[] {
 }
 
 async function checkStoredSchema(context: JourneyContext): Promise<void> {
-  const collections = await mongo(
+  const tables = await query(
     context,
-    "mongosh lists the collections of the template's schema",
-    `db.getCollectionNames().filter((name) => name.startsWith("${demoCollection("")}")).sort()`,
+    "psql lists the tables of the template's schema",
+    `(select coalesce(json_agg(table_name order by table_name collate "C"), '[]') from information_schema.tables where table_schema = ${literal(DEMO_SCHEMA)})`,
   );
-  const fields = await mongo(
+  const fields = await query(
     context,
-    "mongosh lists the fields of the stored customers",
-    `[...new Set(db.getCollection("${CUSTOMERS}").find().toArray().flatMap((row) => Object.keys(row)))].sort()`,
+    "psql lists the fields of the stored customers",
+    `(select coalesce(json_agg(field order by field collate "C"), '[]') from (select jsonb_object_keys(jsonb_strip_nulls(to_jsonb(customer) - '_extra')) as field from ${CUSTOMERS} as customer union select jsonb_object_keys(_extra) from ${CUSTOMERS}) as fields)`,
   );
   context.expect(fields.step, [
     equal(
-      "MongoDB holds the collections of the template's tables, under their names",
-      collections.value,
-      STORED_COLLECTIONS,
+      "PostgreSQL holds the tables of the template's schema, under their names",
+      tables.value,
+      STORED_TABLES,
     ),
     equal(
       "the stored customers hold the fields Customer declares",
@@ -149,10 +151,10 @@ async function checkStoredCustomers(
     "/api/helio/customers/list?limit=1000",
     { token: owner.token },
   );
-  const stored = await mongo(
+  const stored = await query(
     context,
-    "mongosh reads the customers",
-    `db.getCollection("${CUSTOMERS}").find({}, { _id: 1 }).sort({ _id: 1 }).toArray().map((row) => row._id)`,
+    "psql reads the customers",
+    `(select coalesce(json_agg(_id order by _id collate "C"), '[]') from ${CUSTOMERS})`,
   );
   const ids = customerIds(pick(listed.body, "results"));
   context.expect(stored.step, [
@@ -236,10 +238,10 @@ async function checkCustomerWrites(
     },
   );
   const id = text(pick(created.body, "_id"));
-  const stored = await mongo(
+  const stored = await query(
     context,
-    "mongosh reads the new customer",
-    `db.getCollection("${CUSTOMERS}").find({ name: "${NEW_CUSTOMER.name}" }).toArray().map((row) => ({ _id: row._id, kind: row.kind, vatNumber: row.vatNumber, email: row.email }))`,
+    "psql reads the new customer",
+    `(select coalesce(json_agg(json_build_object('_id', _id, 'kind', kind, 'vatNumber', "vatNumber", 'email', email)), '[]') from ${CUSTOMERS} where name = ${literal(NEW_CUSTOMER.name)})`,
   );
   context.expect(
     stored.step,
@@ -254,7 +256,7 @@ async function checkCustomerWrites(
         [created.status, id !== ""],
         [200, true],
       ),
-      equal("MongoDB holds only the valid customer, as sent", stored.value, [
+      equal("PostgreSQL holds only the valid customer, as sent", stored.value, [
         {
           _id: id,
           kind: "business",
@@ -286,10 +288,10 @@ async function checkCustomerWrites(
     `/api/helio/customers/delete?id=${id}`,
     { token: owner.token, method: "DELETE" },
   );
-  const gone = await mongo(
+  const gone = await query(
     context,
-    "mongosh looks for the deleted customer",
-    `db.getCollection("${CUSTOMERS}").countDocuments({ _id: "${id}" })`,
+    "psql looks for the deleted customer",
+    `(select count(*) from ${CUSTOMERS} where _id = ${literal(id)})`,
   );
   context.expect(gone.step, [
     equal("deleting an active customer is a 409", active.status, 409),
@@ -299,13 +301,13 @@ async function checkCustomerWrites(
       [200, 1],
     ),
     equal("deleting the archived customer answers 200", removed.status, 200),
-    equal("MongoDB no longer holds it", gone.value, 0),
+    equal("PostgreSQL no longer holds it", gone.value, 0),
   ]);
 }
 
 const helioData: Journey = {
   title:
-    "Helio's tables live in the `template-dms-demo__helio_*` collections the template names, and its customers hold the fields `Customer` declares: the list answers every stored row, the guarded routes refuse a request without a token, a business needs a valid VAT number, and only an archived customer can be deleted",
+    "Helio's tables live in the `template-dms-demo` schema's `helio_*` tables the template names, and its customers hold the fields `Customer` declares: the list answers every stored row, the guarded routes refuse a request without a token, a business needs a valid VAT number, and only an archived customer can be deleted",
   entryPoint:
     "`/api/helio/customers/list`, `new`, `archive` and `delete`, and the guarded `/api/helio/crm`, `/api/helio/project-detail` and `/api/helio/dashboard` routes, which the pages of the dashboard call",
   async run(context) {
@@ -313,10 +315,7 @@ const helioData: Journey = {
     const backend = await startBackend(context, project, {
       env: SIMULATORS_OFF,
     });
-    await provisioned(
-      context,
-      "mongosh reads the default tenant's provisioning",
-    );
+    await provisioned(context, "psql reads the default tenant's provisioning");
     const owner = await createOwner(context, backend);
     await checkStoredSchema(context);
     const customerId = await checkStoredCustomers(context, backend, owner);
@@ -325,7 +324,7 @@ const helioData: Journey = {
   },
 };
 
-const COUNTS = `Object.fromEntries(db.getCollectionNames().filter((name) => name.startsWith("${demoCollection("")}") || ["dms-core__tenants", "dms-tenant__mailing_templates", "dms-tenant__media_folders", "dms-core__plans"].includes(name)).sort().map((name) => [name, db.getCollection(name).countDocuments()]))`;
+const COUNTS = `(select coalesce(json_object_agg(table_schema || '.' || table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text::int order by table_schema collate "C", table_name collate "C"), '{}') from information_schema.tables where table_schema = ${literal(DEMO_SCHEMA)} or (table_schema, table_name) in (('dms-core', 'tenants'), ('dms-tenant', 'mailing_templates'), ('dms-tenant', 'media_folders'), ('dms-core', 'plans')))`;
 
 const restart: Journey = {
   title:
@@ -335,13 +334,10 @@ const restart: Journey = {
   async run(context) {
     const project = await scaffolded(context);
     const first = await startBackend(context, project, { env: SIMULATORS_OFF });
-    await provisioned(
+    await provisioned(context, "psql reads the default tenant's provisioning");
+    const before = await query(
       context,
-      "mongosh reads the default tenant's provisioning",
-    );
-    const before = await mongo(
-      context,
-      "mongosh counts the rows after the first start",
+      "psql counts the rows after the first start",
       COUNTS,
     );
     const stopped = await context.stop("Ctrl+C", first.app);
@@ -358,11 +354,11 @@ const restart: Journey = {
     });
     await provisioned(
       context,
-      "mongosh reads the default tenant's provisioning again",
+      "psql reads the default tenant's provisioning again",
     );
-    const after = await mongo(
+    const after = await query(
       context,
-      "mongosh counts the rows after the second start",
+      "psql counts the rows after the second start",
       COUNTS,
     );
     context.expect(after.step, [

@@ -25,7 +25,7 @@
         },
         "collections": {
           "eyebrow": "Collections",
-          "detail": "Tables MongoDB et données de démo"
+          "detail": "Tables PostgreSQL et données de démo"
         },
         "controllers": {
           "eyebrow": "Contrôleurs",

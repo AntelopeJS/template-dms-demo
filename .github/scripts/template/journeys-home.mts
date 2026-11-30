@@ -6,8 +6,9 @@ import { items, pick, text, type Json } from "./json.mts";
 import {
   call,
   createOwner,
-  demoCollection,
-  mongo,
+  DEMO_SCHEMA,
+  literal,
+  query,
   scaffolded,
   startBackend,
   type Backend,
@@ -152,12 +153,18 @@ function declaredControllerPaths(project: string): string[] {
   return [...new Set(paths)].sort();
 }
 
+/** DMS packages the config names that add no feature: the frontend builder, and the Cloud module, inert without `ANTELOPE_CLOUD_SECRET_KEY`. */
+const WITHOUT_FEATURE_LAYER = new Set([
+  "@antelopejs/dms-frontend",
+  "@antelopejs/dms-antelope-cloud",
+]);
+
 /** The DMS feature modules `antelope.config.ts` loads: every `@antelopejs/dms-<feature>` module, whose frontend layer the figure counts. */
 function loadedFeatureModules(project: string): number {
   const config = readFileSync(join(project, "antelope.config.ts"), "utf8");
   const modules = [...config.matchAll(/"(@antelopejs\/dms-[\w-]+)"/g)]
     .map((match) => match[1] ?? "")
-    .filter((name) => name !== "@antelopejs/dms-frontend");
+    .filter((name) => !WITHOUT_FEATURE_LAYER.has(name));
   return new Set(modules).size;
 }
 
@@ -201,10 +208,10 @@ async function checkFigures(
       counted.find((item) => pick(item, "id") === id),
       "value",
     );
-  const stored = await mongo(
+  const stored = await query(
     context,
-    "mongosh lists the demo collections",
-    `db.getCollectionNames().filter((name) => name.startsWith("${demoCollection("helio_")}")).length`,
+    "psql counts the demo tables",
+    `(select count(*) from information_schema.tables where table_schema = ${literal(DEMO_SCHEMA)} and table_name like 'helio\\_%')`,
   );
   const listing = await listingControllers(context, backend, owner, project);
   const menuPages = declaredMenuPages(project);
@@ -225,7 +232,7 @@ async function checkFigures(
       menuPages,
     ),
     equal(
-      "the collections figure is the number of Helio collections in MongoDB",
+      "the collections figure is the number of Helio tables in PostgreSQL",
       value("collections") ?? null,
       stored.value,
     ),

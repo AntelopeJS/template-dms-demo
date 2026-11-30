@@ -38,7 +38,7 @@ pnpm --dir frontend-vue run types
 
 ## Services
 
-The backend tests and the frontend Vitest suite need none. Each template journey starts its own `mongo:8.0` container through Docker and removes it when it ends, so it needs only a running Docker daemon (`docker ps`). Run one journey by its id:
+The backend tests and the frontend Vitest suite need none. Each template journey starts its own `postgres:17` container through Docker and removes it when it ends, so it needs only a running Docker daemon (`docker ps`). Run one journey by its id:
 
 ```sh
 pnpm exec tsc -p .github/scripts/template

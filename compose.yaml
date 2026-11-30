@@ -1,0 +1,19 @@
+name: template-dms-demo
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: template_dms_demo
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "template_dms_demo"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  postgres:

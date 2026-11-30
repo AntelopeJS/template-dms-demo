@@ -40,17 +40,22 @@ export default defineConfig({
       "modules.dms.config.auth.jwtSecret",
       "modules.auth-jwt.config.secret",
     ],
-    MONGODB_URL: "modules.mongodb.config.url",
+    /** The variable AntelopeJS Cloud publishes for a managed PostgreSQL database. */
+    DATABASE_URL: "modules.postgres.config.url",
     /** Where uploaded files live; a read-only container needs a writable path. */
     FILE_STORAGE_PATH: "modules.file-storage-local.config.storagePath",
     SMTP_HOST: "modules.nodemailer.config.host",
     SMTP_USER: "modules.nodemailer.config.auth.user",
     SMTP_PASSWORD: "modules.nodemailer.config.auth.pass",
     SMTP_FROM: "modules.nodemailer.config.defaults.from",
-    MONGODB_DATABASE: "modules.mongodb.config.database",
     STRIPE_SECRET_KEY: "modules.dms-saas.config.stripe.secretKey",
     STRIPE_PUBLISHABLE_KEY: "modules.dms-saas.config.stripe.publishableKey",
     STRIPE_WEBHOOK_SECRET: "modules.dms-saas.config.stripe.webhookSecret",
+    ANTELOPE_CLOUD_SECRET_KEY: "modules.dms-antelope-cloud.config.secretKey",
+    ANTELOPE_CLOUD_API_URL: "modules.dms-antelope-cloud.config.apiUrl",
+    ANTELOPE_CLOUD_TOKEN: "modules.dms-antelope-cloud.config.managed.token",
+    ANTELOPE_CLOUD_PROJECT_ID:
+      "modules.dms-antelope-cloud.config.managed.projectId",
   },
   /**
    * Overrides applied by `ajs project build/start -e production`: dms refuses to start until
@@ -196,21 +201,25 @@ export default defineConfig({
       },
     },
 
-    mongodb: {
-      /**
-       * 1.4.4 (mongodb#54) resolves a single row's relations next to a
-       * computed field: the products' edit form reads its range again. 1.5.0
-       * enforces unique indexes, which dms-mailing's slug index needs. 1.8
-       * serves interface-database 0.4, the copy every DMS module reads.
-       */
+    "dms-antelope-cloud": {
       source: {
         type: "package",
-        package: "@antelopejs/mongodb",
-        version: "1.8.15",
+        package: "@antelopejs/dms-antelope-cloud",
+        version: "0.1.1",
       },
       config: {
-        url: "mongodb://localhost:27017",
-        database: "template_dms_demo",
+        repositoryPath: __dirname,
+      },
+    },
+
+    postgres: {
+      source: {
+        type: "package",
+        package: "@antelopejs/postgres",
+        version: "0.4.6",
+      },
+      config: {
+        url: "postgres://postgres@localhost:5432/template_dms_demo",
       },
     },
     "auth-jwt": {

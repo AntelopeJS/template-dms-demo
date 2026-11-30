@@ -10,7 +10,7 @@ A module installs in one command (or from the store) and brings its screens, dat
 | **Marketing**     | Cookieless analytics, heatmaps, funnels, A/B tests                                                | See where your users click and where they drop off                           |
 | **Media library** | Files in folders, per-folder permissions, image variants                                          | Site photos, datasheets, documents shared with clients                       |
 | **Translations**  | Languages and translations of the dashboard and content                                           | A platform in French, Dutch and English                                      |
-| **Database**      | Explorer, schemas, queries, row-by-row fixes                                                      | Diagnose a record without opening a Mongo client                             |
+| **Database**      | Explorer, schemas, queries, row-by-row fixes                                                      | Diagnose a record without opening a database client                          |
 | **API**           | Route catalogue, logs, health, live testing                                                       | Follow a client's integrations and their errors                              |
 | **Assistant**     | An AI agent that knows your project and its modules                                               | Add a page or fix a form just by asking                                      |
 | **Builder**       | Edit pages, tables and forms from the interface                                                   | Adjust a screen without redeploying                                          |

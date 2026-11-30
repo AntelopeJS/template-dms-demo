@@ -215,7 +215,7 @@ const docsClaims: Journey = {
       has(
         "the default database the README names",
         config,
-        /database: "template_dms_demo"/,
+        /localhost:5432\/template_dms_demo"/,
       ),
       has("the API port the README names", config, /port: 5010\b/),
       has("the README's backend address", readme, /http:\/\/localhost:5010/),

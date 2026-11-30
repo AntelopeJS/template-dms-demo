@@ -10,7 +10,7 @@ Un module s'installe en une commande (ou depuis le store) et apporte ses écrans
 | **Marketing**       | Mesure d'audience sans cookie, heatmaps, funnels, tests A/B                                       | Voir où vos utilisateurs cliquent et où ils abandonnent                       |
 | **Médiathèque**     | Fichiers en dossiers, droits par dossier, variantes d'images                                      | Photos de chantier, fiches techniques, documents partagés avec les clients    |
 | **Traductions**     | Langues et traductions du tableau de bord et des contenus                                         | Une plateforme en français, néerlandais et anglais                            |
-| **Base de données** | Explorateur, schémas, requêtes, corrections ligne par ligne                                       | Diagnostiquer une donnée sans ouvrir un client Mongo                          |
+| **Base de données** | Explorateur, schémas, requêtes, corrections ligne par ligne                                       | Diagnostiquer une donnée sans ouvrir un client SQL                            |
 | **API**             | Catalogue des routes, journaux, santé, essais en direct                                           | Suivre les intégrations d'un client et leurs erreurs                          |
 | **Assistant**       | Un agent IA qui connaît votre projet et ses modules                                               | Ajouter une page ou corriger un formulaire en le demandant                    |
 | **Builder**         | Modifier pages, tableaux et formulaires depuis l'interface                                        | Ajuster un écran sans redéployer                                              |

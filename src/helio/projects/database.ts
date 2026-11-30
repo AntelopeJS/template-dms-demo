@@ -45,7 +45,7 @@ export class Project extends Table {
   @Field("date") declare plannedEnd: Date;
   @Index() @Field("string") declare leadTechnician?: string;
   /** `_id`s of helio_team rows working on the site with the lead. */
-  @Field("any") declare crew: string[];
+  @Field("string[]") declare crew: string[];
   @Field("object") declare address: DefaultDataTypes.Address;
   /** Peak power in kWp; absent for a battery or a charger (no panels). */
   @Field("number") declare capacityKwp?: number;

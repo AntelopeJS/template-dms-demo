@@ -57,7 +57,7 @@ export type StoredSettings = object | null | undefined;
 /**
  * Reads the settings row, requires a string `webhookSecret` in it, then writes
  * the derived secret once. It does not check the count the write answers
- * (mongodb answers 0 when a restart writes the same value).
+ * (a database may answer 0 when a restart writes the same value).
  *
  * @param row The query on the Mailing settings row
  * @throws {WebhookSecretPinError} When the row or its string `webhookSecret` is missing; nothing is written then

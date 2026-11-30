@@ -24,9 +24,9 @@ export const REPO = resolve(
   "../../..",
 );
 
-const MONGO_IMAGE = "mongo:8.0";
-const MONGO_READY_ATTEMPTS = 120;
-const MONGO_POLL_MS = 500;
+const POSTGRES_IMAGE = "postgres:17";
+const POSTGRES_READY_ATTEMPTS = 120;
+const POSTGRES_POLL_MS = 500;
 const GIT_IDENTITY = [
   "-c",
   "user.name=template tests",
@@ -38,12 +38,13 @@ const GIT_IDENTITY = [
   "commit.gpgsign=false",
 ];
 
-/** What every journey of one `node --test` process shares: its scratch root, the offline template source and one MongoDB container. */
+/** What every journey of one `node --test` process shares: its scratch root, the offline template source and one PostgreSQL container. */
 export interface Run {
   dir: string;
   manifestUrl: string;
-  mongoContainer: string;
-  mongoUrl: string;
+  postgresContainer: string;
+  /** The URL of the run's PostgreSQL server, without a database: `JourneyContext.databaseUrl` names one. */
+  databaseUrl: string;
   /** The folders `prepared` kept, by key. */
   prepared: Map<string, string>;
 }
@@ -122,46 +123,46 @@ function docker(args: string[]): string {
   }).trim();
 }
 
-function mongoAnswers(container: string): boolean {
+function postgresAnswers(container: string): boolean {
   try {
-    return (
-      docker([
-        "exec",
-        container,
-        "mongosh",
-        "--quiet",
-        "--eval",
-        "db.adminCommand('ping').ok",
-      ]) === "1"
-    );
+    docker([
+      "exec",
+      container,
+      "pg_isready",
+      "-h",
+      "127.0.0.1",
+      "-U",
+      "postgres",
+    ]);
+    return true;
   } catch {
     return false;
   }
 }
 
-async function startMongo(container: string): Promise<string> {
+async function startPostgres(container: string): Promise<string> {
   docker([
     "run",
     "-d",
     "--rm",
     "--name",
     container,
-    "--ulimit",
-    "nofile=64000:64000",
+    "-e",
+    "POSTGRES_HOST_AUTH_METHOD=trust",
     "-p",
-    "127.0.0.1::27017",
-    MONGO_IMAGE,
+    "127.0.0.1::5432",
+    POSTGRES_IMAGE,
   ]);
   for (
     let attempt = 0;
-    attempt < MONGO_READY_ATTEMPTS && !mongoAnswers(container);
+    attempt < POSTGRES_READY_ATTEMPTS && !postgresAnswers(container);
     attempt += 1
   )
-    await new Promise((done) => setTimeout(done, MONGO_POLL_MS));
-  if (!mongoAnswers(container))
-    throw new Error(`${MONGO_IMAGE} did not answer a ping in ${container}`);
-  const published = docker(["port", container, "27017/tcp"]).split("\n")[0];
-  return `mongodb://${published}`;
+    await new Promise((done) => setTimeout(done, POSTGRES_POLL_MS));
+  if (!postgresAnswers(container))
+    throw new Error(`${POSTGRES_IMAGE} did not answer in ${container}`);
+  const published = docker(["port", container, "5432/tcp"]).split("\n")[0];
+  return `postgres://postgres@${published}`;
 }
 
 /** The pnpm store and npm cache the journeys share across their own HOMEs, outside every run so a later run reuses them. */
@@ -193,12 +194,12 @@ export const AJS = (() => {
 })();
 
 const dir = mkdtempSync(join(tmpdir(), "template-dms-demo-tests-"));
-const mongoContainer = `template-dms-demo-tests-${process.pid}`;
+const postgresContainer = `template-dms-demo-tests-${process.pid}`;
 let started: Promise<Run> | undefined;
 
 after(() => {
   if (started !== undefined)
-    spawnSync("docker", ["rm", "-f", mongoContainer], { stdio: "ignore" });
+    spawnSync("docker", ["rm", "-f", postgresContainer], { stdio: "ignore" });
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -207,8 +208,8 @@ export function currentRun(): Promise<Run> {
   started ??= (async () => ({
     dir,
     manifestUrl: seedSources(dir),
-    mongoContainer,
-    mongoUrl: await startMongo(mongoContainer),
+    postgresContainer,
+    databaseUrl: await startPostgres(postgresContainer),
     prepared: new Map(),
   }))();
   return started;
