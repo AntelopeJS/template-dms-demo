@@ -2,7 +2,7 @@ name: template-dms-demo
 
 services:
   postgres:
-    image: postgres:17
+    image: postgres:19
     environment:
       POSTGRES_HOST_AUTH_METHOD: trust
       POSTGRES_DB: template_dms_demo
