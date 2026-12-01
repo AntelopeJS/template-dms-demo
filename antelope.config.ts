@@ -91,7 +91,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.25.7",
+        version: "0.25.8",
       },
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
@@ -116,7 +116,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-api",
-        version: "0.8.0",
+        version: "0.9.0",
       },
     },
     "dms-database": {
@@ -151,7 +151,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-assistant",
-        version: "0.4.1",
+        version: "0.5.0",
       },
       config: {
         /** The sidecar runs on this host, so it reaches the API over loopback. */
@@ -162,7 +162,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-lang",
-        version: "0.9.1",
+        version: "0.9.2",
       },
       config: {
         editable: true,
@@ -179,7 +179,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-marketing",
-        version: "0.12.2",
+        version: "0.12.3",
       },
       config: {
         visitorHashSecret,
@@ -205,7 +205,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-antelope-cloud",
-        version: "0.1.2",
+        version: "0.1.3",
       },
       config: {
         repositoryPath: __dirname,
