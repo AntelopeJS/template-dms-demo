@@ -51,11 +51,11 @@ jobs:
       - name: Write the files the previews sync
         run: pnpm run sync
 
-      - name: Run checks
-        run: pnpm run checks
-
       - name: Boot the demo and run the smoke test
         run: node --test --test-isolation=none .github/scripts/template/smoke.test.mts
+
+      - name: Run checks
+        run: pnpm run checks
 
       - name: Upload the npm debug logs of the journeys
         if: failure()
