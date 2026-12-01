@@ -42,6 +42,7 @@ jobs:
         run: |
           pnpm install --no-frozen-lockfile
           pnpm update --no-save '@antelopejs/*'
+          pnpm --dir frontend-vue install --lockfile-only --no-frozen-lockfile --ignore-scripts
           pnpm exec oxfmt package.json antelope.config.ts
 
       - name: Build

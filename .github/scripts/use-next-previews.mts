@@ -29,6 +29,8 @@ interface Manifest {
 }
 
 const PACKAGE_JSON = "package.json";
+/** Workspace members that keep their own `pnpm-lock.yaml`, which the root `pnpm.overrides` do not reach when pnpm checks it alone. */
+const LOCKED_MEMBERS = ["frontend-vue/package.json"] as const;
 const ANTELOPE_CONFIG = "antelope.config.ts";
 const DEPENDENCY_FIELDS = ["dependencies", "devDependencies"] as const;
 /**
@@ -213,6 +215,17 @@ writeFileSync(
   PACKAGE_JSON,
   `${JSON.stringify({ ...manifest, pnpm }, null, 2)}\n`,
 );
+for (const path of LOCKED_MEMBERS) {
+  const member: unknown = JSON.parse(readFileSync(path, "utf8"));
+  if (!isManifest(member))
+    throw new Error(
+      `${path} has a dependency field that is not name-to-range pairs`,
+    );
+  writeFileSync(
+    path,
+    `${JSON.stringify({ ...member, pnpm: { ...member.pnpm, overrides: { ...member.pnpm?.overrides, ...pnpm.overrides } } }, null, 2)}\n`,
+  );
+}
 writeFileSync(
   ANTELOPE_CONFIG,
   config.replace(MODULE_SOURCE, (source, name: string, separator: string) => {
