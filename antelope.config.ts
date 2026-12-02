@@ -91,7 +91,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.25.8",
+        version: "0.25.9",
       },
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
@@ -116,14 +116,14 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-api",
-        version: "0.9.0",
+        version: "0.9.1",
       },
     },
     "dms-database": {
       source: {
         type: "package",
         package: "@antelopejs/dms-database",
-        version: "0.7.0",
+        version: "0.7.1",
       },
     },
     "dms-automation": {
@@ -137,7 +137,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-saas",
-        version: "0.16.1",
+        version: "0.16.2",
       },
       config: {
         stripe: {
@@ -151,7 +151,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-assistant",
-        version: "0.5.0",
+        version: "0.5.1",
       },
       config: {
         /** The sidecar runs on this host, so it reaches the API over loopback. */
@@ -162,7 +162,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-lang",
-        version: "0.9.2",
+        version: "0.9.3",
       },
       config: {
         editable: true,
@@ -179,7 +179,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-marketing",
-        version: "0.12.3",
+        version: "0.12.4",
       },
       config: {
         visitorHashSecret,
@@ -197,7 +197,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-mailing",
-        version: "0.11.0",
+        version: "0.11.1",
       },
     },
 
@@ -216,7 +216,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/postgres",
-        version: "0.4.7",
+        version: "0.4.8",
       },
       config: {
         url: "postgres://postgres@localhost:5432/template_dms_demo",
@@ -242,7 +242,7 @@ export default defineConfig({
          * 1.4.0 answers 503 until every module has started (core 1.17.0); 1.5.0
          * declares configVarsFile, which dms-frontend 0.9 reads at build.
          */
-        version: "1.7.11",
+        version: "1.7.12",
       },
       config: {
         servers: [apiServer],
