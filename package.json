@@ -48,7 +48,7 @@
   "devDependencies": {
     "@antelopejs/dms": "~0.25.10",
     "@antelopejs/dms-frontend": "~0.11.18",
-    "@antelopejs/tooling-configs": "~0.10.18",
+    "@antelopejs/tooling-configs": "~0.10.20",
     "@types/node": "^26.6.11",
     "dotenv": "^18.0.10",
     "knip": "^6.46.1",
