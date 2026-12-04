@@ -61,8 +61,8 @@ importers:
         specifier: ~0.11.18
         version: 0.11.18(@antelopejs/core@1.25.3(mocha@12.0.3))
       '@antelopejs/tooling-configs':
-        specifier: ~0.10.20
-        version: 0.10.20(knip@6.48.0)(oxfmt@0.80.0)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))(playwright-core@1.65.1)
+        specifier: ~0.10.21
+        version: 0.10.21(knip@6.48.0)(oxfmt@0.80.0)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))(playwright-core@1.65.1)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -240,8 +240,8 @@ packages:
     peerDependencies:
       '@antelopejs/interface-core': '>=0.5.1 <0.6.0'
 
-  '@antelopejs/tooling-configs@0.10.20':
-    resolution: {integrity: sha512-qTwnMRfnmfyCxz7rR3W8UhPjKzbhEKLvQmj/xZTaarambpgAlbvdr+146nPsQQjd63xK/rEqigYXQ1Cn5P7+QA==}
+  '@antelopejs/tooling-configs@0.10.21':
+    resolution: {integrity: sha512-FqMbEuOpXwUto8pPhTIF7mdfH31fqJfPPCaosmV1pbrod6CowijRBFqDTnkkGfnecToqb/zj7zyOx1i4v7Q9/A==}
     engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
@@ -2160,7 +2160,7 @@ snapshots:
       - supports-color
     optional: true
 
-  '@antelopejs/tooling-configs@0.10.20(knip@6.48.0)(oxfmt@0.80.0)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))(playwright-core@1.65.1)':
+  '@antelopejs/tooling-configs@0.10.21(knip@6.48.0)(oxfmt@0.80.0)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))(playwright-core@1.65.1)':
     dependencies:
       '@oxlint/plugins': 1.96.0
       dts-bundle-generator: 10.0.0
