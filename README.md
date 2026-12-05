@@ -159,17 +159,12 @@ With `-e production` the log never prints the token, so set `DMS_SETUP_TOKEN`
 (at least 16 characters, such as `openssl rand -hex 16`) before the first start
 and open the address with that value.
 
-The password you choose there, like every password in the DMS, must be at least
-8 characters long and match this policy (`packages/interface-dms/src/auth/password.ts`
-in [`AntelopeJS/dms`](https://github.com/AntelopeJS/dms)):
-
-```
-/^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/
-```
-
-It needs at least one uppercase letter, one digit and one special character,
-and **only** `@$!%*?&` count as special characters. A password that contains
-`#` or `-` is rejected. See
+The password you choose there, like every password in the DMS, must be 8 to 128
+characters long (`packages/interface-dms/src/auth/password.ts` in
+[`AntelopeJS/dms`](https://github.com/AntelopeJS/dms)). It needs at least one
+uppercase letter, one digit and one special character, which is any character
+that is neither a letter nor a digit (`#`, `-` and a space count), and it
+cannot contain a control character such as a tab. See
 [Authentication](https://dms.antelopejs.com/docs/auth-and-tenancy/authentication)
 for the rest of the auth system.
 
