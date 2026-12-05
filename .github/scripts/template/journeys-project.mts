@@ -93,9 +93,9 @@ async function checkRefusedRegistrations(
   const hash = await call(
     context,
     backend,
-    "register with a # as the special character",
+    "register with a control character in the password",
     "/api/onboarding/register",
-    { body: { ...owner, password: "Verify1#pass" } },
+    { body: { ...owner, password: "Verify1#pa\tss" } },
   );
   context.expect(hash.step, [
     equal(
@@ -110,7 +110,7 @@ async function checkRefusedRegistrations(
     ),
     equal("a wrong setup token is a 403", wrongToken.status, 403),
     equal("a password outside the policy is a 400", weak.status, 400),
-    equal("a # is not a special character of the policy", hash.status, 400),
+    equal("a password with a control character is a 400", hash.status, 400),
     equal(
       "no refused request created a user",
       await usersCount(context, "psql counts the users"),
