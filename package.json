@@ -6,7 +6,7 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "rimraf dist && antelopejs-tsc",
-    "dev": "ajs project run -w",
+    "dev": "ajs project modules install && agent-skills sync || echo skill sync skipped && ajs project run -w",
     "frontend:dev": "ajs dms dev",
     "frontend:build": "ajs dms build",
     "frontend:start": "ajs dms start",
@@ -22,6 +22,7 @@
     "knip:all": "knip --workspace .",
     "checks": "antelopejs-checks",
     "size": "antelopejs-check-size",
+    "postinstall": "agent-skills sync",
     "sync": "antelopejs-sync --profile template",
     "sync:check": "antelopejs-sync --check --profile template",
     "format:check": "oxfmt --check .",
@@ -46,6 +47,7 @@
     "@openai/codex": "0.173.0"
   },
   "devDependencies": {
+    "@antelopejs/agent-skills": "0.11.3-next.142.gc98089b",
     "@antelopejs/dms": "~0.25.10",
     "@antelopejs/dms-frontend": "~0.11.18",
     "@antelopejs/tooling-configs": "~0.10.21",

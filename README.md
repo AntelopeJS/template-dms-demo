@@ -109,8 +109,9 @@ create it first, for example with `createdb`.
 The frontend discovers the backend and generates an ephemeral session secret.
 Restarting the frontend can invalidate sessions.
 
-`pnpm dev` runs `ajs project run -w`, which installs every module declared in
-`antelope.config.ts`, builds the local module, and starts the DMS backend on
+`pnpm dev` runs `ajs project modules install && agent-skills sync || echo skill sync skipped && ajs project run -w`,
+which installs every module declared in `antelope.config.ts`, syncs the skills of
+the installed packages, builds the local module, and starts the DMS backend on
 `http://localhost:5010` (or the next free port, see `.antelope/dev.json`).
 Modules reference the API origin through the variables `@antelopejs/api`
 publishes (`${@api.API_LOCAL_BASE_URL}`, `${@api.API_PUBLIC_BASE_URL}`).
@@ -366,12 +367,23 @@ skills) and the first `pnpm dev` (one skill per `dms-*` module). Start with the
 `dms` skill. `AGENTS.md` (which `CLAUDE.md` imports) holds the agent guidance
 for this project.
 
+### Skills on install
+
+`pnpm install` runs `agent-skills sync` (the `postinstall` script of
+`package.json`, from the `@antelopejs/agent-skills` dev dependency). It links
+the skills of the installed packages into `.claude/skills/` for Claude Code and
+`.agents/skills/` for Codex, so a fresh clone plus `pnpm install` has `dms--dms`
+in both. `pnpm dev` installs the modules, runs `agent-skills sync` again so the
+skills of the `dms-*` modules (read from `.antelope/cache`) appear after the
+first run, and starts the project even when the sync warns.
+
 ### The plugin in `claude`
 
 This repository's `.claude/settings.json` registers the plugin for Claude Code.
 Open the project in Claude Code, accept the folder trust dialog, and the plugin is
-enabled. It syncs the skills into `.claude/skills/`, and `/antelopejs:skills`
-lists them. To install it by hand instead:
+enabled. `/antelopejs:sync-skills` syncs the skills again, for example in a
+project created before the `postinstall` script, and `/antelopejs:skills` lists
+them. To install it by hand instead:
 
 ```bash
 claude plugin marketplace add AntelopeJS/agent-skills
@@ -388,8 +400,8 @@ codex plugin marketplace add AntelopeJS/agent-skills
 codex plugin add antelopejs@antelopejs
 ```
 
-Sync the skills into `.agents/skills/` from the project root, and again after
-installing or upgrading packages:
+Sync the skills into `.agents/skills/` from the project root after installing
+or upgrading packages, or when `pnpm dev` has downloaded module skills:
 
 ```bash
 npx -y github:AntelopeJS/agent-skills sync --target codex
