@@ -366,12 +366,21 @@ skills) and the first `pnpm dev` (one skill per `dms-*` module). Start with the
 `dms` skill. `AGENTS.md` (which `CLAUDE.md` imports) holds the agent guidance
 for this project.
 
+### Skills on install
+
+`pnpm install` runs `agent-skills sync` (the `postinstall` script of
+`package.json`, from the `@antelopejs/agent-skills` dev dependency). It links
+the skills of the installed packages into `.claude/skills/` for Claude Code and
+`.agents/skills/` for Codex, so a fresh clone plus `pnpm install` has `dms--dms`
+in both.
+
 ### The plugin in `claude`
 
 This repository's `.claude/settings.json` registers the plugin for Claude Code.
 Open the project in Claude Code, accept the folder trust dialog, and the plugin is
-enabled. It syncs the skills into `.claude/skills/`, and `/antelopejs:skills`
-lists them. To install it by hand instead:
+enabled. `/antelopejs:sync-skills` syncs the skills again, for example in a
+project created before the `postinstall` script, and `/antelopejs:skills` lists
+them. To install it by hand instead:
 
 ```bash
 claude plugin marketplace add AntelopeJS/agent-skills
@@ -388,8 +397,8 @@ codex plugin marketplace add AntelopeJS/agent-skills
 codex plugin add antelopejs@antelopejs
 ```
 
-Sync the skills into `.agents/skills/` from the project root, and again after
-installing or upgrading packages:
+Sync the skills into `.agents/skills/` from the project root after installing
+or upgrading packages, or when `pnpm dev` has downloaded module skills:
 
 ```bash
 npx -y github:AntelopeJS/agent-skills sync --target codex
