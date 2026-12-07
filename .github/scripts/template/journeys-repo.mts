@@ -224,7 +224,7 @@ const docsClaims: Journey = {
       ),
       has(
         "`package.json` syncs skills in `dev` after the modules install, without failing on a warning",
-        String(pick(scripts, "dev")),
+        JSON.stringify(pick(scripts, "dev")),
         /modules install && agent-skills sync \|\| [^&]+&& ajs project run/,
       ),
       equal(
