@@ -10,8 +10,9 @@ Bootstrap: see Getting started in `README.md` (`pnpm install`, then
 Agent skills: `pnpm install` runs `agent-skills sync` (the `postinstall`
 script), which links the skills of the installed packages into
 `.claude/skills/` for Claude Code and `.agents/skills/` for Codex. The `dms-*`
-modules' skills follow once `pnpm dev` has downloaded them into
-`.antelope/cache`. In a project created before this, run
+modules' skills appear after the first `pnpm dev`, which installs the modules
+into `.antelope/cache` and runs `agent-skills sync` again before it starts (a
+sync warning never stops it). In a project created before this, run
 `/antelopejs:sync-skills` in Claude Code, or
 `npx -y github:AntelopeJS/agent-skills sync --target codex` in Codex; restart
 the agent if a skill does not appear.
