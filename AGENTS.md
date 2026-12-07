@@ -19,10 +19,6 @@ the agent if a skill does not appear.
 - Start with the `dms` skill for the mental model and its routing, and follow
   `dms-best-practices` when building pages and blocks. `dms-project` runs the
   dev servers, and `dms-frontend` covers the `ajs dms` CLI.
-- Run the doctor (the `dms-doctor` skill or the doctor CLI) and fix what it
-  reports until it is clean before you call a change done.
-- Use the `dms-testing` skill when the project adds roles and before its first
-  release.
 
 The backend lives in `src/` and the Vue frontend module in `frontend-vue/`,
 a separate package with its own ESLint and Vitest setup. oxlint and oxfmt at
