@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -216,6 +216,18 @@ const docsClaims: Journey = {
         "the default database the README names",
         config,
         /localhost:5432\/template_dms_demo"/,
+      ),
+      equal(
+        "`package.json` runs `agent-skills sync` on install",
+        pick(scripts, "postinstall") ?? null,
+        "agent-skills sync",
+      ),
+      equal(
+        "the `dms--dms` skill `pnpm install` synced, for Claude Code and Codex",
+        [".claude", ".agents"].filter(
+          (agent) => !existsSync(join(project, agent, "skills", "dms--dms")),
+        ),
+        [],
       ),
       has("the API port the README names", config, /port: 5010\b/),
       has("the README's backend address", readme, /http:\/\/localhost:5010/),
