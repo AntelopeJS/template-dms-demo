@@ -43,7 +43,7 @@
     "@antelopejs/interface-dms-marketing": "~0.9.1",
     "@antelopejs/interface-dms-media": "~0.5.1",
     "@antelopejs/interface-dms-saas": "~0.12.4",
-    "@openai/codex": "0.172.0"
+    "@openai/codex": "0.173.0"
   },
   "devDependencies": {
     "@antelopejs/dms": "~0.25.10",
