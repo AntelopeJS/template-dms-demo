@@ -17,7 +17,7 @@ import { isAbsolute, join, relative } from "node:path";
 
 import { parseJson, type Json } from "./json.mts";
 import { journeyProcesses, running, withDescendants } from "./processes.mts";
-import { AJS, SHARED_CACHE, TEMPLATE, type Run } from "./run.mts";
+import { AJS, PNPM_STORE, SHARED_CACHE, TEMPLATE, type Run } from "./run.mts";
 
 const COMMAND_TIMEOUT_MS = 600_000;
 const HTTP_TIMEOUT_MS = 30_000;
@@ -200,7 +200,7 @@ export class JourneyContext {
     }
   }
 
-  /** The environment every command gets: the journey's own HOME, CI=1, no update check, no colors, and the shared package caches. */
+  /** The environment every command gets: the journey's own HOME, CI=1, no update check, no colors, the runner's pnpm store and the shared npm cache. */
   private env(extra: Record<string, string> = {}) {
     const kept = Object.entries(process.env).filter(
       (entry): entry is [string, string] =>
@@ -217,6 +217,7 @@ export class JourneyContext {
       XDG_CACHE_HOME: join(this.home, ".cache"),
       XDG_CONFIG_HOME: join(this.home, ".config"),
       npm_config_cache: join(SHARED_CACHE, "npm"),
+      npm_config_store_dir: PNPM_STORE,
       GIT_CONFIG_NOSYSTEM: "1",
       DATABASE_URL: "postgres://postgres@127.0.0.1:9/template_dms_demo",
       ...extra,
