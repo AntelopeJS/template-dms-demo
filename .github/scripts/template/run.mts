@@ -165,11 +165,17 @@ async function startPostgres(container: string): Promise<string> {
   return `postgres://postgres@${published}`;
 }
 
-/** The pnpm store and npm cache the journeys share across their own HOMEs, outside every run so a later run reuses them. */
+/** The npm cache and data folder the journeys share across their own HOMEs, outside every run so a later run reuses them. */
 export const SHARED_CACHE = join(
   process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"),
   "template-dms-demo-tests",
 );
+
+/** The pnpm store of the runner: CI restores it, and the repository's own install fills it with the packages of the lockfiles the template ships. */
+export const PNPM_STORE = execFileSync("pnpm", ["store", "path", "--silent"], {
+  cwd: REPO,
+  encoding: "utf8",
+}).trim();
 
 function hasAjsBin(manifest: unknown): manifest is { bin: { ajs: string } } {
   return (

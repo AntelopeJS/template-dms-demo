@@ -17,7 +17,7 @@ import { isAbsolute, join, relative } from "node:path";
 
 import { parseJson, type Json } from "./json.mts";
 import { journeyProcesses, running, withDescendants } from "./processes.mts";
-import { AJS, SHARED_CACHE, TEMPLATE, type Run } from "./run.mts";
+import { AJS, PNPM_STORE, SHARED_CACHE, TEMPLATE, type Run } from "./run.mts";
 
 const COMMAND_TIMEOUT_MS = 600_000;
 const HTTP_TIMEOUT_MS = 30_000;
@@ -30,6 +30,9 @@ const EXCERPT = 600;
 /** The line the DMS prints at every start while no owner exists, as the README shows it. */
 export const ONBOARDING_LINE =
   /No owner exists yet\. To create it, open (\S+)\/onboarding\?token=(\S+)/;
+
+/** The line `ajs project dev` prints once it installed the project's dependencies and the modules and loaded them. */
+const MODULES_LOADED = /\bLoaded \d+ modules?\b/;
 
 /** One expectation a step met or missed, with what was observed. */
 export interface Check {
@@ -197,7 +200,7 @@ export class JourneyContext {
     }
   }
 
-  /** The environment every command gets: the journey's own HOME, CI=1, no update check, no colors, and the shared package caches. */
+  /** The environment every command gets: the journey's own HOME, CI=1, no update check, no colors, the runner's pnpm store and the shared npm cache. */
   private env(extra: Record<string, string> = {}) {
     const kept = Object.entries(process.env).filter(
       (entry): entry is [string, string] =>
@@ -214,6 +217,7 @@ export class JourneyContext {
       XDG_CACHE_HOME: join(this.home, ".cache"),
       XDG_CONFIG_HOME: join(this.home, ".config"),
       npm_config_cache: join(SHARED_CACHE, "npm"),
+      npm_config_store_dir: PNPM_STORE,
       GIT_CONFIG_NOSYSTEM: "1",
       DATABASE_URL: "postgres://postgres@127.0.0.1:9/template_dms_demo",
       ...extra,
@@ -397,7 +401,7 @@ export class JourneyContext {
     return folder;
   }
 
-  /** Starts `ajs project dev` on a free `PORT` in `project` and waits until it prints the onboarding line and keeps running. */
+  /** Starts `ajs project dev` on a free `PORT` in `project` and waits until it installed and loaded its modules, printed the onboarding line and keeps running. */
   async dev(name: string, project: string, options: DevOptions = {}) {
     const step = this.step(name);
     const folder = join(this.work, "apps", slug(step));
@@ -433,15 +437,26 @@ export class JourneyContext {
     return app;
   }
 
+  /**
+   * Waits for the onboarding line in two phases: the installs, which download from the registries and get the time limit of a command, then
+   * the boot, which gets `READY_TIMEOUT_MS`.
+   */
   private async ready(step: string, app: App): Promise<void> {
     let gone = false;
     void app.exited.then(() => {
       gone = true;
     });
-    const deadline = Date.now() + READY_TIMEOUT_MS;
+    const until = async (done: () => boolean, ms: number) => {
+      const deadline = Date.now() + ms;
+      while (!done() && !gone && Date.now() < deadline)
+        await sleep(READY_POLL_MS);
+    };
     const printed = () => ONBOARDING_LINE.test(outputOf(app));
-    while (!printed() && !gone && Date.now() < deadline)
-      await sleep(READY_POLL_MS);
+    await until(
+      () => MODULES_LOADED.test(outputOf(app)) || printed(),
+      COMMAND_TIMEOUT_MS,
+    );
+    await until(printed, READY_TIMEOUT_MS);
     const ready = printed();
     if (ready) await sleep(SETTLE_MS);
     this.expect(

@@ -1,22 +1,45 @@
-import { equal, sleep, type JourneyContext } from "./harness.mts";
+import {
+  equal,
+  outputOf,
+  sleep,
+  type App,
+  type JourneyContext,
+} from "./harness.mts";
 import { DATABASE, query } from "./project.mts";
 
 const PROVISIONING = `coalesce((select case when "provisioningPending" is true then 'pending' else 'done' end from "dms-core".tenants where _id = 'default'), 'absent')`;
-const PROVISIONING_ATTEMPTS = 180;
+/** What the DMS logs when an attempt to provision its default tenant ended with a hook, Helio's included, rejecting: the tenant stays pending until the next start. */
+const PROVISIONING_FAILED =
+  /^.*Default tenant 'default' provisioning failed.*$/m;
+const POLL_MS = 1000;
+/** Ends the wait on a backend that neither finishes nor fails its provisioning: far beyond the minutes Helio's history imports take on a CI runner. */
+const HANG_MS = 900_000;
 
-/** Waits until the DMS has finished provisioning its default tenant in `database`, Helio's steps included: `provisioningPending` clears only when every step succeeded. */
+/**
+ * Waits until the DMS has finished provisioning its default tenant in `database`, Helio's steps included: `provisioningPending` clears only when
+ * every step succeeded. The wait ends when the tenant reads `done`, when `app` logs that the attempt failed, or when `app` exits, since the DMS
+ * makes one attempt per start.
+ */
 export async function provisioned(
   context: JourneyContext,
+  app: App,
   name: string,
   database = DATABASE,
 ): Promise<void> {
+  let exited = false;
+  void app.exited.then(() => {
+    exited = true;
+  });
+  const deadline = Date.now() + HANG_MS;
+  const failure = () => PROVISIONING_FAILED.exec(outputOf(app))?.[0];
   let state = await query(context, name, PROVISIONING, database);
-  for (
-    let attempt = 1;
-    attempt < PROVISIONING_ATTEMPTS && state.value !== "done";
-    attempt += 1
+  while (
+    state.value !== "done" &&
+    failure() === undefined &&
+    !exited &&
+    Date.now() < deadline
   ) {
-    await sleep(1000);
+    await sleep(POLL_MS);
     state = await query(context, name, PROVISIONING, database);
   }
   context.expect(
@@ -27,6 +50,16 @@ export async function provisioned(
         state.value,
         "done",
       ),
+      {
+        name: "the backend logs no failed provisioning",
+        pass: failure() === undefined,
+        detail: failure() ?? "",
+      },
+      {
+        name: "the backend runs until its provisioning ends",
+        pass: state.value === "done" || !exited,
+        detail: "it exited before",
+      },
     ],
     { critical: true },
   );
