@@ -57,7 +57,7 @@ export async function provisioned(
       },
       {
         name: "the backend runs until its provisioning ends",
-        pass: !exited,
+        pass: state.value === "done" || !exited,
         detail: "it exited before",
       },
     ],
