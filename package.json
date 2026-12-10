@@ -27,7 +27,8 @@
     "sync:check": "antelopejs-sync --check --profile template",
     "format:check": "oxfmt --check .",
     "suppressions": "antelopejs-suppressions",
-    "suppressions:update": "antelopejs-suppressions --update"
+    "suppressions:update": "antelopejs-suppressions --update",
+    "ci:gates": "npx -y --loglevel=error github:AntelopeJS/.github#v2 docs skills extra module-locks secrets"
   },
   "dependencies": {
     "@antelopejs/core": "~1.25.4",
@@ -50,7 +51,7 @@
     "@antelopejs/agent-skills": "~0.11.3",
     "@antelopejs/dms": "~0.26.0",
     "@antelopejs/dms-frontend": "~0.11.19",
-    "@antelopejs/tooling-configs": "~0.10.23",
+    "@antelopejs/tooling-configs": "~0.11.0",
     "@types/node": "^26.6.11",
     "dotenv": "^18.0.10",
     "knip": "^6.46.1",
