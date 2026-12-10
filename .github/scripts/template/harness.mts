@@ -452,7 +452,10 @@ export class JourneyContext {
         await sleep(READY_POLL_MS);
     };
     const printed = () => ONBOARDING_LINE.test(outputOf(app));
-    await until(() => MODULES_LOADED.test(outputOf(app)), COMMAND_TIMEOUT_MS);
+    await until(
+      () => MODULES_LOADED.test(outputOf(app)) || printed(),
+      COMMAND_TIMEOUT_MS,
+    );
     await until(printed, READY_TIMEOUT_MS);
     const ready = printed();
     if (ready) await sleep(SETTLE_MS);
