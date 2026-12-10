@@ -344,7 +344,11 @@ const helioData: Journey = {
     const backend = await startBackend(context, project, {
       env: SIMULATORS_OFF,
     });
-    await provisioned(context, "psql reads the default tenant's provisioning");
+    await provisioned(
+      context,
+      backend.app,
+      "psql reads the default tenant's provisioning",
+    );
     const owner = await createOwner(context, backend);
     await checkStoredSchema(context);
     const customerId = await checkStoredCustomers(context, backend, owner);
@@ -364,7 +368,11 @@ const restart: Journey = {
   async run(context) {
     const project = await scaffolded(context);
     const first = await startBackend(context, project, { env: SIMULATORS_OFF });
-    await provisioned(context, "psql reads the default tenant's provisioning");
+    await provisioned(
+      context,
+      first.app,
+      "psql reads the default tenant's provisioning",
+    );
     const before = await query(
       context,
       "psql counts the rows after the first start",
@@ -384,6 +392,7 @@ const restart: Journey = {
     });
     await provisioned(
       context,
+      second.app,
       "psql reads the default tenant's provisioning again",
     );
     const after = await query(

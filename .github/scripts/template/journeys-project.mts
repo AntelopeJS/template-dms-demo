@@ -239,6 +239,7 @@ const databaseMapping: Journey = {
     });
     await provisioned(
       context,
+      first.app,
       "psql reads the provisioning of the configured database",
       MAPPED,
     );
@@ -277,9 +278,12 @@ const databaseMapping: Journey = {
     ]);
     const stopped = await context.stop("Ctrl+C", first.app);
     context.expect(stopped.step, [interrupted(stopped)], { critical: true });
-    await startBackend(context, project, { env: { HELIO_SIMULATORS: "off" } });
+    const second = await startBackend(context, project, {
+      env: { HELIO_SIMULATORS: "off" },
+    });
     await provisioned(
       context,
+      second.app,
       "psql reads the provisioning of the default tenant",
     );
     const plans = await query(
