@@ -1,0 +1,21 @@
+name: preview nightly
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  dispatch:
+    name: Dispatch the preview workflow on preview
+    if: github.repository == 'AntelopeJS/template-dms-demo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run preview.yml on the preview branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run preview.yml --repo "$GITHUB_REPOSITORY" --ref preview
