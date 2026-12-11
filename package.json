@@ -51,7 +51,7 @@
     "@antelopejs/agent-skills": "~0.12.0",
     "@antelopejs/dms": "~0.28.0",
     "@antelopejs/dms-frontend": "~0.11.19",
-    "@antelopejs/tooling-configs": "~0.11.0",
+    "@antelopejs/tooling-configs": "~0.11.7",
     "@types/node": "^26.6.11",
     "dotenv": "^18.0.10",
     "knip": "^6.46.1",
