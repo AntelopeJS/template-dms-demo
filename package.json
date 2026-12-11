@@ -48,8 +48,8 @@
     "@openai/codex": "0.173.0"
   },
   "devDependencies": {
-    "@antelopejs/agent-skills": "~0.11.3",
-    "@antelopejs/dms": "~0.26.0",
+    "@antelopejs/agent-skills": "~0.12.0",
+    "@antelopejs/dms": "~0.27.0",
     "@antelopejs/dms-frontend": "~0.11.19",
     "@antelopejs/tooling-configs": "~0.11.0",
     "@types/node": "^26.6.11",

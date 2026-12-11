@@ -28,7 +28,7 @@ the root cover both packages.
 ## Checks
 
 - `pnpm run checks` runs typecheck, lint, format, knip, `pnpm test`, size,
-  ratchet, suppressions and sync, and prints only what failed. `pnpm lint`
+  suppressions and sync, and prints only what failed. `pnpm lint`
   runs `pnpm --dir frontend-vue lint`, which writes the frontend's types with
   `ajs dms prepare-types` and typechecks `frontend-vue` with `tsc`, then
   `frontend-vue/scripts/check-locales.ts`
@@ -47,11 +47,6 @@ the root cover both packages.
 - `guardrails.suppressions.json` caps the lint directives, `@ts-expect-error`
   and `SAFETY:` comments; its numbers only go down. Fix the code rather than
   add a suppression.
-- `guardrails.ratchet.json` records the lint findings the template already had.
-  Its numbers only go down: after you remove debt, run
-  `pnpm run ratchet:update` and commit the lowered file. A rule listed there is
-  off for `oxlint`; the ratchet counts it instead, and `pnpm run checks` fails
-  when a count rises.
 - `pnpm run checks` needs a git repository. `ajs project init` creates one
   unless you pass `--no-git-init`; then run `git init` first.
 

@@ -228,9 +228,9 @@ const docsClaims: Journey = {
         /modules install && agent-skills sync \|\| [^&]+&& ajs project run/,
       ),
       equal(
-        "the `dms--dms` skill `pnpm install` synced, for Claude Code and Codex",
+        "the `dms` skill `pnpm install` synced, for Claude Code and Codex",
         [".claude", ".agents"].filter(
-          (agent) => !existsSync(join(project, agent, "skills", "dms--dms")),
+          (agent) => !existsSync(join(project, agent, "skills", "dms")),
         ),
         [],
       ),

@@ -372,7 +372,7 @@ for this project.
 `pnpm install` runs `agent-skills sync` (the `postinstall` script of
 `package.json`, from the `@antelopejs/agent-skills` dev dependency). It links
 the skills of the installed packages into `.claude/skills/` for Claude Code and
-`.agents/skills/` for Codex, so a fresh clone plus `pnpm install` has `dms--dms`
+`.agents/skills/` for Codex, so a fresh clone plus `pnpm install` has `dms`
 in both. `pnpm dev` installs the modules, runs `agent-skills sync` again so the
 skills of the `dms-*` modules (read from `.antelope/cache`) appear after the
 first run, and starts the project even when the sync warns.
