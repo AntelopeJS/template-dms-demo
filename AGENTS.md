@@ -41,6 +41,7 @@ overrides, which the assistant and the `design_*` tools change.
   add a suppression.
 - `pnpm run checks` needs a git repository. `ajs project init` creates one
   unless you pass `--no-git-init`; then run `git init` first.
+- Preview mode (`pnpm start:preview`, `pnpm dev:preview`, `scripts/preview.mts`) runs the demo on the GitHub `main` of each runtime package and changes no committed file. Test it with `TEMPLATE_TESTS_MODE=preview node --test --test-isolation=none .github/scripts/template/smoke.test.mts`; the README's Preview mode section describes it.
 
 <!-- antelopejs-guardrails:start -->
 <!-- Managed by @antelopejs/tooling-configs. `antelopejs-sync` rewrites everything between these markers; write repository-specific guidance outside them. -->

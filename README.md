@@ -122,6 +122,28 @@ The password you choose there, like every password in the DMS, must be 8 to 128 
 
 Once the wizard has run, the instance stops redirecting to `/onboarding` and later sign-ins go through **`/auth`**, the login screen (there is no `/login` route). `/auth/forgot`, `/auth/recover`, `/auth/2fa` and the other auth screens live under the same prefix.
 
+## Preview mode
+
+Preview mode runs the demo on the unreleased code of AntelopeJS: the `main` branch of the GitHub repository of every package the demo runs, in place of the versions `package.json` and `antelope.config.ts` lock. It checks that the demo still works with what the next releases will ship. It is for contributors; use `pnpm start` and `pnpm dev` for anything else.
+
+The repositories come from the `repository` field of each package's npm manifest, so a package that moves repository needs no change here. The dev tooling (`@antelopejs/tooling-configs`, `@antelopejs/agent-skills`, `@antelopejs/dms-eslint-plugin`) stays on the installed version. Git `main` is the source, not the `next` tag on npm: several packages' `next` tags are stale.
+
+Install the project first (`pnpm install`), then use the preview scripts in place of the usual ones:
+
+| Script                      | Runs                                                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm start:preview`        | `pnpm start` on the previews                                                                                    |
+| `pnpm dev:preview`          | `pnpm dev` on the previews                                                                                      |
+| `pnpm frontend:dev:preview` | `pnpm frontend:dev` on the previews; it needs a `start:preview` or `dev:preview` before it, which prepares them |
+
+`node scripts/preview.mts` only prepares the previews. For each repository, it clones `main` (a shallow clone), installs its dependencies and builds it, then links every package into `node_modules`. The first start downloads and builds 26 repositories, which took under two minutes on a fast connection, and the cache is about 4.5 GB. Later starts fetch each `main`, rebuild only the repositories whose `main` moved, and print one line per repository with its short commit, `built` or `unchanged`, and its packages, which takes seconds when nothing moved. A build that fails stops the start, prints the end of its log and the log's path, and is retried at the next start.
+
+The clones and their logs live in `.antelope/preview`, which `.antelope` keeps out of git. Set `ANTELOPE_PREVIEW_CACHE` to an absolute folder to keep them elsewhere, for example to share one set of builds between checkouts.
+
+Preview mode changes no committed file. `antelope.config.ts` loads every npm module from its clone when `ANTELOPE_PREVIEW=1`, which the preview scripts set, and `pnpm-lock.yaml` stays as it is. The link step installs without the lockfile, so the other dependencies of the project resolve to the newest versions their ranges allow. The clones install with `--ignore-scripts` and write their own lockfile, never yours.
+
+To go back to the locked versions, run `pnpm install --frozen-lockfile`. Do it too after deleting the cache, which leaves `node_modules` linked to folders that no longer exist.
+
 ## Connect your own database
 
 In the assistant's onboarding popup, choose **Start from an existing database** and paste a PostgreSQL, MySQL / MariaDB, MongoDB or RethinkDB connection URL. The URL is saved in this project's `.env`. Access is **Read only** by default: the DMS reads the schema and the rows and writes nothing. Choose **Read and write** only if you want to edit rows from the DMS. After the analysis, untick the tables you don't need, then choose **Generate a first mockup** or **Build directly**. The assistant writes a TypeScript page for each table you keep, in this repository.
@@ -317,6 +339,8 @@ npx -y github:AntelopeJS/agent-skills sync --target codex
 ## Contributing
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md). Before you open a pull request, run `pnpm run checks`.
+
+The `preview` workflow runs the smoke test on the [preview packages](#preview-mode) every night, and on a pull request that changes preview mode. Run it by hand with `gh workflow run preview.yml --ref preview`, or locally with `TEMPLATE_TESTS_MODE=preview node --test --test-isolation=none .github/scripts/template/smoke.test.mts`, which needs Docker.
 
 ## License
 

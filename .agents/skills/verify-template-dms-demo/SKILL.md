@@ -29,6 +29,7 @@ pnpm install --frozen-lockfile
 | `ci.yml`, `AGENTS.md` Guardrails, `oxlint.config.ts`, `oxfmt.config.ts`, `guardrails.suppressions.json` | `pnpm run sync:check`. `@antelopejs/tooling-configs` writes these: run `pnpm run sync`, never edit them by hand |
 | `module-locks.yml` | `pnpm exec oxfmt --check <file>`; CI runs the workflow itself |
 | `package.json` dependencies, `pnpm-lock.yaml`, an import | `pnpm run knip` |
+| `scripts/preview*`, preview mode in `.github/scripts/template/` | `pnpm test` for the unit tests, then `TEMPLATE_TESTS_MODE=preview node --test --test-isolation=none .github/scripts/template/smoke.test.mts`, which builds the GitHub `main` of every runtime package and takes minutes on a cold cache |
 | A new journey | add its recorded seconds to `JOURNEY_SECONDS` in `shards.mts`, then `node --test .github/scripts/template/shards.test.mts` |
 
 `pnpm run checks`, `pnpm test` and `pnpm build` run whole suites: leave them to CI, apart from the `pnpm test` row above.
