@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { defineConfig } from "@antelopejs/interface-core/config";
 import { config as loadDotenv } from "dotenv";
+import { previewModules } from "./scripts/preview-config";
 
 loadDotenv({ path: resolve(__dirname, ".env"), quiet: true });
 
@@ -52,7 +53,7 @@ export default defineConfig({
       },
     },
   },
-  modules: {
+  modules: previewModules({
     "template-dms-demo": {
       source: {
         type: "local",
@@ -248,5 +249,5 @@ export default defineConfig({
         ethereal: true,
       },
     },
-  },
+  }),
 });

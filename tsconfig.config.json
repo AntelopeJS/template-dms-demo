@@ -9,5 +9,10 @@
     "outDir": "node_modules/.cache/config",
     "tsBuildInfoFile": "node_modules/.cache/config/.tsbuildinfo"
   },
-  "include": ["./antelope.config.ts", "./eslint.config.mjs", "./scripts/*.ts"]
+  "include": [
+    "./antelope.config.ts",
+    "./eslint.config.mjs",
+    "./scripts/*.ts",
+    "./scripts/preview-model.mts"
+  ]
 }
