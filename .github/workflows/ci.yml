@@ -5,7 +5,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   merge_group:
   push:
-    branches: [main]
+    branches: [main, preview]
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
