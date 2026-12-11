@@ -205,6 +205,19 @@ export function groupByRepository(
   return new Map([...bySlug].sort(([a], [b]) => a.localeCompare(b)));
 }
 
+/**
+ * The root script that builds what a repository publishes: `prepack`, which `npm publish` runs, when its package.json
+ * has one, as `dms-assistant`'s does to build its sidecar beside `build`; `build` otherwise, as in the monorepos.
+ */
+export function publishScript(manifest: string): "prepack" | "build" {
+  const parsed: unknown = JSON.parse(manifest);
+  const scripts: unknown =
+    isObject(parsed) && "scripts" in parsed ? parsed.scripts : undefined;
+  return isObject(scripts) && "prepack" in scripts && isString(scripts.prepack)
+    ? "prepack"
+    : "build";
+}
+
 /** Whether `commit` is not the one the repository was last built at. */
 export function needsBuild(
   recorded: BuildRecord,

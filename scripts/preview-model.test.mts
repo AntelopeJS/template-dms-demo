@@ -13,6 +13,7 @@ import {
   parseModuleList,
   parseTable,
   parseRepository,
+  publishScript,
   selectRuntimePackages,
   summaryLine,
   toSortedJson,
@@ -152,6 +153,29 @@ void test("repositories group by slug in order, with every package a repository 
       ["AntelopeJS/dms", ["@antelopejs/interface-dms", "@antelopejs/dms"]],
     ],
   );
+});
+
+void test("a repository whose root package.json has a prepack builds with it, so a part it publishes outside build, as dms-assistant's sidecar, is never left unbuilt", () => {
+  assert.equal(
+    publishScript(
+      JSON.stringify({
+        scripts: {
+          build: "rimraf dist && tsc",
+          prepack: "pnpm run build && pnpm run build:sidecar",
+        },
+      }),
+    ),
+    "prepack",
+  );
+  assert.equal(
+    publishScript(
+      JSON.stringify({
+        scripts: { build: "pnpm --filter @antelopejs/dms build" },
+      }),
+    ),
+    "build",
+  );
+  assert.equal(publishScript(JSON.stringify({ name: "x" })), "build");
 });
 
 void test("a repository builds only when its fetched commit is not the recorded one", async () => {

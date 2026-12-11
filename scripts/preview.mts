@@ -22,6 +22,7 @@ import {
   parseDependencyNames,
   parseModuleList,
   parseRepository,
+  publishScript,
   selectRuntimePackages,
   summaryLine,
   toSortedJson,
@@ -323,6 +324,18 @@ async function linkProject(): Promise<void> {
   );
 }
 
+/** Puts the locked install back when `node_modules` links to clones that no longer exist, as after the cache was deleted, so `ajs` can read the config again. */
+async function restoreInstall(): Promise<void> {
+  const core = join(PROJECT, "node_modules", "@antelopejs", "core");
+  if (existsSync(join(core, "package.json"))) return;
+  const env = { ...process.env };
+  delete env.ANTELOPE_PREVIEW;
+  await run(logFile("install"), "pnpm", ["install", "--frozen-lockfile"], {
+    cwd: PROJECT,
+    env,
+  });
+}
+
 async function wantedPackages(): Promise<Wanted[]> {
   const env = { ...process.env };
   delete env.ANTELOPE_PREVIEW;
@@ -342,6 +355,7 @@ async function wantedPackages(): Promise<Wanted[]> {
 }
 
 async function prepare(): Promise<void> {
+  await restoreInstall();
   const located = await Promise.all((await wantedPackages()).map(locate));
   writeLinks(located);
   const groups = groupByRepository(located);
@@ -413,8 +427,11 @@ async function prepare(): Promise<void> {
         const base = head.fresh
           ? new Map([...record].filter(([name]) => name !== slug))
           : record;
+        const script = publishScript(
+          readFileSync(join(cloneDir(slug), "package.json"), "utf8"),
+        );
         const result = await ensureBuilt(base, slug, head.commit, () =>
-          run(logFile(slugName(slug)), "pnpm", ["build"], {
+          run(logFile(slugName(slug)), "pnpm", ["run", script], {
             cwd: cloneDir(slug),
             env: cloneEnv(),
           }).then(() => undefined),
