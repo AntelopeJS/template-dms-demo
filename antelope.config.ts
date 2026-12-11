@@ -130,7 +130,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-automation",
-        version: "0.13.1",
+        version: "0.14.0",
       },
     },
     "dms-saas": {
