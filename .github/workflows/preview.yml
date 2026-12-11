@@ -1,0 +1,65 @@
+name: preview
+
+on:
+  schedule:
+    - cron: "29 4 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/preview.yml
+      - scripts/preview*
+      - antelope.config.ts
+      - package.json
+      - .github/scripts/template/**
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  preview:
+    name: Demo on the GitHub main of every runtime package
+    if: github.repository == 'AntelopeJS/template-dms-demo'
+    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-2vcpu-ubuntu-2404') }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm build
+
+      - name: Boot the demo on the previews and run the smoke test
+        env:
+          TEMPLATE_TESTS_MODE: preview
+        run: node --test --test-isolation=none .github/scripts/template/smoke.test.mts
+
+      - name: List the commits the demo ran on
+        if: always()
+        run: |
+          built="${XDG_CACHE_HOME:-$HOME/.cache}/template-dms-demo-tests/preview/built.json"
+          [[ -f "$built" ]] || exit 0
+          {
+            echo "| Repository | Commit |"
+            echo "| --- | --- |"
+            jq -r 'to_entries[] | "| \(.key) | [\(.value[0:7])](https://github.com/\(.key)/commit/\(.value)) |"' "$built"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the logs of the preview builds
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-logs
+          path: ~/.cache/template-dms-demo-tests/preview/logs
+          if-no-files-found: ignore
