@@ -1,33 +1,11 @@
-import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { defineConfig } from "@antelopejs/interface-core/config";
 import { config as loadDotenv } from "dotenv";
 
-loadDotenv({ path: resolve(__dirname, ".env") });
-
-/**
- * The secret that hashes visitor ids, derived from `HELIO_NOW` when it is set so the imported traffic gets the same ids
- * on every run. Empty keeps the module's own generated secret.
- */
-const visitorHashSecret = process.env.HELIO_NOW
-  ? createHash("sha256")
-      .update(`helio-secret:${process.env.HELIO_NOW}:marketing-visitor-hash`)
-      .digest("hex")
-  : "";
-
-/** The address the API listens on. Unset listens on every interface, as a deployment does; a capture run sets it. */
-const apiHost = process.env.HELIO_API_HOST?.trim();
-
-const apiPort = { protocol: "http" as const, port: 5010 };
-const apiServer = apiHost ? { ...apiPort, host: apiHost } : apiPort;
+loadDotenv({ path: resolve(__dirname, ".env"), quiet: true });
 
 export default defineConfig({
   name: "template-dms-demo",
-  logging: {
-    channelFilter: {
-      "*": "trace",
-    },
-  },
   envOverrides: {
     DMS_API_PUBLIC_BASE_URL: "modules.api.config.publicBaseUrl",
     DMS_BOOTSTRAP_SECRET: "modules.dms.config.frontend.bootstrapSecret",
@@ -82,7 +60,7 @@ export default defineConfig({
         watchDir: ["src"],
         installCommand: ["pnpm install", "pnpm run build"],
         /** Not `pnpm build`: it starts with `rimraf dist`, and the running module is loaded from dist. */
-        reloadCommand: ["pnpm exec antelopejs-tsc"],
+        reloadCommand: ["pnpm exec tsc"],
       },
     },
 
@@ -182,7 +160,6 @@ export default defineConfig({
         version: "0.13.1",
       },
       config: {
-        visitorHashSecret,
         /** Tracks the dashboard itself, so Marketing shows how the demo is used. */
         dashboardTracking: {
           enabled: true,
@@ -245,7 +222,7 @@ export default defineConfig({
         version: "1.7.13",
       },
       config: {
-        servers: [apiServer],
+        servers: [{ protocol: "http", port: 5010 }],
       },
     },
     "file-storage-local": {

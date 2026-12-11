@@ -5,29 +5,28 @@
   "license": "Apache-2.0",
   "main": "dist/index.js",
   "scripts": {
-    "build": "rimraf dist && antelopejs-tsc",
+    "build": "rimraf dist && tsc",
+    "start": "ajs project modules install && ajs project dev",
     "dev": "ajs project modules install && agent-skills sync || echo skill sync skipped && ajs project run -w",
     "frontend:dev": "ajs dms dev",
     "frontend:build": "ajs dms build",
     "frontend:start": "ajs dms start",
-    "frontend:verify": "ajs dms verify-source",
-    "capture:start": "pnpm run build && node dist/capture-start.js",
-    "lint": "pnpm --dir frontend-vue lint && oxlint",
-    "lint:fix": "pnpm --dir frontend-vue lint:fix && oxlint --fix --max-warnings=1000000 && oxfmt .",
-    "format": "oxfmt .",
-    "typecheck": "antelopejs-tsc --noEmit && tsc --noEmit -p ./tsconfig.config.json",
-    "test": "pnpm run test:backend && pnpm --dir frontend-vue test",
-    "test:backend": "pnpm run build && node --test \"dist/**/*.test.js\"",
-    "knip": "knip --workspace . --dependencies",
-    "knip:all": "knip --workspace .",
-    "checks": "antelopejs-checks",
-    "size": "antelopejs-check-size",
-    "postinstall": "agent-skills sync",
-    "sync": "antelopejs-sync --profile template",
-    "sync:check": "antelopejs-sync --check --profile template",
-    "format:check": "oxfmt --check .",
     "suppressions": "antelopejs-suppressions",
     "suppressions:update": "antelopejs-suppressions --update",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.config.json --noEmit && tsc -p docker",
+    "lint": "oxlint && pnpm run lint:design && pnpm run lint:suppressions",
+    "lint:design": "eslint --no-error-on-unmatched-pattern frontend-vue",
+    "lint:suppressions": "dms-no-suppressions",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "knip": "knip",
+    "test": "pnpm run build && node --test docker/*.test.mjs",
+    "checks": "antelopejs-checks",
+    "size": "antelopejs-check-size",
+    "sync": "antelopejs-sync --profile template",
+    "sync:check": "antelopejs-sync --check --profile template",
+    "postinstall": "agent-skills sync",
     "ci:gates": "npx -y --loglevel=error github:AntelopeJS/.github#v2 docs skills extra module-locks secrets"
   },
   "dependencies": {
@@ -45,28 +44,28 @@
     "@antelopejs/interface-dms-marketing": "~0.9.2",
     "@antelopejs/interface-dms-media": "~0.6.0",
     "@antelopejs/interface-dms-saas": "~0.13.0",
+    "@antelopejs/interface-file-storage": "~0.1.10",
     "@openai/codex": "0.173.0"
   },
   "devDependencies": {
     "@antelopejs/agent-skills": "~0.12.0",
     "@antelopejs/dms": "~0.27.0",
+    "@antelopejs/dms-eslint-plugin": "~0.0.1",
     "@antelopejs/dms-frontend": "~0.11.19",
-    "@antelopejs/tooling-configs": "~0.11.0",
+    "@antelopejs/tooling-configs": "~0.11.1",
     "@types/node": "^26.6.11",
+    "@typescript-eslint/parser": "^8.74.0",
     "dotenv": "^18.0.10",
+    "eslint": "^10.16.0",
+    "eslint-plugin-vue": "^10.13.0",
     "knip": "^6.46.1",
     "oxfmt": "^0.81.0",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "^7.0.2007",
     "rimraf": "^6.1.4",
-    "typescript": "^6.0.2"
+    "typescript": "^6.0.3"
   },
   "packageManager": "pnpm@10.34.9",
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "sharp"
-    ]
-  },
   "antelopeJs": {
     "baseUrl": "dist",
     "paths": {
@@ -74,6 +73,5 @@
         "*"
       ]
     }
-  },
-  "dmsFrontend": "dist/frontend-module.js"
+  }
 }

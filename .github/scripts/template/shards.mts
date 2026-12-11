@@ -4,21 +4,10 @@
  */
 export const JOURNEY_SECONDS = {
   "deploy › frontend-image": 134,
-  "project › database-mapping": 101,
-  "backend › restart": 68,
-  "backend › helio-data": 56,
   "deploy › production-env": 49,
-  "tooling › lint-rejects": 49,
-  "frontend › dashboard-dev": 42,
-  "backend › home-page": 37,
   "smoke › scaffold-checks": 35,
-  "frontend › frontend-checks": 29,
   "deploy › locked-build": 28,
-  "frontend › frontend-verify": 23,
-  "project › onboarding": 22,
   "smoke › scaffold-dev": 21,
-  "git › gitignore": 20,
-  "docs › docs-claims": 15,
 } as const satisfies Readonly<Record<string, number>>;
 
 /** A CI shard, `index` of `count`, as `ANTELOPEJS_CI_SHARD` writes it: `2/4`. */

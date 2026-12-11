@@ -21,29 +21,21 @@ the agent if a skill does not appear.
   `dms-best-practices` when building pages and blocks. `dms-project` runs the
   dev servers, and `dms-frontend` covers the `ajs dms` CLI.
 
-The backend lives in `src/` and the Vue frontend module in `frontend-vue/`,
-a separate package with its own ESLint and Vitest setup. oxlint and oxfmt at
-the root cover both packages.
+The backend lives in `src/`. `design/` holds the dashboard's design system
+overrides, which the assistant and the `design_*` tools change.
 
 ## Checks
 
 - `pnpm run checks` runs typecheck, lint, format, knip, `pnpm test`, size,
-  suppressions and sync, and prints only what failed. `pnpm lint`
-  runs `pnpm --dir frontend-vue lint`, which writes the frontend's types with
-  `ajs dms prepare-types` and typechecks `frontend-vue` with `tsc`, then
-  `frontend-vue/scripts/check-locales.ts`
-  (locales share one key set and translate every key the backend writes) and
-  the type-aware ESLint of `antelopeNuxtConfig`; then oxlint on every
-  TypeScript file; `pnpm test` builds the backend and runs its
-  `node --test` files (`pnpm run test:backend`), then the `frontend-vue`
-  Vitest suite.
-- `checks` does not run these; run them when your change touches what they
-  cover:
-  - `pnpm build`, which CI runs after `checks`.
-  - `pnpm frontend:verify`, which builds and type-checks `frontend-vue`
-    against the installed `@antelopejs/dms` and `@antelopejs/dms-frontend`.
-  - `pnpm knip:all`, which also reports dead files and exports. Confirm each
-    finding before you remove code.
+  suppressions and sync, and prints only what failed. `pnpm typecheck`
+  typechecks `src/`, the configs and the scripts under `docker/`. `pnpm lint`
+  runs oxlint, the design lint of `frontend-vue/` (it matches nothing until
+  you add a frontend layer) and the check that no ESLint suppression file
+  exists. `pnpm test` builds the backend and runs `docker/*.test.mjs`.
+- `checks` does not run the smoke and deploy template tests in
+  `.github/scripts/template/`, which scaffold a project from this repository
+  and need Docker. CI runs them on every pull request. Run one when your change
+  touches what it covers; the `verify-template-dms-demo` skill lists which.
 - `guardrails.suppressions.json` caps the lint directives, `@ts-expect-error`
   and `SAFETY:` comments; its numbers only go down. Fix the code rather than
   add a suppression.

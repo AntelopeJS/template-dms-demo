@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["ES2024"],
+    "checkJs": true,
+    "noEmit": true,
+    "incremental": false,
+    "declaration": false,
+    "rootDir": "."
+  },
+  "include": ["*.mjs"]
+}
