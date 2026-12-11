@@ -91,7 +91,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.26.2",
+        version: "0.27.0",
       },
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
@@ -116,28 +116,28 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-api",
-        version: "0.10.0",
+        version: "0.10.1",
       },
     },
     "dms-database": {
       source: {
         type: "package",
         package: "@antelopejs/dms-database",
-        version: "0.8.1",
+        version: "0.8.2",
       },
     },
     "dms-automation": {
       source: {
         type: "package",
         package: "@antelopejs/dms-automation",
-        version: "0.13.0",
+        version: "0.13.1",
       },
     },
     "dms-saas": {
       source: {
         type: "package",
         package: "@antelopejs/dms-saas",
-        version: "0.17.0",
+        version: "0.17.1",
       },
       config: {
         stripe: {
@@ -151,7 +151,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-assistant",
-        version: "0.6.1",
+        version: "0.7.0",
       },
       config: {
         /** The sidecar runs on this host, so it reaches the API over loopback. */
@@ -162,7 +162,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-lang",
-        version: "0.10.0",
+        version: "0.10.1",
       },
       config: {
         editable: true,
@@ -179,7 +179,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-marketing",
-        version: "0.13.0",
+        version: "0.13.1",
       },
       config: {
         visitorHashSecret,
@@ -197,7 +197,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-mailing",
-        version: "0.12.1",
+        version: "0.12.2",
       },
     },
 
