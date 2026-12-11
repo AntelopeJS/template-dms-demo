@@ -17,7 +17,14 @@ import { isAbsolute, join, relative } from "node:path";
 
 import { parseJson, type Json } from "./json.mts";
 import { journeyProcesses, running, withDescendants } from "./processes.mts";
-import { AJS, PNPM_STORE, SHARED_CACHE, TEMPLATE, type Run } from "./run.mts";
+import {
+  AJS,
+  ajsOf,
+  PNPM_STORE,
+  SHARED_CACHE,
+  TEMPLATE,
+  type Run,
+} from "./run.mts";
 
 const COMMAND_TIMEOUT_MS = 600_000;
 const HTTP_TIMEOUT_MS = 30_000;
@@ -401,7 +408,7 @@ export class JourneyContext {
     return folder;
   }
 
-  /** Starts `ajs project dev` on a free `PORT` in `project` and waits until it installed and loaded its modules, printed the onboarding line and keeps running. */
+  /** Starts `ajs project dev` of the project's own `@antelopejs/core` on a free `PORT` in `project` and waits until it installed and loaded its modules, printed the onboarding line and keeps running. */
   async dev(name: string, project: string, options: DevOptions = {}) {
     const step = this.step(name);
     const folder = join(this.work, "apps", slug(step));
@@ -411,7 +418,7 @@ export class JourneyContext {
     const stderr = openSync(join(folder, "stderr.txt"), "w");
     const child = spawn(
       process.execPath,
-      [AJS, "project", "dev", ...(options.args ?? [])],
+      [ajsOf(project), "project", "dev", ...(options.args ?? [])],
       {
         cwd: project,
         env: this.env({ PORT: String(port), ...options.env }),

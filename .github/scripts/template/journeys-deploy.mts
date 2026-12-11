@@ -124,7 +124,6 @@ const productionEnv: Journey = {
     onPort(context, project, port);
     const base = {
       DATABASE_URL: context.databaseUrl(DATABASE),
-      HELIO_SIMULATORS: "off",
     };
     for (const missing of REQUIRED)
       await refusedWithout(context, project, base, missing);

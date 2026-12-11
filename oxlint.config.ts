@@ -4,8 +4,9 @@ import {
   antelopePreset,
 } from "@antelopejs/tooling-configs/oxc/lint";
 
+/** ESLint owns the frontend layer, `frontend-vue/`. */
 export default defineConfig({
-  extends: [antelopePreset({ importSorting: false })],
-  ignorePatterns: ANTELOPE_IGNORE_PATTERNS,
-  options: { typeAware: true, maxWarnings: 0 },
+  extends: [antelopePreset()],
+  ignorePatterns: [...ANTELOPE_IGNORE_PATTERNS, "frontend-vue/**"],
+  options: { typeAware: true },
 });

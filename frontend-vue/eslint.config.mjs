@@ -1,5 +1,0 @@
-import { antelopeNuxtConfig } from "@antelopejs/tooling-configs/eslint";
-
-export default antelopeNuxtConfig({
-  typeAware: { tsconfigRootDir: import.meta.dirname },
-}).prepend({ ignores: [".dms-types/**"] });

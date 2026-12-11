@@ -5,24 +5,11 @@
 <a href="https://dms.antelopejs.com/docs/getting-started/quickstart"><img src="https://img.shields.io/badge/Docs-18181B?style=for-the-badge&color=000000" alt="Documentation" data-illustration></a>
 </div>
 
-A ready-to-run [AntelopeJS DMS](https://dms.antelopejs.com) project with every
-DMS feature module and Helio, a complete demo business app, translated in
-English and French.
-
-- **Home**: an editorial presentation of the demo (a hero and long-form
-  Markdown sections, two Vue components of this template, texts per language
-  in `content/home/`).
-- **Helio**: the back-office of a fictional solar installer (sales pipeline,
-  quotes, customers, catalog, projects, live service desk, team, invoices, live
-  fleet monitoring, settings and dashboard), made only of generic DMS blocks
-  declared on the backend, with no line of Vue.
-- Every `dms-*` feature module installed from npm and configured in
-  `antelope.config.ts`, ready to remove one by one.
+The `preview` branch of the [AntelopeJS DMS](https://dms.antelopejs.com) demo: a ready-to-run DMS project with every DMS feature module installed and configured, and an empty Home page. The new demo is rebuilt on top of it. The `main` branch keeps the current demo.
 
 ## What you get
 
-The DMS feature modules are all installed from npm (see
-[`antelope.config.ts`](./antelope.config.ts)):
+The DMS feature modules are all installed from npm (see [`antelope.config.ts`](./antelope.config.ts)):
 
 | Module           | Package                          |
 | ---------------- | -------------------------------- |
@@ -38,147 +25,151 @@ The DMS feature modules are all installed from npm (see
 | Mailing          | `@antelopejs/dms-mailing`        |
 | AntelopeJS Cloud | `@antelopejs/dms-antelope-cloud` |
 
-Supporting infrastructure modules (PostgreSQL, API server, auth, file storage,
-mailer, …) are configured in the same file.
+Supporting infrastructure modules (PostgreSQL, API server, auth, file storage, mailer) are configured in the same file.
 
-The Media module adds a Finder-style asset library with folders, ACLs, direct
-uploads and image derivatives. The Form demo includes an `AssetType` gallery
-bound to an automatically provisioned **Event media** folder, whose permissions
-are derived from the Form page.
+The local module has two files in [`src/`](./src):
 
-The local module lives in [`src/`](./src):
+- `src/index.ts` is the module lifecycle entry point.
+- `src/home.ts` is the `home` page, a banner that points to the assistant.
 
-- `src/index.ts` is the module lifecycle entry point. It also registers the
-  local frontend module through `AddFrontendModule`.
-- `src/home.ts` is the `home` page, with a hero (`CustomComponent("DemoHomeHero")`),
-  a `StatGroup` of figures about Helio counted at runtime, the story in
-  long-form sections (`CustomComponent("DemoHomeProse")`, each reading the
-  Markdown of `content/home/` in the reader's language from the page's
-  `sections/:id` route) and a `NavCardGrid` of links.
-- `src/helio/` is **Helio**, its own sidebar section, with one folder per domain
-  (`crm`, `sales`, `catalog`, `projects`, `service`, `team`, `finance`,
-  `monitoring`, `settings`, `dashboard`), each holding its tables and
-  fixtures, its data controllers under `/api/helio/*` and its pages. Every
-  page is a `PageController` of generic blocks (`TableView` with kanban,
-  cards and grouped displays, `Form`, `Tab`, `KpiCard`, `ChartCard`,
-  `StatGroup`, `NavCardGrid`, `Meter`, …). The fixtures generate coherent data
-  relative to the current date. The service desk and fleet monitoring are live
-  pages fed by small simulators. Set `HELIO_SIMULATORS=off` in the
-  environment (or `.env`) before `pnpm dev` to stop them.
-- `src/helio/platform/` holds Helio's data in the other modules, namely the
-  SaaS sample, e-mails, media library and public website. It is written once,
-  when the DMS creates its `default` tenant on an empty database
-  (`Hook.TENANT_BEING_PROVISIONED`, see `provisioning.ts`), and belongs to the
-  tenant from then on. A later start writes none of it again. To get the demo
-  data back, start against an empty database.
+`design/` holds the project's design system overrides. It is empty, so the dashboard shows the DMS defaults.
 
-## Prerequisites
+## Run with Docker
 
-- **Node.js**, in the version pinned in [`.nvmrc`](./.nvmrc).
-- **corepack**, or the pnpm version that `packageManager` in `package.json`
-  pins, on your `PATH`. The AntelopeJS CLI shells out to a bare `pnpm` when it
-  installs and builds modules, so run `corepack enable` once (corepack ships
-  with Node) or install that pnpm version globally. A different major of pnpm
-  on the `PATH` is what usually breaks `pnpm exec ajs project modules install`.
-- A running PostgreSQL server
-  (`postgres://postgres@localhost:5432/template_dms_demo` by default,
-  see `DATABASE_URL` in [Environment](#environment)). With Docker,
-  `docker compose up -d` starts the one [`compose.yaml`](./compose.yaml)
-  declares.
-
-## Getting started
-
-Run `npx @antelopejs/core project init my-app` and select **DMS Demo**, or
-create the project without prompts:
+You need git, Node.js 24, and Docker with Compose v2.
 
 ```bash
 npx @antelopejs/core project init my-app --template dms-demo --yes
 cd my-app
-docker compose up -d
-pnpm dev
+docker compose up
 ```
 
-The CLI installs both workspace packages with pnpm and preserves
-`antelope.config.ts`, including its module configuration and template name.
-No setup script or `.env` is required for development. `docker compose up -d`
-starts PostgreSQL 17 on `localhost:5432` with the `template_dms_demo` database
-and keeps its data in a named volume. It listens on `127.0.0.1` only and
-accepts the `postgres` user without a password, for local development. To use another server or database, set
-`DATABASE_URL` in an optional `.env`. The backend does not create the database:
-create it first, for example with `createdb`.
-The frontend discovers the backend and generates an ephemeral session secret.
-Restarting the frontend can invalidate sessions.
+When the log prints `Local: http://localhost:3001/`, open the onboarding address from the `dms` log and create the administrator account. See [First run](#first-run). The project's data lives in the PostgreSQL that `compose.yaml` starts, in the `template_dms_demo` database. The project's `.antelope` folder, uploaded files included, lives in a named Docker volume.
 
-`pnpm dev` runs `ajs project modules install && agent-skills sync || echo skill sync skipped && ajs project run -w`,
-which installs every module declared in `antelope.config.ts`, syncs the skills of
-the installed packages, builds the local module, and starts the DMS backend on
-`http://localhost:5010` (or the next free port, see `.antelope/dev.json`).
-Modules reference the API origin through the variables `@antelopejs/api`
-publishes (`${@api.API_LOCAL_BASE_URL}`, `${@api.API_PUBLIC_BASE_URL}`).
+On Linux, the container runs as the user who owns the project folder, whatever its user id. The files it writes into the project, such as `dist`, `antelope-lock`, `.mcp.json`, `.codex` and the pages the Builder writes under `src`, belong to you.
 
-In a second terminal, start the dashboard frontend:
+To run a command in the running container, pass `-u node` so it runs as that same user:
+
+```bash
+docker compose exec -u node dms pnpm add <package>
+```
+
+The image holds its own copy of `local.Dockerfile` and the scripts under `docker/`. After you edit them, run `docker compose up --build` to use the new version.
+
+## Run without Docker
+
+You need git, Node.js in the version pinned in [`.nvmrc`](./.nvmrc), the pnpm version that `packageManager` in `package.json` pins, and a PostgreSQL 16 or later server.
+
+- `corepack enable` makes the `pnpm` command use that version. The AntelopeJS CLI shells out to a bare `pnpm` when it installs and builds modules, and a different major of pnpm on the `PATH` is what usually breaks `pnpm exec ajs project modules install`.
+- The database is `postgres://postgres@localhost:5432/template_dms_demo` by default. The backend does not create it. To use another server or database, set `DATABASE_URL`, see [Environment](#environment).
+
+Create the project and install its packages. The template's init skips the install:
+
+```bash
+corepack enable
+npx @antelopejs/core project init my-app --template dms-demo --yes
+cd my-app
+pnpm install
+```
+
+If you have no PostgreSQL to use, start one with Docker. It listens on `127.0.0.1` only and accepts the `postgres` user without a password, for local development:
+
+```bash
+docker run -d --name template-dms-demo-postgres -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=template_dms_demo -v template-dms-demo-postgres:/var/lib/postgresql postgres:18
+```
+
+Start the backend:
+
+```bash
+pnpm start
+```
+
+`pnpm start` runs `ajs project modules install && ajs project dev`: it installs every module declared in `antelope.config.ts`, builds the local module, and starts the DMS backend on `http://localhost:5010` (or the next free port, see `.antelope/dev.json`) without watching the sources. To rebuild and restart on every change, and to sync the skills of the installed modules, run `pnpm dev` instead. It runs `ajs project modules install && agent-skills sync || echo skill sync skipped && ajs project run -w`.
+
+Modules reference the API origin through the variables `@antelopejs/api` publishes (`${@api.API_LOCAL_BASE_URL}`, `${@api.API_PUBLIC_BASE_URL}`).
+
+Wait until the log prints `Constructed modules`. In a second terminal, start the dashboard:
 
 ```bash
 pnpm frontend:dev
 ```
 
-`ajs dms dev` discovers the running backend through `.antelope/dev.json` (which
-holds only the backend's pid, start time and listening endpoints), reads its
-per-boot bootstrap credential from `.antelope/dms-dev.json`, and serves the
-dashboard on `http://localhost:3001`. Both files are rewritten on every boot.
+`ajs dms dev` discovers the running backend through `.antelope/dev.json` (which holds only the backend's pid, start time and listening endpoints), reads its per-boot bootstrap credential from `.antelope/dms-dev.json`, and serves the dashboard on `http://localhost:3001`. Both files are rewritten on every boot. The dashboard generates an ephemeral session secret, so restarting it can invalidate sessions.
 
-`ajs dms dev` listens on `127.0.0.1` only, so the dev server (and the module
-sources it serves) is not reachable from another machine. To open the dashboard
-from elsewhere, such as a container, a VM or a phone on the same network, set
-`HOST`:
+`ajs dms dev` listens on `127.0.0.1` only, so the dev server is not reachable from another machine. To open the dashboard from elsewhere, such as a container, a VM or a phone on the same network, set `HOST`:
 
 ```bash
 HOST=0.0.0.0 pnpm frontend:dev
 ```
 
-`ajs dms start`, the production server, defaults
-`DMS_COOKIE_SECURE` to `true`, so the browser drops the session cookie and every
-login silently fails when you test a production build over plain `http://`. Set
-`DMS_COOKIE_SECURE=false` in `.env` for such a run, and leave it unset (or
-`true`) behind real TLS.
+`ajs dms start`, the production server, defaults `DMS_COOKIE_SECURE` to `true`, so the browser drops the session cookie and every login silently fails when you test a production build over plain `http://`. Set `DMS_COOKIE_SECURE=false` in `.env` for such a run, and leave it unset (or `true`) behind real TLS.
 
-### Create the administrator on the first run
+Press `Ctrl` `C` in each terminal to stop. Your data stays in PostgreSQL.
 
-**There are no default credentials.** A fresh instance has no account at all.
-At start, the backend prints the address of `/onboarding`, the first-run wizard
-that creates the first administrator, in the `pnpm dev` terminal:
+## First run
+
+**There are no default credentials.** A fresh instance has no account at all. At start, the backend prints the address of `/onboarding`, the first-run wizard that creates the first administrator. With Docker, it is in the `dms` log. Without Docker, it is in the `pnpm start` or `pnpm dev` terminal:
 
 ```
 [DMS] No owner exists yet. To create it, open http://localhost:3001/onboarding?token=...
 ```
 
-Open that address. The wizard reads the setup token from it. If you set
-`DMS_SETUP_TOKEN`, the log shows `<DMS_SETUP_TOKEN>` in place of the token, and
-you use your own value.
+Open that address. The wizard reads the setup token from it. If you set `DMS_SETUP_TOKEN`, the log shows `<DMS_SETUP_TOKEN>` in place of the token, and you use your own value.
 
-With `-e production` the log never prints the token, so set `DMS_SETUP_TOKEN`
-(at least 16 characters, such as `openssl rand -hex 16`) before the first start
-and open the address with that value.
+With `-e production` the log never prints the token, so set `DMS_SETUP_TOKEN` (at least 16 characters, such as `openssl rand -hex 16`) before the first start and open the address with that value.
 
-The password you choose there, like every password in the DMS, must be 8 to 128
-characters long (`packages/interface-dms/src/auth/password.ts` in
-[`AntelopeJS/dms`](https://github.com/AntelopeJS/dms)). It needs at least one
-uppercase letter, one digit and one special character, which is any character
-that is neither a letter nor a digit (`#`, `-` and a space count), and it
-cannot contain a control character such as a tab. See
-[Authentication](https://dms.antelopejs.com/docs/auth-and-tenancy/authentication)
-for the rest of the auth system.
+The password you choose there, like every password in the DMS, must be 8 to 128 characters long. It needs at least one uppercase letter, one digit and one special character, which is any character that is neither a letter nor a digit (`#`, `-` and a space count), and it cannot contain a control character such as a tab. See [Authentication](https://dms.antelopejs.com/docs/auth-and-tenancy/authentication) for the rest of the auth system.
 
-Once the wizard has run, the instance stops redirecting to `/onboarding` and
-later sign-ins go through **`/auth`**, the login screen (there is no `/login`
-route). `/auth/forgot`, `/auth/recover`, `/auth/2fa` and the other auth screens
-live under the same prefix.
+Once the wizard has run, the instance stops redirecting to `/onboarding` and later sign-ins go through **`/auth`**, the login screen (there is no `/login` route). `/auth/forgot`, `/auth/recover`, `/auth/2fa` and the other auth screens live under the same prefix.
 
-## The assistant
+## Preview mode
+
+Preview mode runs the demo on the unreleased code of AntelopeJS: the `main` branch of the GitHub repository of every package the demo runs, in place of the versions `package.json` and `antelope.config.ts` lock. It checks that the demo still works with what the next releases will ship. It is for contributors; use `pnpm start` and `pnpm dev` for anything else.
+
+The repositories come from the `repository` field of each package's npm manifest, so a package that moves repository needs no change here. The dev tooling (`@antelopejs/tooling-configs`, `@antelopejs/agent-skills`, `@antelopejs/dms-eslint-plugin`) stays on the installed version. Git `main` is the source, not the `next` tag on npm: several packages' `next` tags are stale.
+
+Install the project first (`pnpm install`), then use the preview scripts in place of the usual ones:
+
+| Script                      | Runs                                                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm start:preview`        | `pnpm start` on the previews                                                                                    |
+| `pnpm dev:preview`          | `pnpm dev` on the previews                                                                                      |
+| `pnpm frontend:dev:preview` | `pnpm frontend:dev` on the previews; it needs a `start:preview` or `dev:preview` before it, which prepares them |
+
+`node scripts/preview.mts` only prepares the previews. For each repository, it clones `main` (a shallow clone), installs its dependencies and builds what it publishes (its root `prepack` script when it has one, else `pnpm build`), then links every package into `node_modules`. The first start clones and builds 26 repositories, and the cache takes about 4.5 GB. With the pnpm store already holding their dependencies, that start took under two minutes; an empty store downloads them first. Later starts fetch each `main`, rebuild only the repositories whose `main` moved, and print one line per repository with its short commit, `built` or `unchanged`, and its packages, which takes seconds when nothing moved. A build that fails stops the start, prints the end of its log and the log's path, and is retried at the next start.
+
+The clones and their logs live in `.antelope/preview`, which `.antelope` keeps out of git. Set `ANTELOPE_PREVIEW_CACHE` to an absolute folder to keep them elsewhere, for example to share one set of builds between checkouts.
+
+Preview mode changes no committed file. `antelope.config.ts` loads every npm module from its clone when `ANTELOPE_PREVIEW=1`, which the preview scripts set, and `pnpm-lock.yaml` stays as it is. The link step installs without the lockfile, so the other dependencies of the project resolve to the newest versions their ranges allow. The clones install with `--ignore-scripts` and write their own lockfile, never yours.
+
+To go back to the locked versions, run `pnpm install --frozen-lockfile`. Deleting the cache leaves `node_modules` linked to folders that no longer exist: the next preview start puts the locked install back before it prepares, and `pnpm install --frozen-lockfile` does it for the other scripts.
+
+## Connect your own database
+
+In the assistant's onboarding popup, choose **Start from an existing database** and paste a PostgreSQL, MySQL / MariaDB, MongoDB or RethinkDB connection URL. The URL is saved in this project's `.env`. Access is **Read only** by default: the DMS reads the schema and the rows and writes nothing. Choose **Read and write** only if you want to edit rows from the DMS. After the analysis, untick the tables you don't need, then choose **Generate a first mockup** or **Build directly**. The assistant writes a TypeScript page for each table you keep, in this repository.
+
+Without Docker, use `localhost` as the host of a database on your machine. With Docker, the DMS runs in a container. Use `host.docker.internal` as the host to reach a database on your machine. To reach a database in another container, put it on the same Compose network and use its service name.
+
+## Build pages
+
+Pages start as a mockup. Describe what you need to the assistant, or choose **Start from scratch** in the onboarding popup, and the assistant drafts a mockup of real DMS blocks. The mockup has two modes:
+
+- **Comment** mode. Click a block to leave a note on it for the assistant.
+- **Edit** mode. Add blocks from the catalog, move, duplicate, delete, and restyle them, and edit texts and pages in place.
+
+When the mockup is right, press **Build it**. The assistant writes the pages as TypeScript in this repository, which you can edit and commit.
+
+## Design system
+
+`design/` holds the project's design system: the brand name and logos, the palette of each color role, the fonts, the brand vision, and the design tokens. It overrides the DMS design system and holds only the values that differ from it. `design/theme.json` is empty, so the dashboard shows the DMS defaults.
+
+Ask the assistant for your colors, logo, or fonts. It changes `design/` through the DMS design tools, and the dashboard uses the new values. Commit `design/` with your pages. [Theming and branding](https://dms.antelopejs.com/docs/extending-the-dashboard/theming-and-branding) describes the files.
+
+## AI assistant
 
 The assistant in the dashboard runs a coding agent in this project's folder, Claude Code or Codex, on your own subscription. You set it up in the dashboard. After you create the administrator account, the assistant's onboarding opens on its own. It finds a Claude Code login you already have, or walks you through signing in to Claude or Codex, in Docker too. Reopen it from the assistant widget at the bottom left. Its settings are under **Modules** > **Assistant**. To have Claude Code or Codex work on this repository's code instead, see [Coding agents](#coding-agents).
 
-To skip that step in Docker or CI, set `CLAUDE_CODE_OAUTH_TOKEN` to the output of `claude setup-token` in the backend's environment.
+To skip that step in Docker or CI, set `CLAUDE_CODE_OAUTH_TOKEN` to the output of `claude setup-token` in the backend's environment. With Docker Compose, put `CLAUDE_CODE_OAUTH_TOKEN=<the output of claude setup-token>` in a `.env` file next to `compose.yaml`.
 
 The first start in development also writes `.mcp.json` and `.codex/config.toml`, so Claude Code and Codex sessions you open in the project reach the same DMS tools. Commit both files. They hold only a relative path to a launcher under `node_modules`, with no machine path and no secret. [MCP server](https://dms.antelopejs.com/docs/ai-and-claude-code/mcp-server) explains them.
 
@@ -208,8 +199,6 @@ The default development workflow does not need one. Two processes read it.
 | `DATABASE_URL`                                         | backend          | PostgreSQL connection string, database included. On AntelopeJS Cloud, the variable a managed PostgreSQL database publishes.                                                                                                                                                                                                                                                                                                               | no (`postgres://postgres@localhost:5432/template_dms_demo`) |
 | `JWT_SECRET`                                           | backend          | Secret signing the dashboard's tokens (`openssl rand -hex 32`). `dev` in development. **Required** with `-e production`, where the DMS refuses to start without it or with `dev`.                                                                                                                                                                                                                                                         | production only                                             |
 | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | backend          | SMTP relay (port 587) the backend sends e-mail through with `-e production`, which has no Ethereal account. `SMTP_HOST` is required there. Credentials and sender are optional.                                                                                                                                                                                                                                                           | production only                                             |
-| `HELIO_NOW`                                            | backend          | An ISO 8601 instant, such as `2026-06-15T09:00:00Z`. Helio's fixtures, seeds and pages treat it as now, and the seeded API key, revision ids and workspace install dates follow it, so two runs on an empty database write the same Helio data. Timers, throttles and the simulators keep the real clock.                                                                                                                                 | no (real time)                                              |
-| `HELIO_SIMULATORS`                                     | backend          | `off` stops the service desk and fleet monitoring simulators.                                                                                                                                                                                                                                                                                                                                                                             | no                                                          |
 | `FILE_STORAGE_PATH`                                    | backend          | Directory uploaded files are stored in. Defaults to `.antelope/file-storage` in the project. Point it at a writable volume where the project directory is read-only, such as a container. Files outside a persistent volume are lost when the container restarts. **Required on AntelopeJS Cloud**, set to the mount path of the backend service's volume. See [Uploaded files on AntelopeJS Cloud](#uploaded-files-on-antelopejs-cloud). | on AntelopeJS Cloud                                         |
 | `STRIPE_SECRET_KEY`                                    | backend          | Stripe secret key.                                                                                                                                                                                                                                                                                                                                                                                                                        | no                                                          |
 | `STRIPE_PUBLISHABLE_KEY`                               | backend          | Stripe publishable key.                                                                                                                                                                                                                                                                                                                                                                                                                   | no                                                          |
@@ -219,10 +208,6 @@ The default development workflow does not need one. Two processes read it.
 | `ANTELOPE_CLOUD_TOKEN`, `ANTELOPE_CLOUD_PROJECT_ID`    | backend          | The project token and id an AntelopeJS Cloud development environment gives `dms-antelope-cloud`, which connects it to that project from its first start. Set both or neither.                                                                                                                                                                                                                                                             | no                                                          |
 
 Keep this table and `envOverrides` in sync.
-
-## Capture state for documentation
-
-`pnpm run capture:start` builds the backend, then starts it and the dashboard with `HELIO_NOW=2026-06-15T09:00:00Z` (override it with the variable), `HELIO_SIMULATORS=off`, `TZ=UTC`, `DMS_SETUP_TOKEN=helio-capture-setup-token` (the token the onboarding asks for on its owner step; an empty variable counts as unset) and `HELIO_API_HOST=127.0.0.1` (the backend listens on the loopback address only, because the token is public; set the variable to listen elsewhere), so the screens show the same data on every run. The backend also runs on a clock fixed at `HELIO_NOW` (a `node --require` preload, `src/capture-clock.ts`). Every `new Date()` and `Date.now()` in it and in its modules answers that instant and does not advance, so the stamps the DMS modules write are the same on every run. The dashboard keeps the real clock. If either process stops before the start finishes, the script stops both process trees (the backend, its sidecars) and exits with 1. It prints `ready <url>` once the dashboard answers and the backend has logged that Helio's default-tenant provisioning (the SaaS showcase, the e-mails, the media library and the marketing history import) is done, which can take minutes; it stops both processes and exits with 1 when a provisioning step fails. It writes the logs of both processes to `.antelope/capture/`. Set `PORT` to serve the dashboard on another port than `3001`. The script reads `DATABASE_URL` like any start. Point it at an empty database. `antelopejs-capture` from `@antelopejs/tooling-configs` runs it.
 
 ## Configuration notes
 
@@ -254,9 +239,9 @@ Keep this table and `envOverrides` in sync.
   `DMS_HTML_RENDER_SECRET` and `DMS_OAUTH_RELAY_SECRET`.
   [`frontend.Dockerfile`](./frontend.Dockerfile) builds it as an image from the
   project root, so the backend and the frontend deploy from the same commit.
-- **Module frontends.** Every DMS feature module ships its own frontend module
-  through `AddFrontendModule`. Remove a module block in `antelope.config.ts` to
-  drop the feature and its frontend with it.
+- **Module frontends.** Every DMS feature module ships its own frontend module.
+  Remove a module block in `antelope.config.ts` to drop the feature and its
+  frontend with it.
 - **Module versions.** `antelope-lock/` records what each npm module of
   `antelope.config.ts` installs, so a build installs the same versions on any
   day: a range such as `^0.20.0` stays on its recorded release, and a new
@@ -287,75 +272,6 @@ the first upload, **required**:
 A deployment that needs several backend replicas uses
 `@antelopejs/file-storage-s3` instead. AntelopeJS Cloud's edge also refuses a
 request body over 100 MB, so a larger file cannot be uploaded there.
-
-## The frontend
-
-The dashboard frontend is a Vue, Vite and Inertia application generated by the
-[`@antelopejs/dms-frontend`](https://github.com/AntelopeJS/dms-frontend)
-loader, run through `ajs dms`. It is not part of this repository. In
-development the loader reads the running backend's manifest. A production build
-reads this project instead, meaning `antelope.config.ts` and, for each module,
-the `frontendModule(config)` function its package declares as `dmsFrontend`,
-the same one the backend passes to `AddFrontendModule`. Either way it materializes
-every module's `frontend-vue` directory into a generated workspace, and builds
-or serves it. This template's own module declares
-[`src/frontend-module.ts`](./src/frontend-module.ts).
-
-[`frontend-vue/`](./frontend-vue) is this template's own frontend module. Its
-`dms.frontend.ts` entry registers every component under `app/components/` as
-`Demo<Name>`, which is how the backend references one through
-`CustomComponent("Demo<Name>")`. Helio ships none, since its screens are all
-DMS blocks. The home page's hero and long-form sections are
-the template's own (`HomeHero.vue`, `HomeProse.vue`). `HomeProse` reads Markdown
-with `marked` and draws it as Vue nodes. Raw HTML is dropped, and only
-`http(s)`, `mailto:`, `tel:`, paths and anchors become links (`app/prose/`). The module ships the `i18n/locales/*.json` catalogs (`demo-*`
-for the home page, `helio-*` per Helio domain), merged into the dashboard's.
-
-It is a workspace package with its own ESLint and Vitest setup; the root
-oxfmt formats it and the root oxlint lints its TypeScript. The root
-`pnpm install` installs both packages. Each package keeps its own lockfile to
-preserve its dependency resolution. Run frontend checks separately (`lint`
-first writes the types its type-aware rules read, with `ajs dms prepare-types`,
-and typechecks the package and its tests with `tsc`):
-
-```bash
-pnpm --dir frontend-vue lint
-pnpm --dir frontend-vue test
-```
-
-Both packages declare TypeScript 6 as `typescript`, the version
-`@antelopejs/dms` and `typescript-eslint` accept. The backend compiles with
-TypeScript 7 through `antelopejs-tsc` from `@antelopejs/tooling-configs`:
-`pnpm build`, `pnpm typecheck` and the reload of `pnpm dev` run it.
-
-### Verifying the frontend source
-
-`pnpm frontend:verify` builds and type-checks `frontend-vue` against the
-installed `@antelopejs/dms-frontend` release, without starting a backend:
-
-```bash
-pnpm frontend:verify
-```
-
-It runs `ajs dms verify-source`, which verifies `./frontend-vue` on top of the
-DMS core layer, the `frontend-vue` directory of the `@antelopejs/dms` package
-installed in `node_modules`. That is why `@antelopejs/dms` is a development
-dependency here, in the same range as the backend module in
-`antelope.config.ts`. Keep the two in step.
-
-`frontend-vue/package.json` declares the `@antelopejs/dms-frontend` releases it
-supports under `engines`, and the loader refuses a release outside that range.
-
-## Translations
-
-Every backend-declared text (page names, descriptions, form labels, card
-titles, column headers, select items…) uses the `$key` convention. A string
-starting with `$` is resolved against the i18n catalogs by the frontend
-(`processI18n`). Add or edit keys in
-`frontend-vue/i18n/locales/demo-en-GB.json` and `demo-fr-FR.json` (Home), or in the `helio-*-en-GB.json` / `helio-*-fr-FR.json` pairs (one
-per Helio domain, merged by the loader). The test suite checks that both
-catalogs cover every key the backend emits. The frontend does not translate
-TableView **tab labels**, so they stay in plain English.
 
 ## Coding agents
 
@@ -422,45 +338,10 @@ npx -y github:AntelopeJS/agent-skills sync --target codex
 
 ## Contributing
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md). Before you open a pull request, run
-`pnpm run checks`.
+See [CONTRIBUTING.md](./CONTRIBUTING.md). Before you open a pull request, run `pnpm run checks`.
 
-### The `next` preview canary
-
-The `next canary` workflow runs this demo on the `next` preview of every
-`@antelopejs` package it depends on, so a break between packages shows up
-before anything is released. It runs every night and on demand, and only in
-`AntelopeJS/template-dms-demo`: a project created from the template never runs
-it.
-
-It points each package in `package.json` and `antelope.config.ts` at its
-`next` dist-tag, without committing the change. A package keeps its stable
-range when it has no `next` tag, when its `next` is not ahead of `latest`, or
-when npm cannot install its preview.
-It then builds the demo, runs `pnpm run checks`, and boots the demo through the
-`smoke` feature of `antelopejs-verify`. The run fails when a check fails or the
-demo does not boot. Its summary lists the exact preview version of each package,
-and why each other package stayed stable.
-
-The `/work` orchestrator starts it and reads the result with `gh`:
-
-```bash
-gh workflow run next-canary.yml --repo AntelopeJS/template-dms-demo --ref main
-run=$(gh run list --repo AntelopeJS/template-dms-demo --workflow next-canary.yml \
-  --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')
-gh run watch "$run" --repo AntelopeJS/template-dms-demo --exit-status
-gh run view "$run" --repo AntelopeJS/template-dms-demo --json conclusion --jq .conclusion
-```
-
-`success` means the demo builds, passes its checks and boots on the previews.
-`failure` means it does not, and `gh run view "$run" --log-failed` shows the
-step that broke. The run's summary page lists the versions it used, and so
-does the log of its first step:
-
-```bash
-gh run view "$run" --repo AntelopeJS/template-dms-demo --log | grep '| `@antelopejs/'
-```
+The `preview` workflow runs the smoke test on the [preview packages](#preview-mode). It never runs on a pull request, so a skew between two packages' `main` never fails one. Its nightly `schedule` stays idle on this branch: GitHub runs scheduled workflows only from the default branch. Run it by hand with `gh workflow run preview.yml --ref preview`, or locally with `TEMPLATE_TESTS_MODE=preview node --test --test-isolation=none .github/scripts/template/smoke.test.mts`, which needs Docker.
 
 ## License
 
-[Apache-2.0](./LICENSE)
+[Apache-2.0](LICENSE)

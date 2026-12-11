@@ -3,10 +3,16 @@
   "compilerOptions": {
     "types": ["node"],
     "composite": true,
+    "allowImportingTsExtensions": true,
     "emitDeclarationOnly": true,
     "rootDir": ".",
     "outDir": "node_modules/.cache/config",
     "tsBuildInfoFile": "node_modules/.cache/config/.tsbuildinfo"
   },
-  "include": ["./antelope.config.ts"]
+  "include": [
+    "./antelope.config.ts",
+    "./eslint.config.mjs",
+    "./scripts/*.ts",
+    "./scripts/preview-model.mts"
+  ]
 }

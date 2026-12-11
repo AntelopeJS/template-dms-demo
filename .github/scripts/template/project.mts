@@ -13,13 +13,10 @@ import {
 } from "./harness.mts";
 import { isNumber, parseJson, pick, text, type Json } from "./json.mts";
 import { journeyProcesses, running, withDescendants } from "./processes.mts";
+import { MODE, SHARED_CACHE } from "./run.mts";
 
 /** The database `antelope.config.ts` names when `DATABASE_URL` is unset. */
 export const DATABASE = "template_dms_demo";
-/** The databases PostgreSQL holds before anything writes to it. */
-const SYSTEM_DATABASES = ["postgres", "template0", "template1"];
-/** The PostgreSQL schema the template's own tables live in. */
-export const DEMO_SCHEMA = "template-dms-demo";
 /** A password the README's policy accepts. */
 export const PASSWORD = "Verify1!pass";
 const API_ATTEMPTS = 120;
@@ -27,22 +24,16 @@ const POLL_MS = 500;
 const STOP_MS = 30_000;
 const SIGNAL_MS = 5000;
 
-/** The SQL name of a table of the template's own schema. */
-export function demoTable(table: string): string {
-  return `"${DEMO_SCHEMA}"."${table}"`;
-}
-
-/** An SQL string literal holding `value`. */
-export function literal(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
-}
+const PREPARE_TIMEOUT_MS = 1_800_000;
 
 /**
  * The journey's own copy of the project `ajs project init` creates, as a user does, with both workspace packages
  * installed. The run builds it once under the `scaffolded` key, so every journey of the run copies one build.
+ * In preview mode each copy then links the GitHub `main` of the runtime packages, built in a cache every journey and run shares;
+ * it runs after the copy because pnpm's `link:` symlinks are relative and break when the copy moves to another depth.
  */
 export async function scaffolded(context: JourneyContext): Promise<string> {
-  return context.prepared("scaffolded", async (project) => {
+  const project = await context.prepared("scaffolded", async (project) => {
     const init = await context.scaffold("ajs project init", project);
     context.expect(init.step, [exitIs(init, 0)], { critical: true });
     const install = await context.command(
@@ -53,6 +44,20 @@ export async function scaffolded(context: JourneyContext): Promise<string> {
     );
     context.expect(install.step, [exitIs(install, 0)], { critical: true });
   });
+  if (MODE === "preview") {
+    const prepare = await context.command(
+      "node scripts/preview.mts",
+      process.execPath,
+      ["scripts/preview.mts"],
+      {
+        cwd: project,
+        env: { ANTELOPE_PREVIEW_CACHE: join(SHARED_CACHE, "preview") },
+        timeoutMs: PREPARE_TIMEOUT_MS,
+      },
+    );
+    context.expect(prepare.step, [exitIs(prepare, 0)], { critical: true });
+  }
+  return project;
 }
 
 /** The API origin `.antelope/dev.json` records, as `ajs dms dev` discovers it; empty when the file is missing. */
@@ -115,9 +120,13 @@ export async function startBackend(
   project: string,
   options: DevOptions = {},
 ): Promise<Backend> {
+  const env = new Map([["DATABASE_URL", context.databaseUrl(DATABASE)]]);
+  if (MODE === "preview") env.set("ANTELOPE_PREVIEW", "1");
+  for (const [name, value] of Object.entries(options.env ?? {}))
+    env.set(name, value);
   const app = await context.dev("ajs project dev --watch", project, {
     args: ["--watch", ...(options.args ?? [])],
-    env: { DATABASE_URL: context.databaseUrl(DATABASE), ...options.env },
+    env: Object.fromEntries(env),
   });
   const line = ONBOARDING_LINE.exec(outputOf(app));
   const api = devOrigin(project);
@@ -256,51 +265,6 @@ export async function createOwner(
     },
   );
   return { email, token };
-}
-
-/** Reads the run's PostgreSQL through `psql`: `expression` is an SQL expression evaluated in `database`, and its JSON comes back. */
-export async function query(
-  context: JourneyContext,
-  name: string,
-  expression: string,
-  database = DATABASE,
-): Promise<{ step: string; value: Json }> {
-  const read = await context.psql(name, [
-    "-d",
-    database,
-    "-Atqc",
-    `select to_json(${expression})`,
-  ]);
-  return { step: read.step, value: parseJson(read.stdout.trim()) };
-}
-
-/** The databases the run's PostgreSQL holds besides its own. */
-export async function databases(
-  context: JourneyContext,
-  name: string,
-): Promise<{ step: string; names: Json }> {
-  const read = await query(
-    context,
-    name,
-    "(select coalesce(json_agg(datname order by datname collate \"C\"), '[]') from pg_database)",
-  );
-  const names = Array.isArray(read.value)
-    ? read.value.filter((entry) => !SYSTEM_DATABASES.includes(text(entry)))
-    : read.value;
-  return { step: read.step, names };
-}
-
-/** Creates `database` in the run's PostgreSQL, which `@antelopejs/postgres` expects to exist. */
-export async function createDatabase(
-  context: JourneyContext,
-  name: string,
-  database: string,
-): Promise<void> {
-  const created = await context.psql(name, [
-    "-c",
-    `create database "${database}"`,
-  ]);
-  context.expect(created.step, [exitIs(created, 0)], { critical: true });
 }
 
 /** A long-running command started in its own process group, outside the harness, the file its output goes to, and the journey's processes that were already running when it started. */
