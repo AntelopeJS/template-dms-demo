@@ -13,6 +13,7 @@ import {
 } from "./harness.mts";
 import { isNumber, parseJson, pick, text, type Json } from "./json.mts";
 import { journeyProcesses, running, withDescendants } from "./processes.mts";
+import { MODE, SHARED_CACHE } from "./run.mts";
 
 /** The database `antelope.config.ts` names when `DATABASE_URL` is unset. */
 export const DATABASE = "template_dms_demo";
@@ -23,12 +24,16 @@ const POLL_MS = 500;
 const STOP_MS = 30_000;
 const SIGNAL_MS = 5000;
 
+const PREPARE_TIMEOUT_MS = 1_800_000;
+
 /**
  * The journey's own copy of the project `ajs project init` creates, as a user does, with both workspace packages
  * installed. The run builds it once under the `scaffolded` key, so every journey of the run copies one build.
+ * In preview mode each copy then links the GitHub `main` of the runtime packages, built in a cache every journey and run shares;
+ * it runs after the copy because pnpm's `link:` symlinks are relative and break when the copy moves to another depth.
  */
 export async function scaffolded(context: JourneyContext): Promise<string> {
-  return context.prepared("scaffolded", async (project) => {
+  const project = await context.prepared("scaffolded", async (project) => {
     const init = await context.scaffold("ajs project init", project);
     context.expect(init.step, [exitIs(init, 0)], { critical: true });
     const install = await context.command(
@@ -39,6 +44,20 @@ export async function scaffolded(context: JourneyContext): Promise<string> {
     );
     context.expect(install.step, [exitIs(install, 0)], { critical: true });
   });
+  if (MODE === "preview") {
+    const prepare = await context.command(
+      "node scripts/preview.mts",
+      process.execPath,
+      ["scripts/preview.mts"],
+      {
+        cwd: project,
+        env: { ANTELOPE_PREVIEW_CACHE: join(SHARED_CACHE, "preview") },
+        timeoutMs: PREPARE_TIMEOUT_MS,
+      },
+    );
+    context.expect(prepare.step, [exitIs(prepare, 0)], { critical: true });
+  }
+  return project;
 }
 
 /** The API origin `.antelope/dev.json` records, as `ajs dms dev` discovers it; empty when the file is missing. */
@@ -101,9 +120,13 @@ export async function startBackend(
   project: string,
   options: DevOptions = {},
 ): Promise<Backend> {
+  const env = new Map([["DATABASE_URL", context.databaseUrl(DATABASE)]]);
+  if (MODE === "preview") env.set("ANTELOPE_PREVIEW", "1");
+  for (const [name, value] of Object.entries(options.env ?? {}))
+    env.set(name, value);
   const app = await context.dev("ajs project dev --watch", project, {
     args: ["--watch", ...(options.args ?? [])],
-    env: { DATABASE_URL: context.databaseUrl(DATABASE), ...options.env },
+    env: Object.fromEntries(env),
   });
   const line = ONBOARDING_LINE.exec(outputOf(app));
   const api = devOrigin(project);

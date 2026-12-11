@@ -189,14 +189,33 @@ function hasAjsBin(manifest: unknown): manifest is { bin: { ajs: string } } {
   );
 }
 
-/** The entry of the `ajs` bin of the repository's `@antelopejs/core`, run with node directly so no pnpm shim sets `NODE_PATH` for the project it drives. */
-export const AJS = (() => {
-  const core = join(REPO, "node_modules", "@antelopejs", "core");
+/** The entry of the `ajs` bin of the `@antelopejs/core` installed in `root`, run with node directly so no pnpm shim sets `NODE_PATH` for the project it drives. */
+export function ajsOf(root: string): string {
+  const core = join(root, "node_modules", "@antelopejs", "core");
   const manifest: unknown = JSON.parse(
     readFileSync(join(core, "package.json"), "utf8"),
   );
   if (!hasAjsBin(manifest)) throw new Error(`${core} has no ajs bin`);
   return join(core, manifest.bin.ajs);
+}
+
+/** The `ajs` of the repository's own install, which scaffolds the projects. */
+export const AJS = ajsOf(REPO);
+
+/** What the run installs in the projects it scaffolds: the locked versions, or the GitHub `main` of every runtime package as `pnpm start:preview` does. */
+export type Mode = "normal" | "preview";
+
+const MODES: readonly Mode[] = ["normal", "preview"];
+
+/** The run's mode, from `TEMPLATE_TESTS_MODE`; `normal` when it is unset. */
+export const MODE: Mode = (() => {
+  const named = process.env.TEMPLATE_TESTS_MODE ?? "normal";
+  const mode = MODES.find((candidate) => candidate === named);
+  if (mode === undefined)
+    throw new Error(
+      `TEMPLATE_TESTS_MODE must be ${MODES.join(" or ")}, not "${named}".`,
+    );
+  return mode;
 })();
 
 const dir = mkdtempSync(join(tmpdir(), "template-dms-demo-tests-"));
