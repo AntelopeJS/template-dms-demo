@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AntelopeModuleConfig } from "@antelopejs/interface-core/config";
 import { parseTable } from "./preview-model.mts";
@@ -12,13 +12,11 @@ const MODULES_FILE = join(
 );
 
 function moduleFolders(): Map<string, string> {
-  try {
-    return parseTable(readFileSync(MODULES_FILE, "utf8"));
-  } catch {
+  if (!existsSync(MODULES_FILE))
     throw new Error(
       "ANTELOPE_PREVIEW is set but nothing is prepared: run `pnpm start:preview`, `pnpm dev:preview` or `node scripts/preview.mts`.",
     );
-  }
+  return parseTable(readFileSync(MODULES_FILE, "utf8"));
 }
 
 /**

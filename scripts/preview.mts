@@ -14,7 +14,6 @@ import {
   cleanEnv,
   buildOrder,
   mergeNeeds,
-  ensureBuilt,
   groupByRepository,
   isRepositoryField,
   needsBuild,
@@ -357,7 +356,6 @@ async function wantedPackages(): Promise<Wanted[]> {
 async function prepare(): Promise<void> {
   await restoreInstall();
   const located = await Promise.all((await wantedPackages()).map(locate));
-  writeLinks(located);
   const groups = groupByRepository(located);
   const slugs = [...groups.keys()];
   const failures: string[] = [];
@@ -366,8 +364,7 @@ async function prepare(): Promise<void> {
       if (result.status === "rejected") failures.push(String(result.reason));
     if (failures.length > 0) throw new Error(failures.join("\n\n"));
   };
-  const recorded = readRecord();
-  let record = recorded;
+  let record = readRecord();
 
   const fetched = await eachLimited(slugs, PARALLEL, async (slug) => {
     const fresh = !existsSync(join(cloneDir(slug), ".git"));
@@ -379,7 +376,7 @@ async function prepare(): Promise<void> {
     r.status === "fulfilled" ? [r.value] : [],
   );
   const stale = heads.filter(
-    ({ slug, commit, fresh }) => fresh || needsBuild(recorded, slug, commit),
+    ({ slug, commit, fresh }) => fresh || needsBuild(record, slug, commit),
   );
 
   collect(
@@ -424,29 +421,23 @@ async function prepare(): Promise<void> {
               .map((runtime) => [runtime.name, folderOf(runtime)]),
           ),
         );
-        const base = head.fresh
-          ? new Map([...record].filter(([name]) => name !== slug))
-          : record;
         const script = publishScript(
           readFileSync(join(cloneDir(slug), "package.json"), "utf8"),
         );
-        const result = await ensureBuilt(base, slug, head.commit, () =>
-          run(logFile(slugName(slug)), "pnpm", ["run", script], {
-            cwd: cloneDir(slug),
-            env: cloneEnv(),
-          }).then(() => undefined),
-        );
-        if (result.built) {
-          built.add(slug);
-          record = new Map([...record, [slug, head.commit]]);
-          mkdirSync(CACHE, { recursive: true });
-          writeFileSync(BUILT_FILE, toSortedJson(record));
-        }
+        await run(logFile(slugName(slug)), "pnpm", ["run", script], {
+          cwd: cloneDir(slug),
+          env: cloneEnv(),
+        });
+        built.add(slug);
+        record = new Map([...record, [slug, head.commit]]);
+        mkdirSync(CACHE, { recursive: true });
+        writeFileSync(BUILT_FILE, toSortedJson(record));
       }),
     );
   }
 
   for (const slug of slugs) checkPackages(groups.get(slug) ?? []);
+  writeLinks(located);
   await linkProject();
   for (const head of heads)
     process.stdout.write(

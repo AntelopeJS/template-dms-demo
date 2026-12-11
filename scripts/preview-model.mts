@@ -227,22 +227,6 @@ export function needsBuild(
   return recorded.get(slug) !== commit;
 }
 
-/**
- * Builds a repository only when `commit` is not the one it was last built at, and records the commit after the build ends.
- * A build that throws records nothing, so the next call builds again.
- */
-export async function ensureBuilt(
-  recorded: BuildRecord,
-  slug: string,
-  commit: string,
-  build: () => Promise<void>,
-): Promise<{ built: boolean; record: BuildRecord }> {
-  if (!needsBuild(recorded, slug, commit))
-    return { built: false, record: recorded };
-  await build();
-  return { built: true, record: new Map([...recorded, [slug, commit]]) };
-}
-
 type Needs = ReadonlyMap<string, ReadonlySet<string>>;
 
 function reaches(

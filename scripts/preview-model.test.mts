@@ -4,7 +4,6 @@ import { test } from "node:test";
 import {
   buildOrder,
   cleanEnv,
-  ensureBuilt,
   groupByRepository,
   isRepositoryField,
   mergeNeeds,
@@ -176,38 +175,6 @@ void test("a repository whose root package.json has a prepack builds with it, so
     "build",
   );
   assert.equal(publishScript(JSON.stringify({ name: "x" })), "build");
-});
-
-void test("a repository builds only when its fetched commit is not the recorded one", async () => {
-  let builds = 0;
-  const build = async () => {
-    builds += 1;
-  };
-  const first = await ensureBuilt(new Map(), "a/b", "c1", build);
-  assert.deepEqual([first.built, builds], [true, 1]);
-  const same = await ensureBuilt(first.record, "a/b", "c1", build);
-  assert.deepEqual([same.built, builds], [false, 1]);
-  const moved = await ensureBuilt(same.record, "a/b", "c2", build);
-  assert.deepEqual(
-    [moved.built, builds, moved.record.get("a/b")],
-    [true, 2, "c2"],
-  );
-});
-
-void test("a failed build records nothing, so the next call builds the same commit again", async () => {
-  const recorded = new Map([["a/b", "c1"]]);
-  await assert.rejects(
-    ensureBuilt(recorded, "a/b", "c2", async () => {
-      throw new Error("build failed");
-    }),
-    /build failed/,
-  );
-  assert.equal(recorded.get("a/b"), "c1");
-  let builds = 0;
-  const retried = await ensureBuilt(recorded, "a/b", "c2", async () => {
-    builds += 1;
-  });
-  assert.deepEqual([retried.built, builds], [true, 1]);
 });
 
 void test("the environment of another repository's commands loses the outer pnpm's variables and the preview flag, in any case", () => {
