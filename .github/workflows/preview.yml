@@ -4,19 +4,11 @@ on:
   schedule:
     - cron: "29 4 * * *"
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/workflows/preview.yml
-      - scripts/preview*
-      - antelope.config.ts
-      - package.json
-      - .github/scripts/template/**
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   preview:

@@ -340,7 +340,7 @@ npx -y github:AntelopeJS/agent-skills sync --target codex
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md). Before you open a pull request, run `pnpm run checks`.
 
-The `preview` workflow runs the smoke test on the [preview packages](#preview-mode) on a pull request that changes preview mode. Its nightly `schedule` stays idle on this branch: GitHub runs scheduled workflows only from the default branch. Run it by hand with `gh workflow run preview.yml --ref preview`, or locally with `TEMPLATE_TESTS_MODE=preview node --test --test-isolation=none .github/scripts/template/smoke.test.mts`, which needs Docker.
+The `preview` workflow runs the smoke test on the [preview packages](#preview-mode). It never runs on a pull request, so a skew between two packages' `main` never fails one. Its nightly `schedule` stays idle on this branch: GitHub runs scheduled workflows only from the default branch. Run it by hand with `gh workflow run preview.yml --ref preview`, or locally with `TEMPLATE_TESTS_MODE=preview node --test --test-isolation=none .github/scripts/template/smoke.test.mts`, which needs Docker.
 
 ## License
 
