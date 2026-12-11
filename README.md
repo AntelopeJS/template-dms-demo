@@ -136,13 +136,13 @@ Install the project first (`pnpm install`), then use the preview scripts in plac
 | `pnpm dev:preview`          | `pnpm dev` on the previews                                                                                      |
 | `pnpm frontend:dev:preview` | `pnpm frontend:dev` on the previews; it needs a `start:preview` or `dev:preview` before it, which prepares them |
 
-`node scripts/preview.mts` only prepares the previews. For each repository, it clones `main` (a shallow clone), installs its dependencies and builds it, then links every package into `node_modules`. The first start downloads and builds 26 repositories, which took under two minutes on a fast connection, and the cache is about 4.5 GB. Later starts fetch each `main`, rebuild only the repositories whose `main` moved, and print one line per repository with its short commit, `built` or `unchanged`, and its packages, which takes seconds when nothing moved. A build that fails stops the start, prints the end of its log and the log's path, and is retried at the next start.
+`node scripts/preview.mts` only prepares the previews. For each repository, it clones `main` (a shallow clone), installs its dependencies and builds what it publishes (its root `prepack` script when it has one, else `pnpm build`), then links every package into `node_modules`. The first start clones and builds 26 repositories, and the cache takes about 4.5 GB. With the pnpm store already holding their dependencies, that start took under two minutes; an empty store downloads them first. Later starts fetch each `main`, rebuild only the repositories whose `main` moved, and print one line per repository with its short commit, `built` or `unchanged`, and its packages, which takes seconds when nothing moved. A build that fails stops the start, prints the end of its log and the log's path, and is retried at the next start.
 
 The clones and their logs live in `.antelope/preview`, which `.antelope` keeps out of git. Set `ANTELOPE_PREVIEW_CACHE` to an absolute folder to keep them elsewhere, for example to share one set of builds between checkouts.
 
 Preview mode changes no committed file. `antelope.config.ts` loads every npm module from its clone when `ANTELOPE_PREVIEW=1`, which the preview scripts set, and `pnpm-lock.yaml` stays as it is. The link step installs without the lockfile, so the other dependencies of the project resolve to the newest versions their ranges allow. The clones install with `--ignore-scripts` and write their own lockfile, never yours.
 
-To go back to the locked versions, run `pnpm install --frozen-lockfile`. Do it too after deleting the cache, which leaves `node_modules` linked to folders that no longer exist.
+To go back to the locked versions, run `pnpm install --frozen-lockfile`. Deleting the cache leaves `node_modules` linked to folders that no longer exist: the next preview start puts the locked install back before it prepares, and `pnpm install --frozen-lockfile` does it for the other scripts.
 
 ## Connect your own database
 
@@ -340,7 +340,7 @@ npx -y github:AntelopeJS/agent-skills sync --target codex
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md). Before you open a pull request, run `pnpm run checks`.
 
-The `preview` workflow runs the smoke test on the [preview packages](#preview-mode) every night, and on a pull request that changes preview mode. Run it by hand with `gh workflow run preview.yml --ref preview`, or locally with `TEMPLATE_TESTS_MODE=preview node --test --test-isolation=none .github/scripts/template/smoke.test.mts`, which needs Docker.
+The `preview` workflow runs the smoke test on the [preview packages](#preview-mode) on a pull request that changes preview mode. Its nightly `schedule` stays idle on this branch: GitHub runs scheduled workflows only from the default branch. Run it by hand with `gh workflow run preview.yml --ref preview`, or locally with `TEMPLATE_TESTS_MODE=preview node --test --test-isolation=none .github/scripts/template/smoke.test.mts`, which needs Docker.
 
 ## License
 
