@@ -316,6 +316,15 @@ export function cleanEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   );
 }
 
+/** How `spawn` starts `pnpm <args>`. On Windows `pnpm` is a `.cmd` shim that only a shell starts, so the arguments are quoted into one command line; elsewhere they pass as they are, without a shell. */
+export function pnpmSpawn(args: string[], platform: NodeJS.Platform) {
+  if (platform !== "win32") return { command: "pnpm", args, shell: false };
+  const quoted = args.map((arg) =>
+    /^[\w./:=@\\-]+$/.test(arg) ? arg : `"${arg.replaceAll('"', '""')}"`,
+  );
+  return { command: ["pnpm", ...quoted].join(" "), args: [], shell: true };
+}
+
 /** One line of the summary: the repository, its short commit, whether it built, and its packages. */
 export function summaryLine(checkout: Checkout): string {
   const names = checkout.packages.map((runtime) => runtime.name).join(", ");

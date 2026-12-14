@@ -12,6 +12,7 @@ import {
   parseModuleList,
   parseTable,
   parseRepository,
+  pnpmSpawn,
   publishScript,
   selectRuntimePackages,
   summaryLine,
@@ -189,6 +190,28 @@ void test("the environment of another repository's commands loses the outer pnpm
     }),
     { PATH: "/bin", ANTELOPE_PREVIEW_CACHE: "/c" },
   );
+});
+
+void test("on Windows pnpm starts through a shell with each argument quoted whole, so a spawn without a shell (ENOENT on the .cmd shim) or a path with a space split in two fails", () => {
+  assert.deepEqual(
+    pnpmSpawn(
+      ["install", "--pnpmfile", "C:\\My Cache\\p.cjs", "--x=1"],
+      "win32",
+    ),
+    {
+      command: 'pnpm install --pnpmfile "C:\\My Cache\\p.cjs" --x=1',
+      args: [],
+      shell: true,
+    },
+  );
+});
+
+void test("elsewhere pnpm starts without a shell and gets its arguments as they are, so a shell that would reparse a path fails", () => {
+  assert.deepEqual(pnpmSpawn(["run", "a b"], "linux"), {
+    command: "pnpm",
+    args: ["run", "a b"],
+    shell: false,
+  });
 });
 
 void test("a summary line names the repository, the short commit, its state and its packages", () => {

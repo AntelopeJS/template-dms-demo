@@ -21,6 +21,7 @@ import {
   parseDependencyNames,
   parseModuleList,
   parseRepository,
+  pnpmSpawn,
   publishScript,
   selectRuntimePackages,
   summaryLine,
@@ -71,9 +72,14 @@ function run(
 ): Promise<string> {
   mkdirSync(join(log, ".."), { recursive: true });
   appendFileSync(log, `$ ${command} ${args.join(" ")}\n`);
+  const start =
+    command === "pnpm"
+      ? pnpmSpawn(args, process.platform)
+      : { command, args, shell: false };
   return new Promise((done, fail) => {
-    const child = spawn(command, args, {
+    const child = spawn(start.command, start.args, {
       ...options,
+      shell: start.shell,
       stdio: ["ignore", "pipe", "pipe"],
     });
     const out: Buffer[] = [];
@@ -453,7 +459,9 @@ async function prepare(): Promise<void> {
 /** Runs `pnpm run <script>` with the preview flag, as the user's terminal would: Ctrl+C reaches the child through the process group, and the launcher exits with the child's code. */
 function runScript(script: string): Promise<number> {
   return new Promise((done, fail) => {
-    const child = spawn("pnpm", ["run", script], {
+    const start = pnpmSpawn(["run", script], process.platform);
+    const child = spawn(start.command, start.args, {
+      shell: start.shell,
       cwd: PROJECT,
       env: { ...process.env, ANTELOPE_PREVIEW: "1" },
       stdio: "inherit",
