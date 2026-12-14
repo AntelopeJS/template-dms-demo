@@ -320,7 +320,7 @@ export function cleanEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 export function pnpmSpawn(args: string[], platform: NodeJS.Platform) {
   if (platform !== "win32") return { command: "pnpm", args, shell: false };
   const quoted = args.map((arg) =>
-    /^[\w./:=@\\-]+$/.test(arg) ? arg : `"${arg.replaceAll('"', '""')}"`,
+    /^[\w./:=@\\-]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '""')}"`,
   );
   return { command: ["pnpm", ...quoted].join(" "), args: [], shell: true };
 }
