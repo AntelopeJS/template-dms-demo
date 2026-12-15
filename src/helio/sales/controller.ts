@@ -401,10 +401,7 @@ class quoteDataAPI extends DataController(
   })
   @Access(AccessMode.ReadOnly)
   get vatAmount(): number {
-    return (
-      Math.round(((this.table.total ?? 0) - (this.table.subtotal ?? 0)) * 100) /
-      100
-    );
+    return (this.table.total ?? 0) - (this.table.subtotal ?? 0);
   }
 
   /**

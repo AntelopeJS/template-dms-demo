@@ -11,7 +11,7 @@ export const SHOWN_LINES = 2;
 function money(amount: number) {
   return {
     type: "money",
-    value: Math.round(amount * 100),
+    value: Math.round(amount),
     currency: "EUR",
   } as const;
 }

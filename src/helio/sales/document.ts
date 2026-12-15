@@ -1,5 +1,6 @@
 import type { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import type { Customer } from "../crm/database";
+import { toEuros } from "../shared/money";
 import { PRODUCT_ROSTER } from "../shared/roster";
 import type { CompanyIdentity } from "../settings/company";
 import type { Quote, QuoteLine } from "./database";
@@ -64,7 +65,7 @@ interface Formatters {
   tint: Rgb;
   /** The line under the brand: the Settings page's tagline, else ours. */
   tagline: string;
-  money: (amount: number) => string;
+  money: (amountInCents: number) => string;
   qty: (value: number) => string;
   date: (date: Date | undefined) => string;
   percent: (rate: number) => string;
@@ -122,7 +123,7 @@ function formatters(
     brand,
     tint: tintOf(brand),
     tagline: taglineIn(company.tagline, language) ?? texts.tagline,
-    money: (amount) => money.format(amount),
+    money: (amountInCents) => money.format(toEuros(amountInCents)),
     qty: (value) => qty.format(value),
     date: (value) => (value ? date.format(value) : "—"),
     percent: (rate) => percent.format(rate),
@@ -296,7 +297,7 @@ function drawRow(
 
 function drawTotals(page: PdfPage, f: Formatters, quote: Quote, top: number) {
   const labelX = 350;
-  const vatAmount = Math.round((quote.total - quote.subtotal) * 100) / 100;
+  const vatAmount = quote.total - quote.subtotal;
   const rows = [
     [f.texts.subtotal, f.money(quote.subtotal)],
     [f.texts.vatLine(f.percent(quote.vatRate)), f.money(vatAmount)],
