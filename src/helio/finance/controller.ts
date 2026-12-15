@@ -280,7 +280,7 @@ class invoiceDataAPI extends DataController(
   @Exported(["amountExcl"])
   @Column({
     name: "$helio.finance.invoices.columns.amountExcl",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     filterable: true,
     size: 165,
   })
@@ -319,7 +319,7 @@ class invoiceDataAPI extends DataController(
   @Exported()
   @Column({
     name: "$helio.finance.invoices.columns.vatAmount",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     filterable: true,
     isVisible: false,
   })
@@ -331,7 +331,7 @@ class invoiceDataAPI extends DataController(
   @Exported()
   @Column({
     name: "$helio.finance.invoices.columns.total",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     filterable: true,
     size: 165,
   })
@@ -343,7 +343,7 @@ class invoiceDataAPI extends DataController(
   @Exported()
   @Column({
     name: "$helio.finance.invoices.columns.amountDue",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     filterable: true,
     size: 130,
   })

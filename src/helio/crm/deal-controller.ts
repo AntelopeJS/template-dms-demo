@@ -260,7 +260,7 @@ class dealDataAPI extends DataController(
   @Exported()
   @Column({
     name: "$helio.crm.deals.columns.amount",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     filterable: true,
     size: 130,
   })
@@ -299,7 +299,7 @@ class dealDataAPI extends DataController(
   @Exported()
   @Column({
     name: "$helio.crm.deals.columns.weightedAmount",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     validate: false,
     size: 130,
     readonlyBehavior: { new: ReadonlyBehaviorType.hidden },

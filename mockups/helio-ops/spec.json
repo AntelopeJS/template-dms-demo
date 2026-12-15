@@ -189,7 +189,11 @@
                 "type": "number",
                 "order": 5,
                 "sortable": true,
-                "display": { "kind": "price", "currency": "EUR" }
+                "display": {
+                  "kind": "price",
+                  "currency": "EUR",
+                  "unit": "minor"
+                }
               },
               "startsAt": {
                 "name": "Start",
