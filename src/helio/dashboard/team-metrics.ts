@@ -2,12 +2,12 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { ComposedText } from "@antelopejs/interface-dms/base/types/composed-text";
 import { CustomerModel, DealModel } from "../crm/database";
 import type { Quote } from "../sales/database";
+import { roundToWholeEuros } from "../shared/money";
 import { type TeamMember, TeamMemberModel } from "../team/database";
 import { HELIO_PAGES } from "./links";
 import {
   deltaPercent,
   type Period,
-  roundAmount,
   slices,
   sumByRange,
   type TimeRange,
@@ -71,14 +71,14 @@ function repItem(
       key: "$helio.dashboard.topReps.signed",
       params: { count: { type: "count", value: count } },
     },
-    value: roundAmount(value),
+    value: roundToWholeEuros(value),
     delta: deltaPercent(value, previous),
     sparkline: sumByRange(
       quotes,
       slices(period.range, 8),
       (quote) => quote.signedAt,
       (quote) => quote.subtotal,
-    ).map(roundAmount),
+    ).map(roundToWholeEuros),
     avatar: member.avatar
       ? { src: member.avatar, alt: member.name }
       : undefined,

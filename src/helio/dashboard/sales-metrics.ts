@@ -1,6 +1,7 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { type Invoice, InvoiceModel } from "../finance/database";
 import { type Quote, QuoteModel } from "../sales/database";
+import { roundToWholeEuros } from "../shared/money";
 import { PRODUCT_CATEGORY_ROSTER, PRODUCT_ROSTER } from "../shared/roster";
 import type { ReaderLanguage } from "./locale";
 import {
@@ -8,7 +9,6 @@ import {
   chartBuckets,
   deltaPercent,
   type Period,
-  roundAmount,
   shiftBuckets,
   slices,
   sumByRange,
@@ -87,11 +87,12 @@ function summedKpi<T>(
     amount,
   );
   return {
-    value: roundAmount(value),
-    previousValue: previous === undefined ? undefined : roundAmount(previous),
+    value: roundToWholeEuros(value),
+    previousValue:
+      previous === undefined ? undefined : roundToWholeEuros(previous),
     delta: deltaPercent(value, previous),
     sparkline: sumByRange(rows, slices(period.range), dateOf, amount).map(
-      roundAmount,
+      roundToWholeEuros,
     ),
   };
 }
@@ -142,14 +143,14 @@ export async function conversionKpi(period: Period): Promise<KpiPayload> {
 }
 
 /**
- * Running total in cents, rounded to the euro once per point: its last point
- * is the revenue KPI to the euro (see sumByRange).
+ * Running total, rounded to the euro once per point: its last point is the
+ * revenue KPI to the euro (see sumByRange).
  */
 function cumulative(values: readonly number[]): number[] {
-  let cents = 0;
+  let total = 0;
   return values.map((value) => {
-    cents += Math.round(value * 100);
-    return roundAmount(cents / 100);
+    total += value;
+    return roundToWholeEuros(total);
   });
 }
 
@@ -245,15 +246,15 @@ export async function productMix(
 ): Promise<ChartCardPayload> {
   const quotes = await acceptedQuotes();
   const totals = mixOf(quotes, period.range);
-  const value = roundAmount(sumOf(totals));
+  const value = roundToWholeEuros(sumOf(totals));
   const previous = period.compare
-    ? roundAmount(sumOf(mixOf(quotes, period.compare)))
+    ? roundToWholeEuros(sumOf(mixOf(quotes, period.compare)))
     : undefined;
   const data = [...totals.entries()]
     .sort(([, a], [, b]) => b - a)
     .map(([family, total]) => ({
       x: familyName(family, language),
-      y: roundAmount(total),
+      y: roundToWholeEuros(total),
     }));
   return {
     value,
