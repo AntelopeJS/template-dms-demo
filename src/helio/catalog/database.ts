@@ -64,9 +64,9 @@ export class Product extends Table.with(LocalizationModifier) {
   @Field("string")
   @Relation({ to: () => ProductCategory })
   declare category: string;
-  /** Unit price excluding VAT, in euros. */
+  /** Unit price excluding VAT, in euro cents. */
   @Field("number") declare price: number;
-  /** Purchase cost excluding VAT, in euros. */
+  /** Purchase cost excluding VAT, in euro cents. */
   @Field("number") declare cost: number;
   /** Peak power (W) for panels and inverters, capacity (Wh) for batteries, absent for services. */
   @Field("number") declare power?: number;
