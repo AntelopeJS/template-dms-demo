@@ -56,6 +56,7 @@ export interface InvoicingSettings {
   quoteNumberPattern: string;
   invoiceFooter: string;
   lateInterestRate: number;
+  /** The flat recovery fee on an unpaid invoice, in euro cents. */
   recoveryFee: number;
   reminders: ReminderStep[];
 }
