@@ -1,5 +1,5 @@
 import { PRODUCT_ROSTER } from "../shared/roster";
-import { cents, type Rng } from "../shared/seed";
+import type { Rng } from "../shared/seed";
 import type { QuoteLine } from "./database";
 
 export type InstallationType =
@@ -110,7 +110,7 @@ function randomCount(rng: Rng, business: boolean, vip: boolean): number {
 
 /**
  * The lines of a solar array whose subtotal comes closest to `target` (a
- * won deal's amount, excluding VAT): the panel count is the free variable.
+ * won deal's amount in euro cents, excluding VAT): the panel count is the free variable.
  */
 export function fitPvLines(
   rng: Rng,
@@ -177,14 +177,16 @@ export function buildLines(
   }
 }
 
-/** Sum of the lines, excluding VAT. */
+/** Sum of the lines, excluding VAT, in euro cents. */
 export function linesSubtotal(lines: readonly QuoteLine[]): number {
-  return cents(lines.reduce((sum, item) => sum + item.qty * item.unitPrice, 0));
+  return Math.round(
+    lines.reduce((sum, item) => sum + item.qty * item.unitPrice, 0),
+  );
 }
 
-/** Subtotal, VAT and total of a set of lines at a VAT rate (0–1). */
+/** Subtotal, VAT and total, in euro cents, of a set of lines at a VAT rate (0–1). */
 export function quoteTotals(lines: readonly QuoteLine[], vatRate: number) {
   const subtotal = linesSubtotal(lines);
-  const vatAmount = cents(subtotal * vatRate);
-  return { subtotal, vatAmount, total: cents(subtotal + vatAmount) };
+  const vatAmount = Math.round(subtotal * vatRate);
+  return { subtotal, vatAmount, total: subtotal + vatAmount };
 }

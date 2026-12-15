@@ -59,9 +59,9 @@ export function daysFromNow(days: number, hour = 10): Date {
   return date;
 }
 
-/** Rounds an amount to the cent. */
-export function cents(amount: number): number {
-  return Math.round(amount * 100) / 100;
+/** Rounds a 0-1 ratio, such as a probability, to two decimals. */
+export function roundRatio(ratio: number): number {
+  return Math.round(ratio * 100) / 100;
 }
 
 /** Zero-padded id: `padId("cust", 7, 3)` → `cust-007`. */

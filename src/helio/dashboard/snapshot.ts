@@ -16,7 +16,6 @@ import { TicketModel } from "../service/database";
 import { PageHelioService } from "../service/page";
 import { DAY_MS } from "../shared/seed";
 import { TeamMemberModel } from "../team/database";
-import { minorUnits } from "./activity";
 import { HELIO_PAGES } from "./links";
 import { toTime } from "./period";
 import { helioNow } from "../shared/clock";
@@ -26,11 +25,11 @@ const CLOSING_DAYS = 30;
 const SLA_WARNING_MS = DAY_MS;
 const OPEN_TICKET_STATUSES = new Set(["new", "open", "waiting"]);
 
-function money(amount: number): ComposedText {
+function money(amountInCents: number): ComposedText {
   return {
     key: "$helio.dashboard.snapshot.money",
     params: {
-      amount: { type: "money", value: minorUnits(amount), currency: "EUR" },
+      amount: { type: "money", value: amountInCents, currency: "EUR" },
     },
   };
 }
@@ -56,7 +55,7 @@ async function pipelineItem(): Promise<StatGroupItem> {
         count: { type: "count", value: open.length },
         weighted: {
           type: "money",
-          value: minorUnits(weighted),
+          value: Math.round(weighted),
           currency: "EUR",
         },
       },
@@ -281,7 +280,7 @@ async function financeCards(): Promise<NavCardItem[]> {
         params: {
           amount: {
             type: "money",
-            value: minorUnits(toCollect),
+            value: toCollect,
             currency: "EUR",
           },
         },

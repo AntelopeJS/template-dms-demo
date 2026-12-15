@@ -188,9 +188,9 @@ export function bucketLabel(bucket: TimeRange): string {
 }
 
 /**
- * Sums `amount` of the rows whose date falls in each range. Added up in
- * cents, so every card summing the same rows lands on the same euro once
- * rounded (floating-point euros drift by one around a half).
+ * Sums `amount`, in euro cents, of the rows whose date falls in each range.
+ * Integer cents add up exactly, so every card summing the same rows lands on
+ * the same euro once rounded.
  */
 export function sumByRange<T>(
   rows: readonly T[],
@@ -198,18 +198,11 @@ export function sumByRange<T>(
   dateOf: (row: T) => Date | string | undefined | null,
   amount: (row: T) => number,
 ): number[] {
-  return ranges.map(
-    (range) =>
-      rows.reduce(
-        (total, row) =>
-          within(dateOf(row), range)
-            ? total + Math.round(amount(row) * 100)
-            : total,
-        0,
-      ) / 100,
+  return ranges.map((range) =>
+    rows.reduce(
+      (total, row) =>
+        within(dateOf(row), range) ? total + amount(row) : total,
+      0,
+    ),
   );
-}
-
-export function roundAmount(value: number): number {
-  return Math.round(value);
 }

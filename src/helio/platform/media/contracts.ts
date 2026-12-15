@@ -1,3 +1,4 @@
+import { toEuros } from "../../shared/money";
 import type { DocSpec } from "./pdf-layout";
 
 export interface LibraryDocument {
@@ -13,11 +14,12 @@ export interface ContractProject {
   customerName: string;
   city: string;
   capacityKwp: number;
+  /** Excluding VAT, in euro cents. */
   budget: number;
 }
 
-const euros = (amount: number) =>
-  `${amount.toLocaleString("fr-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+const euros = (amountInCents: number) =>
+  `${toEuros(amountInCents).toLocaleString("fr-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
 const TERMS: LibraryDocument = {
   slug: "general-terms",

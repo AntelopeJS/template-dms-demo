@@ -1,3 +1,4 @@
+import { toEuros } from "../../shared/money";
 import {
   PRODUCT_CATEGORY_ROSTER,
   PRODUCT_ROSTER,
@@ -253,7 +254,7 @@ export function buildDatasheets(): Datasheet[] {
         spec: {
           label: "Fiche technique",
           title: product.name,
-          subtitle: `Référence ${product.sku} · Prix public conseillé ${fr(product.price)} € HTVA`,
+          subtitle: `Référence ${product.sku} · Prix public conseillé ${fr(toEuros(product.price))} € HTVA`,
           reference: `${product.sku} · éd. 2026-03`,
           blocks: BLOCKS[family](product),
         },

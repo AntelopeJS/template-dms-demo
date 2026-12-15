@@ -92,6 +92,6 @@ export function quoteLines(quote: Quote | undefined): QuoteLineRow[] {
     label: line.label,
     qty: line.qty,
     unitPrice: line.unitPrice,
-    lineTotal: Math.round(line.qty * line.unitPrice * 100) / 100,
+    lineTotal: Math.round(line.qty * line.unitPrice),
   }));
 }

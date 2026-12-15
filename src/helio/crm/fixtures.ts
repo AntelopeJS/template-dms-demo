@@ -1,11 +1,12 @@
 import type { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { COUNTS, customerId, dealId, teamIdsByRole } from "../shared/roster";
+import { fromEuros, toEuros } from "../shared/money";
 import {
-  cents,
   createRng,
   DAY_MS,
   daysFromNow,
   type Rng,
+  roundRatio,
 } from "../shared/seed";
 import type { CustomerKind, DealStage, LeadSource } from "./database";
 import { BUSINESSES, type BusinessSeed } from "./seed-businesses";
@@ -48,9 +49,10 @@ export interface DealSeed {
   customerName: string;
   owner: string;
   stage: DealStage;
+  /** Amount excluding VAT, in euro cents. */
   amount: number;
   probability: number;
-  /** amount × probability, stored so the pipeline lists and sums it. */
+  /** amount × probability in euro cents, stored so the pipeline lists and sums it. */
   weightedAmount: number;
   /** Neither won nor lost, stored so the pipeline views filter on it. */
   isOpen: boolean;
@@ -300,18 +302,18 @@ function decimal(value: number): string {
 
 function dealAmount(rng: Rng, customer: CustomerSeed): number {
   if (customer.kind === "residential") {
-    const amount = rng.int(6000, customer.isVip ? 25_000 : 19_000);
-    return Math.round(amount / 50) * 50;
+    const euros = rng.int(6000, customer.isVip ? 25_000 : 19_000);
+    return fromEuros(Math.round(euros / 50) * 50);
   }
-  const amount = customer.isVip
+  const euros = customer.isVip
     ? rng.int(90_000, 250_000)
     : rng.int(30_000, 140_000);
-  return Math.round(amount / 100) * 100;
+  return fromEuros(Math.round(euros / 100) * 100);
 }
 
 function dealTitle(rng: Rng, customer: CustomerSeed, amount: number): string {
   if (customer.kind === "residential") {
-    const kwp = decimal(Math.min(Math.max(amount / 1900, 3), 12));
+    const kwp = decimal(Math.min(Math.max(toEuros(amount) / 1900, 3), 12));
     return rng.pick([
       `Installation ${kwp} kWc`,
       `Installation ${kwp} kWc + batterie ${rng.pick([5, 10, 15])} kWh`,
@@ -319,7 +321,7 @@ function dealTitle(rng: Rng, customer: CustomerSeed, amount: number): string {
       `Installation ${kwp} kWc, panneaux full black`,
     ]);
   }
-  const kwp = Math.round(amount / 1050);
+  const kwp = Math.round(toEuros(amount) / 1050);
   return rng.pick([
     `Toiture PV ${kwp} kWc – ${rng.pick(BUSINESS_SITES)}`,
     `Carport solaire ${kwp} kWc`,
@@ -419,7 +421,7 @@ function openDeal(draft: DealDraft): DealSeed {
   const nudge = rng.int(-1, 1) * 0.05;
   return {
     ...baseDeal(draft),
-    probability: cents(STAGE_PROBABILITY[stage] + nudge),
+    probability: roundRatio(STAGE_PROBABILITY[stage] + nudge),
     expectedClose: daysFromNow(overdue ? -rng.int(1, 15) : rng.int(3, 120), 12),
     lastActivityAt: activity,
   };
@@ -476,7 +478,7 @@ export function buildDeals(): DealSeed[] {
   });
   dealCache = drafts.map((deal) => ({
     ...deal,
-    weightedAmount: cents(deal.amount * deal.probability),
+    weightedAmount: Math.round(deal.amount * deal.probability),
   }));
   return dealCache;
 }
@@ -487,7 +489,7 @@ export interface WonDealFact {
   customerKind: CustomerKind;
   owner: string;
   title: string;
-  /** Amount excluding VAT, in euros. */
+  /** Amount excluding VAT, in euro cents. */
   amount: number;
   /** When the deal was signed (its expectedClose). */
   closedAt: Date;

@@ -1,7 +1,6 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { AfterWrite } from "@antelopejs/interface-dms/base/types/guards";
 import { logActivity } from "../dashboard/log";
-import { cents } from "../shared/seed";
 import {
   CustomerModel,
   type Deal,
@@ -53,7 +52,7 @@ function derive(deal: Deal, customerNames: Map<string, string>): DerivedFields {
   const probability = CLOSED_PROBABILITY[deal.stage] ?? deal.probability ?? 0;
   return {
     probability,
-    weightedAmount: cents((deal.amount ?? 0) * probability),
+    weightedAmount: Math.round((deal.amount ?? 0) * probability),
     isOpen: deal.stage !== "won" && deal.stage !== "lost",
     customerName: customerNames.get(deal.customer) ?? "",
     lostReason: deal.stage === "lost" ? (deal.lostReason ?? null) : null,

@@ -10,7 +10,7 @@ const OPEN = { accessorKey: "isOpen", mode: "is", value: "true" };
  * A deal this big is a commercial roof or a carport: the key account manager
  * follows it closely.
  */
-const BIG_DEAL_EUR = "50000";
+const BIG_DEAL_CENTS = "5000000";
 
 export const PIPELINE_VIEWS: TableViewViewsOptions = {
   layout: "tabs",
@@ -52,7 +52,7 @@ export const PIPELINE_VIEWS: TableViewViewsOptions = {
         {
           accessorKey: "amount",
           mode: "greater_than_or_equal_to",
-          value: BIG_DEAL_EUR,
+          value: BIG_DEAL_CENTS,
         },
       ],
       sort: [{ field: "amount", desc: true }],

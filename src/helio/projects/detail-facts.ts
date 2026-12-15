@@ -275,13 +275,9 @@ export function projectStats(bundle: ProjectBundle): StatGroupItem[] {
   ];
 }
 
-/** A composed money value, which takes minor units (cents). */
-function money(euros: number) {
-  return {
-    type: "money",
-    value: Math.round(euros * 100),
-    currency: "EUR",
-  } as const;
+/** A composed money value of an amount of euro cents. */
+function money(amountInCents: number) {
+  return { type: "money", value: amountInCents, currency: "EUR" } as const;
 }
 
 /** The answer of the task board's meter. */
@@ -348,8 +344,8 @@ export function invoicingMeter(bundle: ProjectBundle): InvoicingMeter {
     .reduce((total, invoice) => total + invoice.amountExcl, 0);
   const budget = bundle.project.budget ?? 0;
   return {
-    value: Math.round(invoicedExcl),
-    max: Math.max(Math.round(budget), 1),
+    value: invoicedExcl,
+    max: Math.max(budget, 1),
     hint: {
       key: "$helio.projects.detail.invoicing.hint",
       params: { invoiced: money(invoicedExcl), budget: money(budget) },
