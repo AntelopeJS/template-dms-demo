@@ -233,6 +233,9 @@ async function checkoutClone(slug: string, commit: string): Promise<void> {
 /**
  * Installs a clone with each runtime package in `links` linked to its own clone, so the clones share one copy of each.
  * The lockfile still decides every other version, and the clone's lockfile is the only file the install may rewrite.
+ * The links make pnpm resolve the clone again, which would apply its `minimumReleaseAge` to versions its own lockfile
+ * already holds and refuse one locked less than that age ago, so the install turns the gate off: it moves only the
+ * linked `@antelopejs` packages, which those repositories exclude from the gate.
  */
 async function installClone(
   slug: string,
@@ -251,6 +254,7 @@ async function installClone(
       "--no-frozen-lockfile",
       "--ignore-scripts",
       "--config.confirmModulesPurge=false",
+      "--config.minimumReleaseAge=0",
     ],
     { cwd: cloneDir(slug), env: cloneEnv() },
   );
