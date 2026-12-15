@@ -15,6 +15,7 @@ import { QuoteModel } from "../../sales/database";
 import { QUOTES_PAGE_URL } from "../../sales/links";
 import { currentSettings } from "../../settings/current";
 import type { ReminderStep } from "../../settings/types";
+import { toEuros } from "../../shared/money";
 import { DAY_MS } from "../../shared/seed";
 import {
   mailInstallation,
@@ -27,9 +28,9 @@ import { helioNow } from "../../shared/clock";
 
 const SENT = new Set(["queued", "sent", "delivered"]);
 
-const money = (amount: number) =>
+const money = (amountInCents: number) =>
   new Intl.NumberFormat("fr-BE", { style: "currency", currency: "EUR" }).format(
-    amount,
+    toEuros(amountInCents),
   );
 
 interface ReminderInput {
