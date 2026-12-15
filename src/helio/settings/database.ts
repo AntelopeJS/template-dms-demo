@@ -53,6 +53,7 @@ export class HelioSettings extends Table {
   @Field("string") declare quoteNumberPattern: string;
   @Field("string") declare invoiceFooter: string;
   @Field("number") declare lateInterestRate: number;
+  /** The flat recovery fee on an unpaid invoice, in euro cents. */
   @Field("number") declare recoveryFee: number;
   @Field("any") declare reminders: ReminderStep[];
 

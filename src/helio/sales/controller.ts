@@ -228,7 +228,7 @@ class quoteDataAPI extends DataController(
           required: true,
         },
         unitPrice: {
-          type: new DefaultDataTypes.PriceType(),
+          type: new DefaultDataTypes.PriceType({ unit: "minor" }),
           label: "$helio.sales.quotes.lines.unitPrice",
           required: true,
         },
@@ -254,7 +254,7 @@ class quoteDataAPI extends DataController(
   @Exported()
   @Column({
     name: "$helio.sales.quotes.columns.subtotal",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     filterable: true,
     size: 150,
     readonlyBehavior: HIDDEN_ON_NEW,
@@ -286,7 +286,7 @@ class quoteDataAPI extends DataController(
   @Exported()
   @Column({
     name: "$helio.sales.quotes.columns.total",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     filterable: true,
     size: 150,
     readonlyBehavior: HIDDEN_ON_NEW,
@@ -394,17 +394,14 @@ class quoteDataAPI extends DataController(
   @Listable(["subtotal", "total"])
   @Column({
     name: "$helio.sales.quotes.columns.vatAmount",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     validate: false,
     isVisible: false,
     readonlyBehavior: ReadonlyBehaviorType.hidden,
   })
   @Access(AccessMode.ReadOnly)
   get vatAmount(): number {
-    return (
-      Math.round(((this.table.total ?? 0) - (this.table.subtotal ?? 0)) * 100) /
-      100
-    );
+    return (this.table.total ?? 0) - (this.table.subtotal ?? 0);
   }
 
   /**

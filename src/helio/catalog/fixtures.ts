@@ -323,7 +323,7 @@ export function buildProducts(): ProductSeed[] {
       description: detail.description,
       category: product.category,
       price: product.price,
-      cost: Math.round(product.price * detail.costRatio * 100) / 100,
+      cost: Math.round(product.price * detail.costRatio),
       power: product.power > 0 ? product.power : undefined,
       unit: product.unit,
       image: productVisualUrl(familyOf(product.category), product.sku),

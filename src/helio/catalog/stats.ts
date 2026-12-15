@@ -2,8 +2,6 @@ import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
 import type { Product, ProductCategory } from "./database";
 import { SERVICES_FAMILY } from "./options";
 
-const CENTS = 100;
-
 /** Views of the catalog table the figures lead to, built by the page. */
 export interface CatalogStatLinks {
   active: string;
@@ -73,7 +71,7 @@ function stockValueItem(products: Product[]) {
       params: {
         amount: {
           type: "money",
-          value: Math.round(value * CENTS),
+          value,
           currency: "EUR",
         },
       },

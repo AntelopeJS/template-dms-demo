@@ -127,7 +127,7 @@
               "city": "city",
               "capacity": { "number": [3, 18] },
               "stage": ["survey", "scheduled", "installing", "commissioned"],
-              "value": { "money": [6500, 32000] },
+              "value": { "money": [650000, 3200000] },
               "startsAt": "date"
             }
           }
@@ -189,7 +189,11 @@
                 "type": "number",
                 "order": 5,
                 "sortable": true,
-                "display": { "kind": "price", "currency": "EUR" }
+                "display": {
+                  "kind": "price",
+                  "currency": "EUR",
+                  "unit": "minor"
+                }
               },
               "startsAt": {
                 "name": "Start",

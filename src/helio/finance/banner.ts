@@ -31,11 +31,7 @@ export async function overdueInvoicesBanner(): Promise<BannerContent | null> {
       key: "$helio.finance.banner.overdue",
       params: {
         count: { type: "count", value: overdue.length },
-        amount: {
-          type: "money",
-          value: Math.round(amount * 100),
-          currency: "EUR",
-        },
+        amount: { type: "money", value: amount, currency: "EUR" },
       },
     },
     actions: [

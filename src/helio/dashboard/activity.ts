@@ -49,11 +49,6 @@ export async function activityFeed(
   };
 }
 
-/** Cents, as the composed-text money parameter takes them. */
-export function minorUnits(amount: number): number {
-  return Math.round(amount * 100);
-}
-
 /**
  * An alert while installed sites have stopped reporting; nothing otherwise.
  * Overdue invoices have their own banner (finance/banner.ts): this one says

@@ -177,11 +177,7 @@ function toItem(
     meta.push({
       key: "$helio.projects.activity.amount",
       params: {
-        amount: {
-          type: "money",
-          value: Math.round(milestone.amount * 100),
-          currency: "EUR",
-        },
+        amount: { type: "money", value: milestone.amount, currency: "EUR" },
       },
     });
   }

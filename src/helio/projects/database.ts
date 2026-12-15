@@ -49,7 +49,7 @@ export class Project extends Table {
   @Field("object") declare address: DefaultDataTypes.Address;
   /** Peak power in kWp; absent for a battery or a charger (no panels). */
   @Field("number") declare capacityKwp?: number;
-  /** Amount excluding VAT, in euros. */
+  /** Amount excluding VAT, in euro cents. */
   @Field("number") declare budget: number;
   @Field("string") declare notes?: string;
 }

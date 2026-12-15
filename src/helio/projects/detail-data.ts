@@ -98,11 +98,11 @@ export interface InvoiceTotals {
   overdue: number;
 }
 
-/** What the invoices of a project add up to, VAT included. */
+/** What the invoices of a project add up to, VAT included, in euro cents. */
 export function invoiceTotals(invoices: Invoice[]): InvoiceTotals {
   const live = invoices.filter((invoice) => invoice.status !== "cancelled");
   const sum = (rows: Invoice[], pick: (row: Invoice) => number) =>
-    Math.round(rows.reduce((total, row) => total + pick(row), 0) * 100) / 100;
+    rows.reduce((total, row) => total + pick(row), 0);
   return {
     invoiced: sum(live, (row) => row.total),
     paid: sum(

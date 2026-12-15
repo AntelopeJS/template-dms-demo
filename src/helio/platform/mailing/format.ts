@@ -1,4 +1,5 @@
 import type { Customer } from "../../crm/database";
+import { toEuros } from "../../shared/money";
 
 /**
  * The template locales Helio ships: French first, English for a few
@@ -43,12 +44,12 @@ export function customerLocale(
     : "fr";
 }
 
-/** "1 234,56 €" in French, "€1,234.56" in English. */
-export function formatMoney(amount: number, locale: MailLocale): string {
+/** An amount of euro cents as "1 234,56 €" in French, "€1,234.56" in English. */
+export function formatMoney(amountInCents: number, locale: MailLocale): string {
   return new Intl.NumberFormat(INTL_LOCALE[locale], {
     style: "currency",
     currency: "EUR",
-  }).format(amount);
+  }).format(toEuros(amountInCents));
 }
 
 /** "mardi 21 octobre 2026" / "Tuesday 21 October 2026". */

@@ -23,10 +23,10 @@ export interface KpiLinks {
   paid: string;
 }
 
-const money = (euros: number): ComposedText => ({
+const money = (amountInCents: number): ComposedText => ({
   key: "$helio.finance.kpis.amount",
   params: {
-    amount: { type: "money", value: Math.round(euros * 100), currency: "EUR" },
+    amount: { type: "money", value: amountInCents, currency: "EUR" },
   },
 });
 

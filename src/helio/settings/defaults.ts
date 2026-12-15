@@ -124,7 +124,7 @@ function invoicingDefaults(): InvoicingSettings {
     quoteNumberPattern: "Q-{YYYY}-{SEQ:4}",
     invoiceFooter: invoiceFooter(companyDefaults()),
     lateInterestRate: 0.1,
-    recoveryFee: 40,
+    recoveryFee: 4000,
     reminders: [
       { afterDays: 7, channel: "email", template: "friendly" },
       { afterDays: 21, channel: "email", template: "firm" },

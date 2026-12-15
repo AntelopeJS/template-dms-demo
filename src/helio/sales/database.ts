@@ -24,7 +24,7 @@ export interface QuoteLine {
   product: string;
   label: string;
   qty: number;
-  /** Unit price excluding VAT, in euros. */
+  /** Unit price excluding VAT, in euro cents. */
   unitPrice: number;
 }
 

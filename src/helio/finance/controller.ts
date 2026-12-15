@@ -28,7 +28,7 @@ import { customerController } from "../crm/controller";
 import { projectController } from "../projects/controller";
 import { quoteController } from "../sales/controller";
 import { VAT_RESIDENTIAL } from "../sales/lines";
-import { cents, DAY_MS } from "../shared/seed";
+import { DAY_MS } from "../shared/seed";
 import { Invoice, InvoiceModel, type InvoiceStatus } from "./database";
 import { daysLate } from "./due";
 import { withInvoiceDefaults } from "./numbering";
@@ -280,7 +280,7 @@ class invoiceDataAPI extends DataController(
   @Exported(["amountExcl"])
   @Column({
     name: "$helio.finance.invoices.columns.amountExcl",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     filterable: true,
     size: 165,
   })
@@ -319,7 +319,7 @@ class invoiceDataAPI extends DataController(
   @Exported()
   @Column({
     name: "$helio.finance.invoices.columns.vatAmount",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     filterable: true,
     isVisible: false,
   })
@@ -331,7 +331,7 @@ class invoiceDataAPI extends DataController(
   @Exported()
   @Column({
     name: "$helio.finance.invoices.columns.total",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     filterable: true,
     size: 165,
   })
@@ -343,7 +343,7 @@ class invoiceDataAPI extends DataController(
   @Exported()
   @Column({
     name: "$helio.finance.invoices.columns.amountDue",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     filterable: true,
     size: 130,
   })
@@ -425,9 +425,11 @@ class invoiceDataAPI extends DataController(
 
   private applyAmounts(): void {
     const excl = this.table.amountExcl ?? 0;
-    const vatAmount = cents(excl * (this.table.vatRate ?? VAT_RESIDENTIAL));
+    const vatAmount = Math.round(
+      excl * (this.table.vatRate ?? VAT_RESIDENTIAL),
+    );
     this.table.vatAmount = vatAmount;
-    this.table.total = cents(excl + vatAmount);
+    this.table.total = excl + vatAmount;
     this.table.amountDue = SETTLED.includes(this.table.status)
       ? 0
       : this.table.total;

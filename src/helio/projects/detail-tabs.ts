@@ -268,13 +268,13 @@ export function quotePanel() {
             },
             unitPrice: {
               name: "$helio.projects.detail.quote.columns.unitPrice",
-              type: new DefaultDataTypes.PriceType(),
+              type: new DefaultDataTypes.PriceType({ unit: "minor" }),
               order: 3,
               size: 140,
             },
             lineTotal: {
               name: "$helio.projects.detail.quote.columns.lineTotal",
-              type: new DefaultDataTypes.PriceType(),
+              type: new DefaultDataTypes.PriceType({ unit: "minor" }),
               order: 4,
               size: 140,
             },

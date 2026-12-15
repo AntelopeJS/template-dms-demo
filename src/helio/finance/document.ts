@@ -7,6 +7,7 @@ import type { Invoice, InvoiceStatus } from "./database";
 import { type CompanyIdentity, companyIdentity } from "../settings/company";
 import { currentSettings } from "../settings/current";
 import { DEFAULT_BRAND_COLOR } from "../settings/defaults";
+import { toEuros } from "../shared/money";
 import type { InvoicingSettings } from "../settings/types";
 import { type DocumentTexts, documentTexts } from "./document-texts";
 
@@ -106,7 +107,7 @@ function formatters(texts: DocumentTexts) {
   });
   const date = new Intl.DateTimeFormat(texts.locale, { dateStyle: "long" });
   return {
-    money: (amount: number) => currency.format(amount),
+    money: (amountInCents: number) => currency.format(toEuros(amountInCents)),
     date: (value: Date | undefined) => (value ? date.format(value) : "—"),
   };
 }
