@@ -5,7 +5,7 @@ import { type ProjectPlan, projectPlans } from "../projects/plan";
 import { quoteTotals, VAT_BUSINESS, VAT_RESIDENTIAL } from "../sales/lines";
 import type { QuoteLine } from "../sales/database";
 import { COUNTS, invoiceId, PRODUCT_ROSTER } from "../shared/roster";
-import { cents, createRng, DAY_MS, type Rng } from "../shared/seed";
+import { createRng, DAY_MS, type Rng } from "../shared/seed";
 import type { Invoice, PaymentMethod } from "./database";
 import { isPastDue } from "./due";
 import { helioNow } from "../shared/clock";
@@ -75,7 +75,7 @@ function projectDrafts(plan: ProjectPlan): InvoiceDraft[] {
   if (daysAgo(depositAt) > 0 && daysAgo(depositAt) < YEAR_DAYS) {
     drafts.push({
       ...base,
-      amountExcl: cents(subtotal * DEPOSIT_SHARE),
+      amountExcl: Math.round(subtotal * DEPOSIT_SHARE),
       issuedAt: depositAt,
     });
   }
@@ -90,7 +90,7 @@ function projectDrafts(plan: ProjectPlan): InvoiceDraft[] {
     );
     drafts.push({
       ...base,
-      amountExcl: cents(subtotal - cents(subtotal * DEPOSIT_SHARE)),
+      amountExcl: subtotal - Math.round(subtotal * DEPOSIT_SHARE),
       issuedAt: balanceAt,
       draft: plan.status === "inspection",
     });
@@ -224,8 +224,8 @@ function settle(
 function toSeed(rng: Rng, draft: InvoiceDraft, index: number): InvoiceSeed {
   const dueAt = plusDays(draft.issuedAt, draft.business ? 30 : 15);
   const { status, paidAt } = settle(rng, draft, dueAt);
-  const vatAmount = cents(draft.amountExcl * draft.vatRate);
-  const total = cents(draft.amountExcl + vatAmount);
+  const vatAmount = Math.round(draft.amountExcl * draft.vatRate);
+  const total = draft.amountExcl + vatAmount;
   return {
     _id: invoiceId(index),
     number: "",
