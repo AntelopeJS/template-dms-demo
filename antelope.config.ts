@@ -65,7 +65,7 @@ export default defineConfig({
       },
     },
 
-    /** Each DMS module stays on one minor, the one that reads interface-dms 0.16, so they all resolve on one copy. */
+    /** Each DMS module stays on one minor, the one that reads interface-dms 0.21, so they all resolve on one copy. */
     dms: {
       source: {
         type: "package",
