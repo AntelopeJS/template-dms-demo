@@ -134,6 +134,7 @@ const collectionsSection: FormSection = {
           label: "$helio.settings.fields.recoveryFee",
           type: new DefaultDataTypes.PriceType({
             suffix: "$helio.settings.units.euro",
+            unit: "minor",
           }),
           hint: "$helio.settings.hints.recoveryFee",
         },

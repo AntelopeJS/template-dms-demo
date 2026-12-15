@@ -62,6 +62,7 @@ export function quoteFacts(quote: Quote | undefined): KeyValueListItem[] {
       label: "$helio.projects.detail.quote.subtotal",
       value: quote.subtotal,
       type: "money",
+      unit: "minor",
     },
     {
       id: "vat",
@@ -78,6 +79,7 @@ export function quoteFacts(quote: Quote | undefined): KeyValueListItem[] {
       label: "$helio.projects.detail.quote.total",
       value: quote.total,
       type: "money",
+      unit: "minor",
     },
   ];
 }

@@ -192,7 +192,7 @@ class productDataAPI extends DataController(
   @Exported()
   @Column({
     name: "$helio.catalog.products.columns.price",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     filterable: true,
     size: 120,
   })
@@ -204,7 +204,7 @@ class productDataAPI extends DataController(
   @Exported()
   @Column({
     name: "$helio.catalog.products.columns.cost",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     isVisible: false,
   })
   @Optional()

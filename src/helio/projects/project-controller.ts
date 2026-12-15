@@ -394,7 +394,7 @@ class projectDataAPI extends DataController(
   @Exported()
   @Column({
     name: "$helio.projects.columns.budget",
-    type: new DefaultDataTypes.PriceType(),
+    type: new DefaultDataTypes.PriceType({ unit: "minor" }),
     filterable: true,
     size: 155,
   })

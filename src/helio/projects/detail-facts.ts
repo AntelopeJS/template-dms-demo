@@ -135,6 +135,7 @@ export function projectFacts(bundle: ProjectBundle): KeyValueListItem[] {
       label: "$helio.projects.columns.budget",
       value: project.budget ?? null,
       type: "money",
+      unit: "minor",
     },
     {
       id: "start",
