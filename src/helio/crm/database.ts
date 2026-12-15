@@ -100,11 +100,11 @@ export class Deal extends Table {
   @Index() @Field("string") declare stage: DealStage;
   /** Neither won nor lost, kept in step on every write (deal-derived.ts). */
   @Index() @Field("boolean") declare isOpen: boolean;
-  /** Expected amount excluding VAT, in euros. */
+  /** Expected amount excluding VAT, in euro cents. */
   @Field("number") declare amount: number;
   /** Win probability, 0–1. */
   @Field("number") declare probability: number;
-  /** amount × probability, kept in step on every write (deal-derived.ts). */
+  /** amount × probability in euro cents, kept in step on every write (deal-derived.ts). */
   @Field("number") declare weightedAmount: number;
   @Index() @Field("string") declare source: LeadSource;
   @Index() @Field("date") declare expectedClose: Date;
