@@ -70,7 +70,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.31.1",
+        version: "0.31.5",
       },
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
@@ -116,7 +116,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-saas",
-        version: "0.20.0",
+        version: "0.20.1",
       },
       config: {
         stripe: {

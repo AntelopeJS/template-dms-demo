@@ -57,6 +57,8 @@ jobs:
       contents: read
       actions: read
     uses: AntelopeJS/.github/.github/workflows/module-locks-renovate.yml@v2
+    with:
+      projects: .
     secrets:
       RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
