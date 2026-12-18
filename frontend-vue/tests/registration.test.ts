@@ -10,6 +10,7 @@ it("registers only the home page components: Helio is made of DMS blocks", async
     registerDynamicPage: vi.fn(),
     registerLayout: vi.fn(),
     registerErrorPage: vi.fn(),
+    registerAppWrapper: vi.fn(),
     registerPlugin: vi.fn(),
     registerMiddleware: vi.fn(),
     registerAccessRedirect: vi.fn(),
