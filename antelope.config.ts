@@ -151,7 +151,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-assistant",
-        version: "0.10.2",
+        version: "0.10.3",
       },
       config: {
         /** The sidecar runs on this host, so it reaches the API over loopback. */
