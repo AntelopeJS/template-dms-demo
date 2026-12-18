@@ -91,7 +91,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.31.5",
+        version: "0.31.9",
       },
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
@@ -151,7 +151,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-assistant",
-        version: "0.10.0",
+        version: "0.10.2",
       },
       config: {
         /** The sidecar runs on this host, so it reaches the API over loopback. */
@@ -205,7 +205,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-antelope-cloud",
-        version: "0.5.0",
+        version: "0.6.0",
       },
       config: {
         repositoryPath: __dirname,
