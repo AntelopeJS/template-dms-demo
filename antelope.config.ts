@@ -91,7 +91,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.31.9",
+        version: "0.31.10",
       },
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
@@ -116,7 +116,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-api",
-        version: "0.13.0",
+        version: "0.13.1",
       },
     },
     "dms-database": {
@@ -130,7 +130,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-automation",
-        version: "0.17.0",
+        version: "0.17.1",
       },
     },
     "dms-saas": {
@@ -151,7 +151,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-assistant",
-        version: "0.10.3",
+        version: "0.10.4",
       },
       config: {
         /** The sidecar runs on this host, so it reaches the API over loopback. */
@@ -162,7 +162,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-lang",
-        version: "0.13.0",
+        version: "0.13.1",
       },
       config: {
         editable: true,
@@ -172,7 +172,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-media",
-        version: "0.13.0",
+        version: "0.13.1",
       },
     },
     "dms-marketing": {
@@ -242,7 +242,7 @@ export default defineConfig({
          * 1.4.0 answers 503 until every module has started (core 1.17.0); 1.5.0
          * declares configVarsFile, which dms-frontend 0.9 reads at build.
          */
-        version: "1.8.0",
+        version: "1.8.1",
       },
       config: {
         servers: [apiServer],
