@@ -52,7 +52,7 @@
     "@antelopejs/dms": "~0.31.9",
     "@antelopejs/dms-frontend": "~0.13.0",
     "@antelopejs/tooling-configs": "~0.11.7",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "dotenv": "^18.0.10",
     "knip": "^6.46.1",
     "oxfmt": "^0.81.0",
