@@ -38,7 +38,7 @@ pnpm --dir frontend-vue run types
 
 ## Services
 
-The backend tests and the frontend Vitest suite need none. Each template journey starts its own container of the image `compose.yaml` names (`postgres:19`) through Docker and removes it when it ends, so it needs only a running Docker daemon (`docker ps`). Run one journey by its id:
+The backend tests and the frontend Vitest suite need none. For the template journeys, `.github/scripts/template/run.mts` starts one container of the PostgreSQL image `compose.yaml` names per `node --test` process. The journeys of that process share it, and it is removed when the process ends, so they need only a running Docker daemon (`docker ps`). Run one journey by its id:
 
 ```sh
 pnpm exec tsc -p .github/scripts/template
