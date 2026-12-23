@@ -172,7 +172,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-media",
-        version: "0.13.2",
+        version: "0.13.3",
       },
     },
     "dms-marketing": {
