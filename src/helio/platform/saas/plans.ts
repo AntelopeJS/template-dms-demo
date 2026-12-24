@@ -4,7 +4,7 @@ import type {
   PlanInterval,
 } from "@antelopejs/interface-dms-saas/db";
 import { PLAN_UNLIMITED } from "@antelopejs/interface-dms-saas/db";
-import { FEATURE_IDS, type LocalizedText } from "./features";
+import { FEATURE_IDS as F, type LocalizedText } from "./features";
 
 export const PLAN_IDS = {
   starter: "helio-plan-starter",
@@ -83,7 +83,6 @@ export const BASE_EXCLUDED_SUBTREES = [
   ...BUSINESS_SUBTREES,
 ];
 
-const F = FEATURE_IDS;
 const EUR = "EUR";
 
 /**

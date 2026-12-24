@@ -1,4 +1,4 @@
-import type { JsonObject } from "@antelopejs/interface-dms-mailing";
+import type { JsonObject as MailVariables } from "@antelopejs/interface-dms-mailing";
 import type { Customer } from "../../crm/database";
 import { structuredReference } from "../../finance/document";
 import type { Invoice } from "../../finance/database";
@@ -31,11 +31,9 @@ export interface HelioMail {
   slug: HelioTemplateSlug;
   to: { email: string; name: string };
   locale: MailLocale;
+  /** JSON, which `SendTemplate` and `ImportSends` both take. */
   variables: MailVariables;
 }
-
-/** The template variables of a mail: JSON, which `SendTemplate` and `ImportSends` both take. */
-type MailVariables = JsonObject;
 
 type Person = Pick<TeamMember, "name" | "email" | "phone">;
 
