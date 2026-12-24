@@ -216,10 +216,17 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/postgres",
-        version: "0.4.12",
+        version: "0.4.13",
       },
       config: {
         url: "postgres://postgres@localhost:5432/template_dms_demo",
+      },
+    },
+    "event-store-database": {
+      source: {
+        type: "package",
+        package: "@antelopejs/event-store-database",
+        version: "0.1.0",
       },
     },
     "auth-jwt": {
