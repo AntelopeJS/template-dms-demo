@@ -24,7 +24,7 @@ pnpm --dir frontend-vue run types
 | --- | --- |
 | Backend source or test in `src/` | `pnpm run build && node --test --test-concurrency=4 dist/<path>.test.js`, the compiled test next to the file you changed; then `pnpm run typecheck` |
 | Frontend in `frontend-vue/app/` or `frontend-vue/tests/` | `pnpm --dir frontend-vue exec vitest run tests/<file>.test.ts --maxWorkers=4`, `pnpm --dir frontend-vue run typecheck`, `pnpm --dir frontend-vue exec eslint <path relative to frontend-vue>` |
-| Locales in `frontend-vue/i18n/`, or a backend string a page shows | `pnpm --dir frontend-vue exec node scripts/check-locales.ts` |
+| Locales in `frontend-vue/i18n/`, or a backend string a page shows | `pnpm exec antelopejs-check-locales` |
 | Any TypeScript or Vue file | `pnpm exec oxlint <files>` and `pnpm exec oxfmt --check <files>` |
 | Template journeys or harness in `.github/scripts/template/` | `pnpm exec tsc -p .github/scripts/template`; for `shards.mts`, `node --test .github/scripts/template/shards.test.mts`; for a journey, run that one journey as in Services |
 | `antelope.config.ts`, `antelope-lock/` | the `deploy › locked-build` journey: `node --test --test-isolation=none --test-name-pattern=locked-build .github/scripts/template/deploy.test.mts` |
