@@ -140,6 +140,12 @@ Install the project first (`pnpm install`), then use the preview scripts in plac
 
 The clones and their logs live in `.antelope/preview`, which `.antelope` keeps out of git. Set `ANTELOPE_PREVIEW_CACHE` to an absolute folder to keep them elsewhere, for example to share one set of builds between checkouts.
 
+Set `ANTELOPE_PREVIEW_REFS` to run some repositories on another ref than `main`: a branch, a tag, a full commit or a pull request, as `owner/repo=ref` entries separated by commas. It tests a pull request in the demo before it merges, or holds a repository back while the others catch up with its `main`. A start without the variable goes back to `main`.
+
+```bash
+ANTELOPE_PREVIEW_REFS="AntelopeJS/dms=pull/123/head,AntelopeJS/api=my-branch" pnpm dev:preview
+```
+
 Preview mode changes no committed file. `antelope.config.ts` loads every npm module from its clone when `ANTELOPE_PREVIEW=1`, which the preview scripts set, and `pnpm-lock.yaml` stays as it is. The link step installs without the lockfile, so the other dependencies of the project resolve to the newest versions their ranges allow. The clones install with `--ignore-scripts` and write their own lockfile, never yours.
 
 To go back to the locked versions, run `pnpm install --frozen-lockfile`. Deleting the cache leaves `node_modules` linked to folders that no longer exist: the next preview start puts the locked install back before it prepares, and `pnpm install --frozen-lockfile` does it for the other scripts.

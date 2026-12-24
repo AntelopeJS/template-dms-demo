@@ -307,6 +307,24 @@ export function parseTable(text: string): Map<string, string> {
   return new Map(Object.entries(saved));
 }
 
+/**
+ * The refs of `ANTELOPE_PREVIEW_REFS`, by `owner/repo`: entries `owner/repo=ref`, separated by commas or spaces.
+ * A ref is what `git fetch` takes from the remote: a branch, a tag, a full commit or `pull/<number>/head`.
+ */
+export function parseRefs(text: string): Map<string, string> {
+  const refs = new Map<string, string>();
+  for (const entry of text.split(/[\s,]+/).filter((part) => part !== "")) {
+    const [, slug, ref] =
+      /^([\w.-]+\/[\w.-]+)=([\w./][\w./-]*)$/.exec(entry) ?? [];
+    if (slug === undefined || ref === undefined)
+      throw new Error(
+        `ANTELOPE_PREVIEW_REFS: ${entry} is not \`owner/repo=ref\`.`,
+      );
+    refs.set(slug, ref);
+  }
+  return refs;
+}
+
 /** The environment for a command in another repository: an outer `pnpm run` sets `npm_*` and `pnpm_*` variables that must not reach another project's install, and the preview flag must not reach a build. */
 export function cleanEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(

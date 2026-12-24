@@ -20,6 +20,7 @@ import {
   parseTable,
   parseDependencyNames,
   parseModuleList,
+  parseRefs,
   parseRepository,
   pnpmSpawn,
   publishScript,
@@ -201,24 +202,23 @@ function folderOf(runtime: RuntimePackage): string {
   return join(cloneDir(runtime.slug), runtime.directory);
 }
 
-/** Clones a repository or fetches its `main`, and answers the commit that is now the head of `main`. */
-async function fetchMain(slug: string): Promise<string> {
+/** Clones a repository when it has no clone yet, fetches `ref`, and answers the commit `ref` is now at. */
+async function fetchRef(slug: string, ref: string): Promise<string> {
   const dir = cloneDir(slug);
   const log = logFile(slugName(slug));
   const env = cloneEnv();
-  if (existsSync(join(dir, ".git"))) {
-    const git = (args: string[]) => run(log, "git", args, { cwd: dir, env });
-    await git(["fetch", "--depth", "1", "origin", "main"]);
-    return git(["rev-parse", "FETCH_HEAD"]);
+  if (!existsSync(join(dir, ".git"))) {
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(join(dir, ".."), { recursive: true });
+    const args = ["clone", "--depth", "1", "--branch", "main"];
+    await run(log, "git", [...args, `https://github.com/${slug}.git`, dir], {
+      cwd: CACHE,
+      env,
+    });
   }
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(join(dir, ".."), { recursive: true });
-  const args = ["clone", "--depth", "1", "--branch", "main"];
-  await run(log, "git", [...args, `https://github.com/${slug}.git`, dir], {
-    cwd: CACHE,
-    env,
-  });
-  return run(log, "git", ["rev-parse", "HEAD"], { cwd: dir, env });
+  const git = (args: string[]) => run(log, "git", args, { cwd: dir, env });
+  await git(["fetch", "--depth", "1", "origin", ref]);
+  return git(["rev-parse", "FETCH_HEAD"]);
 }
 
 async function checkoutClone(slug: string, commit: string): Promise<void> {
@@ -368,6 +368,12 @@ async function prepare(): Promise<void> {
   const located = await Promise.all((await wantedPackages()).map(locate));
   const groups = groupByRepository(located);
   const slugs = [...groups.keys()];
+  const refs = parseRefs(process.env.ANTELOPE_PREVIEW_REFS ?? "");
+  for (const slug of refs.keys())
+    if (!groups.has(slug))
+      throw new Error(
+        `ANTELOPE_PREVIEW_REFS: the demo runs no package of ${slug}.`,
+      );
   const failures: string[] = [];
   const collect = (settled: PromiseSettledResult<unknown>[]) => {
     for (const result of settled)
@@ -378,7 +384,7 @@ async function prepare(): Promise<void> {
 
   const fetched = await eachLimited(slugs, PARALLEL, async (slug) => {
     const fresh = !existsSync(join(cloneDir(slug), ".git"));
-    const commit = await fetchMain(slug);
+    const commit = await fetchRef(slug, refs.get(slug) ?? "main");
     return { slug, commit, fresh };
   });
   collect(fetched);

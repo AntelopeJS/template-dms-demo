@@ -10,6 +10,7 @@ import {
   needsBuild,
   parseDependencyNames,
   parseModuleList,
+  parseRefs,
   parseTable,
   parseRepository,
   pnpmSpawn,
@@ -310,4 +311,25 @@ void test("a dev dependency orders the build only where it closes no cycle, so a
     ["a/lib"],
     ["a/app"],
   ]);
+});
+
+void test("a ref keeps its slashes and entries split on commas or spaces, so a pull request's ref is not cut", () => {
+  assert.deepEqual(
+    [...parseRefs("AntelopeJS/dms=pull/12/head, AntelopeJS/api=feat/a.b-c")],
+    [
+      ["AntelopeJS/dms", "pull/12/head"],
+      ["AntelopeJS/api", "feat/a.b-c"],
+    ],
+  );
+  assert.equal(parseRefs("").size, 0);
+});
+
+void test("an entry with no ref, no owner or a ref git would read as an option is refused, so it never falls back to main in silence", () => {
+  for (const entry of [
+    "AntelopeJS/dms",
+    "AntelopeJS/dms=",
+    "dms=main",
+    "AntelopeJS/dms=--upload-pack=x",
+  ])
+    assert.throws(() => parseRefs(entry), /ANTELOPE_PREVIEW_REFS/, entry);
 });
