@@ -33,7 +33,7 @@
     "ci:gates": "npx -y --loglevel=error github:AntelopeJS/.github#v2 docs skills extra module-locks secrets"
   },
   "dependencies": {
-    "@antelopejs/core": "~1.26.1",
+    "@antelopejs/core": "~1.26.3",
     "@antelopejs/interface-api": "~0.4.0",
     "@antelopejs/interface-api-util": "~0.4.0",
     "@antelopejs/interface-auth": "~0.3.0",
@@ -41,22 +41,22 @@
     "@antelopejs/interface-data-api": "~0.9.2",
     "@antelopejs/interface-database": "~0.4.6",
     "@antelopejs/interface-database-decorators": "~0.6.0",
-    "@antelopejs/interface-dms": "~0.21.1",
+    "@antelopejs/interface-dms": "~0.21.7",
     "@antelopejs/interface-dms-automation": "~0.7.5",
     "@antelopejs/interface-dms-mailing": "~0.11.12",
     "@antelopejs/interface-dms-marketing": "~0.9.4",
-    "@antelopejs/interface-dms-media": "~0.9.0",
-    "@antelopejs/interface-dms-saas": "~0.16.0",
-    "@antelopejs/interface-file-storage": "~0.1.10",
-    "@openai/codex": "0.173.0"
+    "@antelopejs/interface-dms-media": "~0.9.1",
+    "@antelopejs/interface-dms-saas": "~0.16.2",
+    "@antelopejs/interface-file-storage": "~0.1.11",
+    "@openai/codex": "0.179.0"
   },
   "devDependencies": {
     "@antelopejs/agent-skills": "~0.13.0",
-    "@antelopejs/dms": "~0.31.1",
-    "@antelopejs/dms-eslint-plugin": "~0.0.3",
-    "@antelopejs/dms-frontend": "~0.13.2",
+    "@antelopejs/dms": "~0.31.16",
+    "@antelopejs/dms-eslint-plugin": "~0.0.6",
+    "@antelopejs/dms-frontend": "~0.13.5",
     "@antelopejs/tooling-configs": "~0.11.9",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@typescript-eslint/parser": "^8.74.0",
     "dotenv": "^18.0.10",
     "eslint": "^10.16.0",
@@ -68,7 +68,7 @@
     "rimraf": "^6.1.4",
     "typescript": "^6.0.3"
   },
-  "packageManager": "pnpm@10.34.9",
+  "packageManager": "pnpm@10.34.10",
   "antelopeJs": {
     "baseUrl": "dist",
     "paths": {

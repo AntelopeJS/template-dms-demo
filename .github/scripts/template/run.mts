@@ -24,7 +24,7 @@ export const REPO = resolve(
   "../../..",
 );
 
-const POSTGRES_IMAGE = "postgres:17";
+const POSTGRES_IMAGE = composePostgresImage();
 const POSTGRES_READY_ATTEMPTS = 120;
 const POSTGRES_POLL_MS = 500;
 const GIT_IDENTITY = [
@@ -114,6 +114,14 @@ function seedSources(dir: string): string {
   );
   commitFolder(manifest);
   return bare(manifest, join(dir, "sources", "interfaces.git"));
+}
+
+function composePostgresImage(): string {
+  const compose = readFileSync(join(REPO, "compose.yaml"), "utf8");
+  const image = /^\s+image: (postgres:\S+)$/m.exec(compose)?.[1];
+  if (image === undefined)
+    throw new Error("compose.yaml names no postgres image");
+  return image;
 }
 
 function docker(args: string[]): string {

@@ -36,7 +36,7 @@ pnpm install --frozen-lockfile
 
 ## Services
 
-The backend build and the Docker script tests need none. Each template journey starts its own `postgres:17` container through Docker and removes it when it ends, so it needs only a running Docker daemon (`docker ps`). Run one journey by its id:
+The backend build and the Docker script tests need none. For the template journeys, `.github/scripts/template/run.mts` starts one container of the PostgreSQL image `compose.yaml` names per `node --test` process. The journeys of that process share it, and it is removed when the process ends, so they need only a running Docker daemon (`docker ps`). Run one journey by its id:
 
 ```sh
 pnpm exec tsc -p .github/scripts/template

@@ -1,182 +1,41 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
-readonly NODE_VERSION="24.21.0"
-readonly NODE_ARCHIVE_SHA256="fd8e59d5a511510f6a298afb548f18c7d2b1be404d8b4a27d94fbe49f56cb2d6"
-readonly NODE_MAJOR="24"
-readonly POSTGRES_MAJOR="17"
-readonly POSTGRES_DATABASE="template_dms_demo"
-
-repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-PNPM_VERSION="$(sed -n 's/^  "packageManager": "pnpm@\([^"+]*\).*/\1/p' "$repo_root/package.json")"
-readonly PNPM_VERSION
-if [[ -z "$PNPM_VERSION" ]]; then
-  echo "package.json names no pnpm in packageManager" >&2
-  exit 1
+cd "$(dirname "$BASH_SOURCE")/.."
+export CI=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+major="$(tr -d 'v[:space:]' < .nvmrc)"
+if [[ "$(node -p 'process.versions.node.split(".")[0]')" != "$major" ]]; then
+  if command -v fnm >/dev/null 2>&1; then
+    eval "$(fnm env --shell bash)"
+    fnm install "$major"
+    fnm use "$major"
+  else
+    export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+    if [[ ! -s "$NVM_DIR/nvm.sh" ]]; then
+      git clone --quiet --depth 1 --branch v0.40.3 https://github.com/nvm-sh/nvm.git "$NVM_DIR"
+    fi
+    source "$NVM_DIR/nvm.sh" --no-use
+    nvm install "$major"
+    nvm use "$major"
+  fi
 fi
-tmp_dir="$(mktemp -d)"
-trap 'rm -rf "$tmp_dir"' EXIT
-setup_started_at=$SECONDS
-
-run_step() {
-  local label="$1"
-  shift
-  local started_at=$SECONDS
-
-  printf '\n==> %s\n' "$label"
-  "$@"
-  printf '<== %s (%ss)\n' "$label" "$((SECONDS - started_at))"
-}
-
-node_is_compatible() {
-  local current_major
-
-  command -v node >/dev/null || return 1
-  current_major="$(node -p 'process.versions.node.split(".")[0]')"
-  [[ "$current_major" == "$NODE_MAJOR" ]]
-}
-
-install_node() {
-  local archive_name="node-v${NODE_VERSION}-linux-x64.tar.xz"
-  local archive_path="$tmp_dir/$archive_name"
-  local node_directory="$HOME/.local/share/node-v${NODE_VERSION}-linux-x64"
-
-  if [[ ! -x "$node_directory/bin/node" ]]; then
-    printf 'Installing Node.js %s\n' "$NODE_VERSION"
-    curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/${archive_name}" -o "$archive_path"
-    printf '%s  %s\n' "$NODE_ARCHIVE_SHA256" "$archive_path" | sha256sum --check --status
-    mkdir -p "$HOME/.local/share"
-    tar -xJf "$archive_path" -C "$HOME/.local/share"
-  fi
-
-  for executable in node npm npx corepack; do
-    ln -sfn "$node_directory/bin/$executable" "$HOME/.local/bin/$executable"
-  done
-  hash -r
-}
-
-configure_pnpm() {
-  corepack enable --install-directory "$HOME/.local/bin" pnpm
-  hash -r
-
-  local current_version
-  current_version="$(pnpm --version)"
-  if [[ "$current_version" != "$PNPM_VERSION" ]]; then
-    printf 'Expected pnpm %s but found %s\n' "$PNPM_VERSION" "$current_version" >&2
-    return 1
-  fi
-}
-
-install_postgres() {
-  if command -v psql >/dev/null 2>&1 && [[ -d "/usr/lib/postgresql/$POSTGRES_MAJOR" ]]; then
-    "/usr/lib/postgresql/$POSTGRES_MAJOR/bin/postgres" --version
-    return
-  fi
-
-  local prerequisites_missing=false
-  local package
-  for package in ca-certificates curl gnupg; do
-    if ! dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -Fq "install ok installed"; then
-      prerequisites_missing=true
-      break
-    fi
-  done
-  if [[ "$prerequisites_missing" == true ]]; then
-    sudo apt-get update
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl gnupg
-  fi
-
-  local keyring="/usr/share/keyrings/postgresql.gpg"
-  if [[ ! -f "$keyring" ]]; then
-    curl -fsSL "https://www.postgresql.org/media/keys/ACCC4CF8.asc" \
-      | gpg --batch --dearmor --output "$tmp_dir/postgresql.gpg"
-    sudo install -m 0644 "$tmp_dir/postgresql.gpg" "$keyring"
-  fi
-
-  local codename
-  codename="$(. /etc/os-release && printf '%s' "$VERSION_CODENAME")"
-  local repo_file="/etc/apt/sources.list.d/pgdg.list"
-  local repo_line="deb [ signed-by=$keyring ] https://apt.postgresql.org/pub/repos/apt $codename-pgdg main"
-  if [[ ! -f "$repo_file" ]] || ! grep -Fqx "$repo_line" "$repo_file"; then
-    printf '%s\n' "$repo_line" | sudo tee "$repo_file" >/dev/null
-  fi
-
-  sudo apt-get update
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "postgresql-$POSTGRES_MAJOR"
-}
-
-start_postgres() {
-  sudo systemctl enable --now postgresql >/dev/null
-
-  local attempt
-  for attempt in {1..20}; do
-    if pg_isready -h 127.0.0.1 -q; then
-      break
-    fi
-    sleep 0.5
-  done
-  if ! pg_isready -h 127.0.0.1 -q; then
-    echo "PostgreSQL did not become ready" >&2
-    return 1
-  fi
-
-  local hba_file trust_line reload=false
-  hba_file="$(sudo -u postgres psql -Atqc "show hba_file")"
-  for trust_line in "host all postgres ::1/128 trust" "host all postgres 127.0.0.1/32 trust"; do
-    if ! sudo grep -Fqx "$trust_line" "$hba_file"; then
-      sudo sed -i "1i $trust_line" "$hba_file"
-      reload=true
-    fi
-  done
-  if [[ "$reload" == true ]]; then
-    sudo -u postgres psql -Atqc "select pg_reload_conf()" >/dev/null
-  fi
-  if [[ "$(sudo -u postgres psql -Atqc "select 1 from pg_database where datname = '$POSTGRES_DATABASE'")" != "1" ]]; then
-    sudo -u postgres createdb "$POSTGRES_DATABASE"
-  fi
-  psql "postgres://postgres@localhost:5432/$POSTGRES_DATABASE" -Atqc "select 'PostgreSQL is ready'"
-}
-
-install_dependencies() (
-  cd "$repo_root"
-  pnpm install --frozen-lockfile
-)
-
-verify_antelope_cli() (
-  cd "$repo_root"
-  local locked_version installed_version
-  locked_version="$(sed -n "s/^  '@antelopejs\/core@\([^']*\)':\$/\1/p" pnpm-lock.yaml | head -n 1)"
-  installed_version="$(pnpm exec ajs --version)"
-  if [[ -z "$locked_version" || "$installed_version" != "$locked_version" ]]; then
-    printf 'Expected ajs %s from pnpm-lock.yaml but found %s\n' "$locked_version" "$installed_version" >&2
-    return 1
-  fi
-  printf 'ajs %s\n' "$installed_version"
-)
-
-build_project() (
-  cd "$repo_root"
-  pnpm run build
-)
-
-install_project_modules() (
-  cd "$repo_root"
-  pnpm exec ajs project modules install
-)
-
-mkdir -p "$HOME/.local/bin"
-export PATH="$HOME/.local/bin:$PATH"
-
-if ! node_is_compatible; then
-  run_step "Install Node.js $NODE_MAJOR" install_node
+node_bin="$(dirname "$(node -p process.execPath)")"
+shims="$HOME/.local/bin"
+mkdir -p "$shims"
+for t in node npm npx corepack; do ln -sfn "$node_bin/$t" "$shims/$t"; done
+export PATH="$shims:$PATH"
+pin="$(node -p 'JSON.parse(require("node:fs").readFileSync("package.json", "utf8")).packageManager || "pnpm"')"
+manager="${pin%%@*}"
+corepack enable --install-directory "$shims"
+if [[ "$pin" == *@* ]]; then
+  corepack prepare "$pin" --activate
 fi
-
-run_step "Configure pnpm $PNPM_VERSION" configure_pnpm
-run_step "Install PostgreSQL $POSTGRES_MAJOR" install_postgres
-run_step "Start PostgreSQL" start_postgres
-run_step "Install dependencies" install_dependencies
-run_step "Verify AntelopeJS CLI matches pnpm-lock.yaml" verify_antelope_cli
-run_step "Build project" build_project
-run_step "Install AntelopeJS modules" install_project_modules
-
-printf 'Setup completed in %ss\n' "$((SECONDS - setup_started_at))"
+case "$manager" in
+  pnpm) pnpm install --frozen-lockfile ;;
+  yarn) YARN_ENABLE_IMMUTABLE_INSTALLS=true yarn install --frozen-lockfile ;;
+  npm) npm ci ;;
+  bun) bun install --frozen-lockfile ;;
+  *) printf 'Unsupported package manager %s\n' "$manager" >&2; exit 1 ;;
+esac
+if [[ -x .agents/setup.local ]]; then
+  .agents/setup.local
+fi
