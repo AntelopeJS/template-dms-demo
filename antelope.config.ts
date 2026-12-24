@@ -91,7 +91,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.31.13",
+        version: "0.31.16",
       },
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
@@ -123,7 +123,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-database",
-        version: "0.12.1",
+        version: "0.12.2",
       },
     },
     "dms-automation": {
@@ -137,7 +137,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-saas",
-        version: "0.20.1",
+        version: "0.20.2",
       },
       config: {
         stripe: {
@@ -151,7 +151,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-assistant",
-        version: "0.10.5",
+        version: "0.10.6",
       },
       config: {
         /** The sidecar runs on this host, so it reaches the API over loopback. */
@@ -172,7 +172,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms-media",
-        version: "0.13.1",
+        version: "0.13.3",
       },
     },
     "dms-marketing": {
@@ -216,7 +216,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/postgres",
-        version: "0.4.11",
+        version: "0.4.12",
       },
       config: {
         url: "postgres://postgres@localhost:5432/template_dms_demo",

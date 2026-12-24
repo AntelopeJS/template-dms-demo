@@ -101,7 +101,7 @@ pnpm dev
 The CLI installs both workspace packages with pnpm and preserves
 `antelope.config.ts`, including its module configuration and template name.
 No setup script or `.env` is required for development. `docker compose up -d`
-starts PostgreSQL 17 on `localhost:5432` with the `template_dms_demo` database
+starts PostgreSQL on `localhost:5432` with the `template_dms_demo` database
 and keeps its data in a named volume. It listens on `127.0.0.1` only and
 accepts the `postgres` user without a password, for local development. To use another server or database, set
 `DATABASE_URL` in an optional `.env`. The backend does not create the database:
