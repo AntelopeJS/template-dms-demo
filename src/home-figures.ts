@@ -72,6 +72,9 @@ function customBlocks(dir = path.join(__dirname, "helio")): number {
   return count;
 }
 
+/** The count of `customBlocks`, kept because the compiled code does not change while it runs. */
+let countedBlocks: number | undefined;
+
 async function featureModules(): Promise<number> {
   const layers = await GetFrontendModules();
   const features = new Set<string>();
@@ -96,7 +99,7 @@ export async function homeFigures(): Promise<HomeFigures> {
     detailPages: pages.detail,
     collections: collections(),
     dataControllers: dataControllers(),
-    customBlocks: customBlocks(),
+    customBlocks: (countedBlocks ??= customBlocks()),
     modules: await featureModules(),
   };
 }
