@@ -181,11 +181,19 @@ const productionEnv: Journey = {
   },
 };
 
+/** What a developer's project holds beside its commits, none of which an image may carry. */
+const LOCAL_FILES = [
+  ".env",
+  ".env.local",
+  ".antelope/file-storage/upload.txt",
+  "node_modules/local.txt",
+];
+
 const frontendImage: Journey = {
   title:
-    "`frontend.Dockerfile` builds the dashboard image from a clean clone of the project, and the image's command is the installed `ajs-dms start`, which refuses to start without the backend URL",
+    "`frontend.Dockerfile` builds the dashboard image from a clone of the project without its local files (`.env`, `.antelope`), and the image's command is the installed `ajs-dms start`, which refuses to start without the backend URL",
   entryPoint:
-    "`docker build -f frontend.Dockerfile .` in a `git clone` of the committed project, as `ajs-cloud link --dockerfile frontend=frontend.Dockerfile` deploys it",
+    "`docker build -f frontend.Dockerfile .` in a `git clone` of the committed project, as `ajs-cloud link --dockerfile frontend=frontend.Dockerfile` deploys it, with the files a developer's project adds",
   async run(context) {
     const project = await scaffolded(context);
     const commit = await context.command(
@@ -206,6 +214,8 @@ const frontendImage: Journey = {
       clone,
     ]);
     context.expect(cloned.step, [exitIs(cloned, 0)], { critical: true });
+    for (const file of LOCAL_FILES)
+      context.edit(`add ${file}`, join(clone, file), "LOCAL_ONLY=1\n");
     const tag = `verify-template-dms-demo-frontend:${Date.now().toString(36)}`;
     try {
       const build = await context.command(
@@ -234,6 +244,19 @@ const frontendImage: Journey = {
           tag,
         ],
       );
+      const carried = await context.command(
+        "look for the local files in the image",
+        "docker",
+        [
+          "run",
+          "--rm",
+          "--entrypoint",
+          "sh",
+          tag,
+          "-c",
+          `for file in ${LOCAL_FILES.join(" ")}; do [ ! -e "$file" ] || echo "$file"; done`,
+        ],
+      );
       const started = await context.command(
         "run the image without its environment",
         "docker",
@@ -245,6 +268,11 @@ const frontendImage: Journey = {
           "the image runs the installed ajs-dms start as node",
           config.stdout.trim(),
           '["/app/node_modules/.bin/ajs-dms","start"] node',
+        ),
+        equal(
+          "the image holds no local file",
+          [carried.exitCode, carried.stdout.trim()],
+          [0, ""],
         ),
         equal(
           "the server refuses to start without its environment",
