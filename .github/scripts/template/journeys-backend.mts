@@ -41,6 +41,14 @@ const NEW_CUSTOMER = {
   isVip: false,
 };
 
+/** What a quote's PDF prints of its customer, each far longer than a document has room for. */
+const LONG_TEXTS: [field: string, value: Json][] = [
+  ["name", "W".repeat(5000)],
+  ["contactName", "W".repeat(5000)],
+  ["email", `verify@${"w".repeat(5000)}.example`],
+  ["address", { ...NEW_CUSTOMER.address, city: "W".repeat(5000) }],
+];
+
 /** The Helio tables, as a running project already holds them. */
 const STORED_TABLES = [
   "helio_activity",
@@ -261,6 +269,17 @@ async function checkCustomerWrites(
       body: { ...NEW_CUSTOMER, vatNumber: "BE0123.456.789" },
     },
   );
+  const endless: [string, number][] = [];
+  for (const [field, value] of LONG_TEXTS) {
+    const refused = await call(
+      context,
+      backend,
+      `a customer with a very long ${field}`,
+      "/api/helio/customers/new",
+      { token: owner.token, body: { ...NEW_CUSTOMER, [field]: value } },
+    );
+    endless.push([field, refused.status]);
+  }
   const created = await call(
     context,
     backend,
@@ -284,6 +303,11 @@ async function checkCustomerWrites(
         "a VAT number with wrong check digits is a 400",
         invalid.status,
         400,
+      ),
+      equal(
+        "a text too long for a quote's PDF is a 400",
+        endless.filter(([, status]) => status !== 400),
+        [],
       ),
       equal(
         "a valid VAT number creates the customer",

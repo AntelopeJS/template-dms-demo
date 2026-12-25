@@ -27,6 +27,7 @@ import {
 } from "@antelopejs/interface-dms/base/table-view";
 import { Customer, type CustomerKind, CustomerModel } from "./database";
 import { salesRepController } from "./sales-rep-controller";
+import { EMAIL_LENGTH, limited, NAME_LENGTH } from "../shared/text-limits";
 import { WorkspaceModel } from "../shared/workspace";
 
 /**
@@ -161,7 +162,7 @@ class customerDataAPI extends DataController(
     group: "identity",
     type: new DefaultDataTypes.StringType({
       placeholder: "$helio.crm.customers.placeholders.name",
-      maxLength: 120,
+      maxLength: NAME_LENGTH,
     }),
     filterable: true,
     size: 280,
@@ -233,6 +234,7 @@ class customerDataAPI extends DataController(
     group: "contact",
     type: new DefaultDataTypes.StringType({
       placeholder: "$helio.crm.customers.placeholders.contactName",
+      maxLength: NAME_LENGTH,
     }),
     filterable: true,
   })
@@ -246,9 +248,12 @@ class customerDataAPI extends DataController(
   @Column({
     name: "$helio.crm.customers.columns.email",
     group: "contact",
-    type: new DefaultDataTypes.EmailType({
-      placeholder: "$helio.crm.customers.placeholders.email",
-    }),
+    type: limited(
+      new DefaultDataTypes.EmailType({
+        placeholder: "$helio.crm.customers.placeholders.email",
+      }),
+      EMAIL_LENGTH,
+    ),
     filterable: true,
   })
   @Mandatory("new", "edit")
@@ -275,10 +280,13 @@ class customerDataAPI extends DataController(
   @Column({
     name: "$helio.crm.customers.columns.address",
     group: "location",
-    type: new DefaultDataTypes.AddressType({
-      autocomplete: { enabled: true, lang: "fr" },
-      defaultCountry: "BE",
-    }),
+    type: limited(
+      new DefaultDataTypes.AddressType({
+        autocomplete: { enabled: true, lang: "fr" },
+        defaultCountry: "BE",
+      }),
+      NAME_LENGTH,
+    ),
     filterable: true,
     isVisible: false,
   })

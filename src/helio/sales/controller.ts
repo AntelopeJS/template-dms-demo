@@ -36,7 +36,12 @@ import { Quote, type QuoteLine, QuoteModel } from "./database";
 import { quoteTotals, VAT_RESIDENTIAL } from "./lines";
 import { takeQuoteNumber } from "./numbering";
 import { defaultVatRate } from "./vat-rate";
-import { EXPIRING_WITHIN_MS, QUOTE_STATUSES, VALIDITY_DAYS } from "./options";
+import {
+  EXPIRING_WITHIN_MS,
+  MAX_LINES,
+  QUOTE_STATUSES,
+  VALIDITY_DAYS,
+} from "./options";
 import { lineText, otherLinesText } from "./summary";
 import { helioNow } from "../shared/clock";
 import { WorkspaceId, WorkspaceModel } from "../shared/workspace";
@@ -239,6 +244,7 @@ class quoteDataAPI extends DataController(
       },
       sortable: true,
       min: 1,
+      max: MAX_LINES,
       addLabel: "$helio.sales.quotes.lines.add",
     }),
     isVisible: false,

@@ -5,6 +5,7 @@ import {
   DEFAULT_PAYMENT_TERMS_DAYS,
 } from "./defaults";
 import { REMINDER_CHANNELS, REMINDER_TEMPLATES } from "./options";
+import { FOOTER_LENGTH, limited } from "../shared/text-limits";
 
 const NAV_GROUP = "$helio.settings.groups.finance";
 const MAX_REMINDERS = 5;
@@ -106,7 +107,7 @@ const invoicingSection: FormSection = {
       id: "invoiceFooter",
       label: "$helio.settings.fields.invoiceFooter",
       description: "$helio.settings.descriptions.invoiceFooter",
-      type: new DefaultDataTypes.RichTextType(),
+      type: limited(new DefaultDataTypes.RichTextType(), FOOTER_LENGTH),
     },
   ],
 };

@@ -5,6 +5,13 @@ import type { FormSection } from "@antelopejs/interface-dms/base/form";
 import { AssetType } from "@antelopejs/interface-dms-media";
 import { DEFAULT_BRAND_COLOR } from "./defaults";
 import { LEGAL_FORMS } from "./options";
+import {
+  EMAIL_LENGTH,
+  limited,
+  NAME_LENGTH,
+  PHONE_LENGTH,
+  URL_LENGTH,
+} from "../shared/text-limits";
 
 const NAV_GROUP = "$helio.settings.groups.company";
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -57,7 +64,10 @@ const identitySection: FormSection = {
       id: "address",
       label: "$helio.settings.fields.address",
       description: "$helio.settings.descriptions.address",
-      type: new DefaultDataTypes.AddressType({ defaultCountry: "BE" }),
+      type: limited(
+        new DefaultDataTypes.AddressType({ defaultCountry: "BE" }),
+        NAME_LENGTH,
+      ),
       required: true,
     },
     {
@@ -68,14 +78,15 @@ const identitySection: FormSection = {
         {
           id: "phone",
           label: "$helio.settings.fields.phone",
-          type: new DefaultDataTypes.PhoneType({
-            placeholder: "+32 4 220 50 50",
-          }),
+          type: limited(
+            new DefaultDataTypes.PhoneType({ placeholder: "+32 4 220 50 50" }),
+            PHONE_LENGTH,
+          ),
         },
         {
           id: "email",
           label: "$helio.settings.fields.email",
-          type: new DefaultDataTypes.EmailType(),
+          type: limited(new DefaultDataTypes.EmailType(), EMAIL_LENGTH),
           required: true,
         },
       ],
@@ -83,7 +94,10 @@ const identitySection: FormSection = {
     {
       id: "website",
       label: "$helio.settings.fields.website",
-      type: new DefaultDataTypes.UrlType({ placeholder: "https://" }),
+      type: limited(
+        new DefaultDataTypes.UrlType({ placeholder: "https://" }),
+        URL_LENGTH,
+      ),
     },
   ],
 };
