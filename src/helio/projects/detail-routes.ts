@@ -37,6 +37,7 @@ import { directionsUrl, PROJECT_DETAIL_API, PROJECTS_PAGE_URL } from "./links";
 import { PageHelioProjects } from "./list-page";
 import { PROJECTS_LOCATION, TASKS_LOCATION } from "./topics";
 import { helioNow } from "../shared/clock";
+import { WorkspaceId } from "../shared/workspace";
 
 /** The statuses a project can be closed from: work has started, and it is not done. */
 const CLOSABLE_STATUSES = new Set(["in_progress", "inspection", "on_hold"]);
@@ -52,13 +53,19 @@ const editProjects =
  * Tells the tables and blocks watching projects and tasks that rows changed
  * outside their data routes, so they read them again.
  */
-async function announceChanges(projectId: string, taskIds: string[]) {
+async function announceChanges(
+  tenantId: string,
+  projectId: string,
+  taskIds: string[],
+) {
   await PublishMessage(tableViewRowTopic(PROJECTS_LOCATION), "updated", {
     payload: { ids: [projectId] },
+    tenantId,
   });
   if (taskIds.length > 0) {
     await PublishMessage(tableViewRowTopic(TASKS_LOCATION), "updated", {
       payload: { ids: taskIds },
+      tenantId,
     });
   }
 }
@@ -78,12 +85,15 @@ function redirectPage(url: string): string {
  * unknown project, which the page's Guard turns into its "not found" state.
  */
 export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
+  @WorkspaceId()
+  declare tenantId: string;
+
   @Get(":id")
   async summary(
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const project = await loadProject(id);
+    const project = await loadProject(this.tenantId, id);
     return { _id: project._id, code: project.code, name: project.name };
   }
 
@@ -92,7 +102,7 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return { items: projectStats(await loadBundle(id)) };
+    return { items: projectStats(await loadBundle(this.tenantId, id)) };
   }
 
   @Get(":id/banner")
@@ -100,7 +110,7 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return projectBanner(await loadBundle(id));
+    return projectBanner(await loadBundle(this.tenantId, id));
   }
 
   @Get(":id/facts")
@@ -108,7 +118,7 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return { items: projectFacts(await loadBundle(id)) };
+    return { items: projectFacts(await loadBundle(this.tenantId, id)) };
   }
 
   @Get(":id/contact")
@@ -116,7 +126,7 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return { items: customerContact(await loadBundle(id)) };
+    return { items: customerContact(await loadBundle(this.tenantId, id)) };
   }
 
   @Get(":id/progress")
@@ -124,7 +134,7 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return taskMeter(await loadBundle(id));
+    return taskMeter(await loadBundle(this.tenantId, id));
   }
 
   @Get(":id/invoicing")
@@ -132,7 +142,7 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return invoicingMeter(await loadBundle(id));
+    return invoicingMeter(await loadBundle(this.tenantId, id));
   }
 
   /**
@@ -144,8 +154,8 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const bundle = await loadBundle(id);
-    const activity = await projectActivity(bundle);
+    const bundle = await loadBundle(this.tenantId, id);
+    const activity = await projectActivity(this.tenantId, bundle);
     return {
       tasks: bundle.tasks.length,
       activity: activity.count,
@@ -159,7 +169,7 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return projectActivity(await loadBundle(id));
+    return projectActivity(this.tenantId, await loadBundle(this.tenantId, id));
   }
 
   @Get(":id/quote")
@@ -167,8 +177,8 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const project = await loadProject(id);
-    return { items: quoteFacts(await loadQuote(project.quote)) };
+    const project = await loadProject(this.tenantId, id);
+    return { items: quoteFacts(await loadQuote(this.tenantId, project.quote)) };
   }
 
   /** The lines of the project's quote, for a read-only source table. */
@@ -177,8 +187,8 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const project = await loadProject(id);
-    const results = quoteLines(await loadQuote(project.quote));
+    const project = await loadProject(this.tenantId, id);
+    const results = quoteLines(await loadQuote(this.tenantId, project.quote));
     return { results, total: results.length };
   }
 
@@ -195,7 +205,7 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const project = await GetModel(ProjectModel).get(id);
+    const project = await GetModel(ProjectModel, this.tenantId).get(id);
     const target = project
       ? directionsUrl(addressLine(project))
       : PROJECTS_PAGE_URL;
@@ -216,7 +226,7 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(editProjects) _user: User,
     @Parameter("id", "param") id: string,
   ): Promise<ConfirmDialog> {
-    const project = await GetModel(ProjectModel).get(id);
+    const project = await GetModel(ProjectModel, this.tenantId).get(id);
     if (!project) {
       return {
         title: "$helio.projects.detail.notFoundTitle",
@@ -244,8 +254,8 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
         blocked: true,
       };
     }
-    const counts = countTasks(await loadTasks(id));
-    const unpaid = (await loadInvoices(id)).filter(
+    const counts = countTasks(await loadTasks(this.tenantId, id));
+    const unpaid = (await loadInvoices(this.tenantId, id)).filter(
       (invoice) => invoice.amountDue > 0,
     ).length;
     return {
@@ -285,14 +295,16 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(editProjects) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const project = await loadProject(id);
+    const project = await loadProject(this.tenantId, id);
     if (!CLOSABLE_STATUSES.has(project.status)) {
       throw new HTTPResult(409, {
         message: "$helio.projects.detail.done.refused",
       });
     }
-    const open = (await loadTasks(id)).filter((task) => task.status !== "done");
-    const tasks = GetModel(ProjectTaskModel);
+    const open = (await loadTasks(this.tenantId, id)).filter(
+      (task) => task.status !== "done",
+    );
+    const tasks = GetModel(ProjectTaskModel, this.tenantId);
     await Promise.all(
       open.map((task) => tasks.update(task._id, { status: "done" })),
     );
@@ -301,12 +313,13 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     if (new Date(project.plannedStart).getTime() > now.getTime()) {
       changes.plannedStart = now;
     }
-    await GetModel(ProjectModel).update(id, changes);
+    await GetModel(ProjectModel, this.tenantId).update(id, changes);
     await announceChanges(
+      this.tenantId,
       id,
       open.map((task) => task._id),
     );
-    await logProjectStatus(id, "done");
+    await logProjectStatus(this.tenantId, id, "done");
     return { ok: true };
   }
 }

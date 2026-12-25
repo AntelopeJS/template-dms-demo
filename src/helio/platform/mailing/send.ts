@@ -20,6 +20,7 @@ import {
   ticketReceivedMail,
   ticketResolvedMail,
 } from "./mails";
+import { declareTemplates } from "./templates";
 
 /** "Called from" in the template performance: where in Helio a send starts. */
 export const MAIL_SOURCES = {
@@ -36,7 +37,9 @@ export const MAIL_SOURCES = {
 const SENT_STATUSES = new Set(["queued", "sent", "delivered"]);
 
 /**
- * Sends one e-mail through the Mailing module. Never throws: the outcome is
+ * Sends one e-mail of a workspace through the Mailing module, which logs it in
+ * that workspace. The first one a workspace other than the publisher's sends
+ * brings Helio's templates there. Never throws: the outcome is
  * returned when there is one, and a refusal or a provider error is logged, as
  * a warning except for an address the suppression list holds, which the
  * history import puts there on purpose. A
@@ -46,12 +49,14 @@ const SENT_STATUSES = new Set(["queued", "sent", "delivered"]);
  * callers of the `mail*` functions fire them without awaiting.
  */
 export async function sendHelioMail(
+  tenantId: string,
   mail: HelioMail,
   source: string,
 ): Promise<SendTemplateResult | undefined> {
   try {
+    if (tenantId !== DEFAULT_TENANT_ID) await declareTemplates(tenantId);
     const result = await SendTemplate(mail.slug, {
-      tenantId: DEFAULT_TENANT_ID,
+      tenantId,
       to: mail.to,
       locale: mail.locale,
       variables: mail.variables,
@@ -76,51 +81,64 @@ export async function sendHelioMail(
  * The customer an e-mail is addressed to. Most callers log a read failure and
  * skip the e-mail; `mailInstallation` lets it propagate to its caller.
  */
-async function customerOf(id: string) {
-  return GetModel(CustomerModel).get(id);
+async function customerOf(tenantId: string, id: string) {
+  return GetModel(CustomerModel, tenantId).get(id);
 }
 
-async function teamMember(id: string | undefined) {
-  return id ? GetModel(TeamMemberModel).get(id) : undefined;
+async function teamMember(tenantId: string, id: string | undefined) {
+  return id ? GetModel(TeamMemberModel, tenantId).get(id) : undefined;
 }
 
 async function quoteMail(
+  tenantId: string,
   quoteId: string,
   build: typeof quoteSentMail,
   source: string,
 ): Promise<void> {
   try {
-    const quote = await GetModel(QuoteModel).get(quoteId);
-    const customer = quote && (await customerOf(quote.customer));
+    const quote = await GetModel(QuoteModel, tenantId).get(quoteId);
+    const customer = quote && (await customerOf(tenantId, quote.customer));
     if (!quote || !customer) return;
-    const rep = await teamMember(customer.owner);
-    await sendHelioMail(build(quote, customer, rep), source);
+    const rep = await teamMember(tenantId, customer.owner);
+    await sendHelioMail(tenantId, build(quote, customer, rep), source);
   } catch (error) {
     Logging.Warn(`[helio] quote mail for ${quoteId}: ${String(error)}`);
   }
 }
 
 /** "Send to customer": the quote and its portal link. */
-export function mailQuoteSent(quoteId: string): Promise<void> {
-  return quoteMail(quoteId, quoteSentMail, MAIL_SOURCES.quoteSend);
+export function mailQuoteSent(
+  tenantId: string,
+  quoteId: string,
+): Promise<void> {
+  return quoteMail(tenantId, quoteId, quoteSentMail, MAIL_SOURCES.quoteSend);
 }
 
 /** "Accept": the thank you and the next steps. */
-export function mailQuoteAccepted(quoteId: string): Promise<void> {
-  return quoteMail(quoteId, quoteAcceptedMail, MAIL_SOURCES.quoteAccept);
+export function mailQuoteAccepted(
+  tenantId: string,
+  quoteId: string,
+): Promise<void> {
+  return quoteMail(
+    tenantId,
+    quoteId,
+    quoteAcceptedMail,
+    MAIL_SOURCES.quoteAccept,
+  );
 }
 
 /** Payment reminder number `reminderNumber` of an overdue invoice. */
 export async function mailInvoiceReminder(
+  tenantId: string,
   invoice: Invoice,
   reminderNumber: number,
   source: string = MAIL_SOURCES.invoiceReminder,
 ): Promise<SendTemplateResult | undefined> {
   try {
-    const customer = await customerOf(invoice.customer);
+    const customer = await customerOf(tenantId, invoice.customer);
     if (!customer) return undefined;
     const mail = invoiceReminderMail(invoice, customer, reminderNumber);
-    return await sendHelioMail(mail, source);
+    return await sendHelioMail(tenantId, mail, source);
   } catch (error) {
     Logging.Warn(`[helio] reminder for ${invoice.number}: ${String(error)}`);
     return undefined;
@@ -131,12 +149,16 @@ export async function mailInvoiceReminder(
  * The acknowledgement of a ticket a customer opened. A monitoring alert has
  * no customer request behind it: no acknowledgement.
  */
-export async function mailTicketReceived(ticket: Ticket): Promise<void> {
+export async function mailTicketReceived(
+  tenantId: string,
+  ticket: Ticket,
+): Promise<void> {
   if (ticket.channel === "monitoring_alert") return;
   try {
-    const customer = await customerOf(ticket.customer);
+    const customer = await customerOf(tenantId, ticket.customer);
     if (customer) {
       await sendHelioMail(
+        tenantId,
         ticketReceivedMail(ticket, customer),
         MAIL_SOURCES.ticketCreated,
       );
@@ -147,14 +169,18 @@ export async function mailTicketReceived(ticket: Ticket): Promise<void> {
 }
 
 /** The "resolved" notice of each ticket among `ids`, read once resolved. */
-export async function mailTicketsResolved(ids: string[]): Promise<void> {
-  const model = GetModel(TicketModel);
+export async function mailTicketsResolved(
+  tenantId: string,
+  ids: string[],
+): Promise<void> {
+  const model = GetModel(TicketModel, tenantId);
   for (const id of ids) {
     try {
       const ticket = await model.get(id);
-      const customer = ticket && (await customerOf(ticket.customer));
+      const customer = ticket && (await customerOf(tenantId, ticket.customer));
       if (!ticket || !customer) continue;
       await sendHelioMail(
+        tenantId,
         ticketResolvedMail(ticket, customer),
         MAIL_SOURCES.ticketResolved,
       );
@@ -166,12 +192,14 @@ export async function mailTicketsResolved(ids: string[]): Promise<void> {
 
 /** The confirmation of an installation date, to the project's customer. */
 export async function mailInstallation(
+  tenantId: string,
   project: Project,
 ): Promise<SendTemplateResult | undefined> {
-  const customer = await customerOf(project.customer);
+  const customer = await customerOf(tenantId, project.customer);
   if (!customer) return undefined;
-  const lead = await teamMember(project.leadTechnician);
+  const lead = await teamMember(tenantId, project.leadTechnician);
   return sendHelioMail(
+    tenantId,
     installationMail(project, customer, lead),
     MAIL_SOURCES.installationConfirmations,
   );

@@ -6,6 +6,7 @@ import { QuoteModel } from "../sales/database";
 import { readBody } from "../shared/body-defaults";
 import { isObject, isText, type JsonValue } from "../shared/json";
 import { ProjectModel } from "./database";
+import { resolveRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /** The start of every project code. */
 const PREFIX = "CH-";
@@ -19,8 +20,8 @@ const DIGITS = 4;
  * a code takes it, and a duplicate starts without the code of the project it
  * copies.
  */
-export async function nextProjectCode(): Promise<string> {
-  const projects = await GetModel(ProjectModel).getAll();
+export async function nextProjectCode(tenantId: string): Promise<string> {
+  const projects = await GetModel(ProjectModel, tenantId).getAll();
   const last = projects.reduce((highest, project) => {
     if (!project.code?.startsWith(PREFIX)) return highest;
     const sequence = Number(project.code.slice(PREFIX.length));
@@ -64,7 +65,7 @@ export function withProjectCode(
         );
         return untouched;
       }
-      body.code = await nextProjectCode();
+      body.code = await nextProjectCode(await resolveRequestTenantId(ctx));
       const created: unknown = route.func.call(
         this,
         ctx,
@@ -123,11 +124,15 @@ const dayOf = (value: Date | string | null | undefined): number | undefined => {
  * it: the projects table's drawer, the detail page's form or a duplicate.
  */
 export async function assertUniqueCode(
+  tenantId: string,
   code: string | null | undefined,
   ownId?: string,
 ): Promise<void> {
   if (!isText(code) || code.trim() === "") return;
-  const taken = await GetModel(ProjectModel).getBy("code", code.trim());
+  const taken = await GetModel(ProjectModel, tenantId).getBy(
+    "code",
+    code.trim(),
+  );
   if (taken.some((project) => project._id !== ownId)) {
     throw new HTTPResult(400, {
       message: "$helio.projects.rules.codeTaken",
@@ -157,11 +162,12 @@ export function assertEndAfterStart(
  * does not come from it must hold too.
  */
 export async function assertQuoteOfCustomer(
+  tenantId: string,
   customer: string | null | undefined,
   quote: string | null | undefined,
 ): Promise<void> {
   if (blank(customer) || blank(quote) || !isText(quote)) return;
-  const row = await GetModel(QuoteModel).get(quote);
+  const row = await GetModel(QuoteModel, tenantId).get(quote);
   if (row && row.customer !== customer) {
     throw new HTTPResult(400, {
       message: "$helio.projects.rules.quoteOfOtherCustomer",

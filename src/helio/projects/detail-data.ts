@@ -38,45 +38,64 @@ export interface TaskCounts {
  * The project of the page URL, or a 404 the page's Guard turns into its
  * "project not found" state.
  */
-export async function loadProject(id: string): Promise<Project> {
-  const project = await GetModel(ProjectModel).get(id);
+export async function loadProject(
+  tenantId: string,
+  id: string,
+): Promise<Project> {
+  const project = await GetModel(ProjectModel, tenantId).get(id);
   if (!project) {
     throw new HTTPResult(404, { message: "$helio.projects.detail.notFound" });
   }
   return project;
 }
 
-export async function loadTasks(projectId: string): Promise<ProjectTask[]> {
-  const tasks = await GetModel(ProjectTaskModel).getBy("project", projectId);
+export async function loadTasks(
+  tenantId: string,
+  projectId: string,
+): Promise<ProjectTask[]> {
+  const tasks = await GetModel(ProjectTaskModel, tenantId).getBy(
+    "project",
+    projectId,
+  );
   return tasks.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
 }
 
-export async function loadInvoices(projectId: string): Promise<Invoice[]> {
-  const invoices = await GetModel(InvoiceModel).getBy("project", projectId);
+export async function loadInvoices(
+  tenantId: string,
+  projectId: string,
+): Promise<Invoice[]> {
+  const invoices = await GetModel(InvoiceModel, tenantId).getBy(
+    "project",
+    projectId,
+  );
   return invoices
     .filter((invoice) => !invoice.isArchived)
     .sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime());
 }
 
-async function loadTeam(): Promise<Map<string, TeamMember>> {
-  const members = await GetModel(TeamMemberModel).getAll();
+async function loadTeam(tenantId: string): Promise<Map<string, TeamMember>> {
+  const members = await GetModel(TeamMemberModel, tenantId).getAll();
   return new Map(members.map((member) => [member._id, member]));
 }
 
 export async function loadQuote(
+  tenantId: string,
   quoteId: string | undefined,
 ): Promise<Quote | undefined> {
-  return quoteId ? GetModel(QuoteModel).get(quoteId) : undefined;
+  return quoteId ? GetModel(QuoteModel, tenantId).get(quoteId) : undefined;
 }
 
-export async function loadBundle(id: string): Promise<ProjectBundle> {
-  const project = await loadProject(id);
+export async function loadBundle(
+  tenantId: string,
+  id: string,
+): Promise<ProjectBundle> {
+  const project = await loadProject(tenantId, id);
   const [tasks, customer, quote, invoices, team] = await Promise.all([
-    loadTasks(id),
-    GetModel(CustomerModel).get(project.customer),
-    loadQuote(project.quote),
-    loadInvoices(id),
-    loadTeam(),
+    loadTasks(tenantId, id),
+    GetModel(CustomerModel, tenantId).get(project.customer),
+    loadQuote(tenantId, project.quote),
+    loadInvoices(tenantId, id),
+    loadTeam(tenantId),
   ]);
   return { project, tasks, customer, quote, invoices, team };
 }

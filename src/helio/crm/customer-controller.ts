@@ -12,7 +12,6 @@ import {
   Optional,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import { Model } from "@antelopejs/interface-database-decorators";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
 import { ReadonlyBehaviorType } from "@antelopejs/interface-dms/base/types";
@@ -28,6 +27,7 @@ import {
 } from "@antelopejs/interface-dms/base/table-view";
 import { Customer, type CustomerKind, CustomerModel } from "./database";
 import { salesRepController } from "./sales-rep-controller";
+import { WorkspaceModel } from "../shared/workspace";
 
 /**
  * The customer kinds a row can take; the pages build their tabs, views and
@@ -142,7 +142,7 @@ class customerDataAPI extends DataController(
   Controller("/api/helio/customers"),
 ) {
   @ModelReference()
-  @Model(CustomerModel)
+  @WorkspaceModel(CustomerModel)
   declare model: CustomerModel;
 
   @Select()

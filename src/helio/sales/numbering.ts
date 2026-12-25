@@ -6,39 +6,50 @@ import { QuoteModel } from "./database";
 /** The pattern a quote is numbered with when the Settings page has none usable. */
 const DEFAULT_PATTERN = "Q-{YYYY}-{SEQ:4}";
 
-/**
- * The quote pattern of the Settings page, as read by the last
- * `loadQuoteNumbers`. Undefined until then.
- */
-let pattern: string | undefined;
+/** The numbering of a workspace, as its last `loadQuoteNumbers` read it. */
+interface QuoteNumbers {
+  pattern: string;
+  /** The numbers already taken: read from the database, then handed out. */
+  used: Set<string>;
+}
 
-/** The quote numbers already taken: read from the database, then handed out. */
-const used = new Set<string>();
+/** The workspaces whose numbering is kept; one dropped reads its numbers again. */
+const MAX_NUMBERINGS = 200;
+
+/** The numbering of the workspaces that created a quote, least recent first. */
+const numbering = new Map<string, QuoteNumbers>();
 
 /**
- * Reads the quote pattern and the numbers already used. The data API writes a
- * new row synchronously (setters cannot await), so the quotes table's `new`
- * guard runs this before every creation: a pattern changed on the Settings page
- * applies to the next quote, and a number taken since the read stays known.
+ * Reads a workspace's quote pattern and the numbers it already used. The data
+ * API writes a new row synchronously (setters cannot await), so the quotes
+ * table's `new` guard runs this before every creation: a pattern changed on the
+ * Settings page applies to the next quote, and a number handed out since the
+ * read stays known.
  */
-export async function loadQuoteNumbers(): Promise<void> {
+export async function loadQuoteNumbers(tenantId: string): Promise<void> {
   const [settings, quotes] = await Promise.all([
-    currentSettings(),
-    GetModel(QuoteModel).getAll(),
+    currentSettings(tenantId),
+    GetModel(QuoteModel, tenantId).getAll(),
   ]);
-  pattern = settings.quoteNumberPattern;
+  const used = numbering.get(tenantId)?.used ?? new Set<string>();
   for (const { number } of quotes) if (number) used.add(number);
+  numbering.delete(tenantId);
+  numbering.set(tenantId, { pattern: settings.quoteNumberPattern, used });
+  const [oldest] = numbering.keys();
+  if (numbering.size > MAX_NUMBERINGS && oldest !== undefined)
+    numbering.delete(oldest);
 }
 
 /**
- * Takes the next number the pattern gives on `issuedAt`, following on from the
- * last number used. Throws when `loadQuoteNumbers` did not run first, as the
- * number could then repeat one already used.
+ * Takes the next number the workspace's pattern gives on `issuedAt`, following
+ * on from the last number used. Throws when `loadQuoteNumbers` did not run
+ * first, as the number could then repeat one already used.
  */
-export function takeQuoteNumber(issuedAt: Date): string {
-  if (pattern === undefined) {
+export function takeQuoteNumber(tenantId: string, issuedAt: Date): string {
+  const numbers = numbering.get(tenantId);
+  if (!numbers)
     throw new Error("Quote numbers were not loaded before the creation");
-  }
+  const { pattern, used } = numbers;
   const number = nextNumber(pattern, issuedAt, used, DEFAULT_PATTERN);
   used.add(number);
   return number;

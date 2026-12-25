@@ -26,10 +26,12 @@ export interface TopListItemPayload {
   to: string;
 }
 
-async function ownerOfQuote(): Promise<(quote: Quote) => string | undefined> {
+async function ownerOfQuote(
+  tenantId: string,
+): Promise<(quote: Quote) => string | undefined> {
   const [deals, customers] = await Promise.all([
-    GetModel(DealModel).getAll(),
-    GetModel(CustomerModel).getAll(),
+    GetModel(DealModel, tenantId).getAll(),
+    GetModel(CustomerModel, tenantId).getAll(),
   ]);
   const dealOwner = new Map(deals.map((deal) => [deal._id, deal.owner]));
   const accountOwner = new Map(
@@ -92,12 +94,13 @@ function repItem(
  * to the customer's account owner.
  */
 export async function topReps(
+  tenantId: string,
   period: Period,
 ): Promise<{ items: TopListItemPayload[] }> {
   const [quotes, ownerOf, team] = await Promise.all([
-    acceptedQuotes(),
-    ownerOfQuote(),
-    GetModel(TeamMemberModel).getAll(),
+    acceptedQuotes(tenantId),
+    ownerOfQuote(tenantId),
+    GetModel(TeamMemberModel, tenantId).getAll(),
   ]);
   const reps = team.filter((member) => member.role === "sales");
   const items = reps

@@ -47,10 +47,11 @@ function countIn(projects: readonly Project[], range: TimeRange): number {
 
 /** Installations started over the period, per month and stacked by type. */
 export async function installations(
+  tenantId: string,
   period: Period,
   language: ReaderLanguage,
 ): Promise<ChartCardPayload> {
-  const projects = scheduled(await GetModel(ProjectModel).getAll());
+  const projects = scheduled(await GetModel(ProjectModel, tenantId).getAll());
   const months = monthsCovering(period.range);
   const series: ChartSeriesPayload[] = PROJECT_TYPES.map((type) => {
     const ofType = projects.filter((project) => project.type === type.value);
@@ -81,8 +82,11 @@ export async function installations(
  * and keep this month's open, so a backlog compared with last quarter would
  * read as a forty-fold rise.
  */
-export async function newTicketsKpi(period: Period): Promise<KpiPayload> {
-  const tickets = await GetModel(TicketModel).getAll();
+export async function newTicketsKpi(
+  tenantId: string,
+  period: Period,
+): Promise<KpiPayload> {
+  const tickets = await GetModel(TicketModel, tenantId).getAll();
   const opened = (range: TimeRange) =>
     tickets.filter((ticket) => within(ticket.createdAt, range)).length;
   const value = opened(period.range);
@@ -108,11 +112,12 @@ const CELLS_PER_DAY = 24 / HOURS_PER_CELL;
  * series at the bottom, so the slots go from evening up to midnight on top.
  */
 export async function ticketHeatmap(
+  tenantId: string,
   period: Period,
   language: ReaderLanguage,
 ): Promise<ChartCardPayload> {
-  const tickets = (await GetModel(TicketModel).getAll()).filter((ticket) =>
-    within(ticket.createdAt, period.range),
+  const tickets = (await GetModel(TicketModel, tenantId).getAll()).filter(
+    (ticket) => within(ticket.createdAt, period.range),
   );
   const grid = new Map<string, number>();
   for (const ticket of tickets) {

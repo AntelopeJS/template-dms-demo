@@ -11,6 +11,7 @@ import { currentSettings } from "../settings/current";
 import { TeamMemberModel } from "../team/database";
 import type { Ticket } from "./database";
 import { SERVICE_DESK_PATH } from "./options";
+import { TenantMemberModel } from "@antelopejs/interface-dms/db";
 
 /**
  * Declared at import time, before the subject that belongs to it, so the
@@ -30,24 +31,29 @@ const urgentTicketSubject = NotificationSubject("urgent-tickets", {
 });
 
 /**
- * Who hears of an urgent ticket: the owners, then the default technician and
- * the alert recipients, by the e-mail of their account; nobody when the
- * Settings page turns the alerts off.
+ * Who hears of an urgent ticket: the workspace's owners, then the default
+ * technician and the alert recipients among its members, by the e-mail of their
+ * account; nobody when the Settings page turns the alerts off. The addresses
+ * are typed by members, so one that is no member's reaches nobody.
  */
-async function urgentTicketReaders(): Promise<string[]> {
-  const settings = await currentSettings();
+async function urgentTicketReaders(tenantId: string): Promise<string[]> {
+  const settings = await currentSettings(tenantId);
   if (settings.notifyUrgentTickets === false) return [];
   const users = GetModel(UserModel);
   const technician = settings.defaultTechnician
-    ? await GetModel(TeamMemberModel).get(settings.defaultTechnician)
+    ? await GetModel(TeamMemberModel, tenantId).get(settings.defaultTechnician)
     : undefined;
   const emails = [technician?.email, ...(settings.alertRecipients ?? [])];
-  const [owners, ...named] = await Promise.all([
-    users.getOwners(),
+  const [members, ...named] = await Promise.all([
+    GetModel(TenantMemberModel, tenantId).getAll(),
     ...emails.map((email) => (email ? users.getByEmail(email) : undefined)),
   ]);
-  const ids = [...owners, ...named].flatMap((user) => (user ? [user._id] : []));
-  return [...new Set(ids)];
+  const namedIds = new Set(named.map((user) => user?._id));
+  return members
+    .filter(
+      ({ isTenantOwner, userId }) => isTenantOwner || namedIds.has(userId),
+    )
+    .map(({ userId }) => userId);
 }
 
 /**
@@ -58,12 +64,13 @@ async function urgentTicketReaders(): Promise<string[]> {
  * the write that created the ticket.
  */
 export async function notifyUrgentTicket(
+  tenantId: string,
   ticket: Pick<Ticket, "number" | "subject" | "customer">,
 ): Promise<void> {
   try {
     const [readers, customer] = await Promise.all([
-      urgentTicketReaders(),
-      GetModel(CustomerModel).get(ticket.customer),
+      urgentTicketReaders(tenantId),
+      GetModel(CustomerModel, tenantId).get(ticket.customer),
     ]);
     if (readers.length === 0) return;
     await Notification()
@@ -81,7 +88,7 @@ export async function notifyUrgentTicket(
         `${SERVICE_DESK_PATH}?ticket=${encodeURIComponent(ticket.number)}`,
       )
       .build()
-      .toUsers(readers, { readScope: "shared" });
+      .toUsers(readers, { readScope: "shared", tenantId });
   } catch (error) {
     Logging.Error(
       `[helio] urgent ticket notification failed: ${String(error)}`,

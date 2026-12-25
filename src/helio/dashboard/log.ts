@@ -36,11 +36,12 @@ let sequence = 0;
  * worth an error for the user.
  */
 export async function logActivity(
+  tenantId: string,
   ...entries: readonly ActivityEntry[]
 ): Promise<void> {
   if (entries.length === 0) return;
   try {
-    const model = GetModel(ActivityModel);
+    const model = GetModel(ActivityModel, tenantId);
     const at = new Date(helioNow());
     for (const entry of entries) {
       sequence += 1;
@@ -56,6 +57,7 @@ export async function logActivity(
     }
     await PublishMessage(ACTIVITY_TOPIC, "activity.logged", {
       payload: { count: entries.length },
+      tenantId,
     });
   } catch (error: unknown) {
     Logging.Error(`[helio] activity log: ${String(error)}`);

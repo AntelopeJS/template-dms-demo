@@ -1,23 +1,20 @@
 import {
   BasicDataModel,
   Field,
-  Fixture,
   Index,
   RegisterTable,
   Table,
 } from "@antelopejs/interface-database-decorators";
 import type { Tone } from "@antelopejs/interface-dms/base/types";
-import { DEMO_SCHEMA_NAME } from "../../schema";
+import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 import type { ActivityType } from "./activity-links";
-import { buildActivity } from "./fixtures";
 
 export type { ActivityType } from "./activity-links";
 
 const TABLE_NAME = "helio_activity";
 
 /** The business events the dashboard's activity feed lists, newest first. */
-@RegisterTable(TABLE_NAME, DEMO_SCHEMA_NAME)
-@Fixture(() => buildActivity())
+@RegisterTable(TABLE_NAME, TENANT_SCHEMA_NAME)
 export class Activity extends Table {
   @Field("string") declare _id: string;
 

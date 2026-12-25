@@ -1,13 +1,11 @@
 import {
   BasicDataModel,
   Field,
-  Fixture,
   Index,
   RegisterTable,
   Table,
 } from "@antelopejs/interface-database-decorators";
-import { DEMO_SCHEMA_NAME } from "../../schema";
-import { buildTickets } from "./fixtures";
+import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 
 const TABLE_NAME = "helio_tickets";
 
@@ -22,8 +20,7 @@ export type TicketPriority = "low" | "normal" | "high" | "urgent";
 export type TicketStatus = "new" | "open" | "waiting" | "resolved" | "closed";
 export type TicketChannel = "phone" | "email" | "portal" | "monitoring_alert";
 
-@RegisterTable(TABLE_NAME, DEMO_SCHEMA_NAME)
-@Fixture(() => buildTickets())
+@RegisterTable(TABLE_NAME, TENANT_SCHEMA_NAME)
 export class Ticket extends Table {
   @Field("string") declare _id: string;
 

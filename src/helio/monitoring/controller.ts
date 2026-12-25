@@ -12,7 +12,6 @@ import {
   Optional,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import { Model } from "@antelopejs/interface-database-decorators";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
 import {
@@ -25,6 +24,7 @@ import {
 import { customerController } from "../crm/controller";
 import { projectController } from "../projects/controller";
 import { Site, SiteModel } from "./database";
+import { WorkspaceModel } from "../shared/workspace";
 
 /** What an inverter reports. Exported for the fleet page's tabs and filters. */
 export const INVERTER_STATUSES = [
@@ -67,7 +67,7 @@ class siteDataAPI extends DataController(
   Controller("/api/helio/sites"),
 ) {
   @ModelReference()
-  @Model(SiteModel)
+  @WorkspaceModel(SiteModel)
   declare model: SiteModel;
 
   @Select()

@@ -1,4 +1,4 @@
-import { RegisterSchema } from "@antelopejs/interface-database-decorators";
+import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import { Hook, RegisterHook } from "@antelopejs/interface-dms/hooks";
 import { AddFrontendModule } from "@antelopejs/interface-dms/page";
 import { frontendModule } from "./frontend-module";
@@ -13,30 +13,35 @@ import {
   stopMonitoringSimulator,
 } from "./helio/monitoring";
 import { startServiceSimulator, stopServiceSimulator } from "./helio/service";
-import { DEMO_SCHEMA_NAME } from "./schema";
+import {
+  openWorkspace,
+  registerWorkspaceData,
+} from "./helio/platform/workspace-data";
 import "./home";
 import "./helio";
 
 /**
- * Registers the frontend module, the template's schema and Helio's extensions.
+ * Registers the frontend module and Helio's extensions.
  *
  * The frontend module is added here, not in `start()`, so dms-lang, which lists
- * the frontend modules once in its own `start()`, finds it. The schema is
- * provisioned and its fixtures run in a `DATABASE_INITIALIZED` hook, once the DMS
- * has registered its own and before it provisions its default tenant, whose Helio
- * data reads these tables. The service desk and telemetry simulators write to
- * these tables, so they start in that hook, only once the schema is bound.
- * Helio's triggers and actions are registered with the automation builder.
+ * the frontend modules once in its own `start()`, finds it. Helio's tables live
+ * in the DMS's tenant schema, one instance per workspace, which the DMS
+ * registers itself. In the `DATABASE_INITIALIZED` hook the publisher's
+ * workspace gets the data it lacks, when an earlier start created it; on a new
+ * database its provisioning writes it. The service desk and telemetry
+ * simulators start in that hook, once the tables are bound. Helio's triggers
+ * and actions are registered with the automation builder.
  */
 export async function construct(): Promise<void> {
   await AddFrontendModule(frontendModule());
 
   RegisterHook(Hook.DATABASE_INITIALIZED, async () => {
-    await RegisterSchema(DEMO_SCHEMA_NAME);
+    await openWorkspace(DEFAULT_TENANT_ID);
     startServiceSimulator();
     startMonitoringSimulator();
     return undefined;
   });
+  registerWorkspaceData();
   registerSaasShowcase();
   registerHelioProvisioning();
   registerHelioAutomationNodes();

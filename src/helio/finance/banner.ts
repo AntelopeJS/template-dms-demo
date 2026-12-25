@@ -13,10 +13,12 @@ import { PageHelioInvoices } from "./page";
  * it goes away by itself once the last overdue invoice is paid. Archived
  * invoices are left out, like in the overdue tab the button opens.
  */
-export async function overdueInvoicesBanner(): Promise<BannerContent | null> {
-  await sweepOverdueInvoices();
+export async function overdueInvoicesBanner(
+  tenantId: string,
+): Promise<BannerContent | null> {
+  await sweepOverdueInvoices(tenantId);
   const overdue = (
-    await GetModel(InvoiceModel).getBy("status", "overdue")
+    await GetModel(InvoiceModel, tenantId).getBy("status", "overdue")
   ).filter((invoice) => !invoice.isArchived);
   if (overdue.length === 0) return null;
   const amount = overdue.reduce(

@@ -17,8 +17,9 @@ import type { TicketSeed } from "./fixtures";
 import { notifyUrgentTicket } from "./notifications";
 import { nextTicketNumber } from "./numbering";
 import { SERVICE_TOPIC } from "./options";
-import { refreshSlaHours, slaDueAt } from "./sla";
+import { readServiceLevels, type ServiceLevels, slaDueAt } from "./sla";
 import { SUBJECTS } from "./subjects";
+import { liveWorkspaces } from "../shared/live-workspaces";
 
 const SIMULATED_PREFIX = "ticket-sim-";
 const MINUTE_MS = 60_000;
@@ -68,9 +69,13 @@ function draftTicket(
   rng: Rng,
   site: Site,
   number: string,
-  options: { alertOnly: boolean; urgentAllowed: boolean },
+  options: {
+    alertOnly: boolean;
+    urgentAllowed: boolean;
+    levels: ServiceLevels;
+  },
 ): TicketSeed {
-  const { alertOnly, urgentAllowed } = options;
+  const { alertOnly, urgentAllowed, levels } = options;
   const category = alertOnly
     ? rng.pick(["inverter_error", "no_production"] as const)
     : pickCategory(rng);
@@ -92,7 +97,7 @@ function draftTicket(
     priority,
     status: "new",
     channel,
-    slaDueAt: slaDueAt(priority, createdAt),
+    slaDueAt: slaDueAt(levels, priority, createdAt),
     createdAt,
     resolvedAt: undefined,
     assignee: undefined,
@@ -160,35 +165,45 @@ async function advanceSimulated(
 }
 
 /** Tells the open desks, through the realtime topic, which tickets `event` happened to. */
-async function announce(event: string, ids: readonly string[]): Promise<void> {
+async function announce(
+  tenantId: string,
+  event: string,
+  ids: readonly string[],
+): Promise<void> {
   if (ids.length === 0) return;
-  await PublishMessage(SERVICE_TOPIC, event, { payload: { ids: [...ids] } });
+  await PublishMessage(SERVICE_TOPIC, event, {
+    payload: { ids: [...ids] },
+    tenantId,
+  });
 }
 
 /**
- * One tick: the desk's simulated tickets move on, and one may arrive. A new
- * ticket warns the owners when urgent, and fires the automation module's
- * "Ticket opened" trigger, so its procedures may start.
+ * One tick of a workspace: its desk's simulated tickets move on, and one may
+ * arrive. A new ticket warns the owners when urgent, and fires the automation
+ * module's "Ticket opened" trigger, so its procedures may start.
  */
-export async function simulateTicket(): Promise<void> {
+async function simulateTicket(tenantId: string): Promise<void> {
   const rng = createRng(Date.now() >>> 0);
-  const model = GetModel(TicketModel);
+  const model = GetModel(TicketModel, tenantId);
   const tickets = await model.getAll();
   const changes = await advanceSimulated(rng, model, tickets);
-  await announce("tickets.updated", changes.updated);
-  await announce("tickets.deleted", changes.deleted);
-  await openSimulatedTicket(rng, tickets);
+  await announce(tenantId, "tickets.updated", changes.updated);
+  await announce(tenantId, "tickets.deleted", changes.deleted);
+  await openSimulatedTicket(tenantId, rng, tickets);
 }
 
 /**
  * Opens a new ticket under a fresh time-based id, during office hours or as
  * a rare night alert. `tickets` only spaces urgent ones out.
  */
-async function openSimulatedTicket(rng: Rng, tickets: Ticket[]): Promise<void> {
+async function openSimulatedTicket(
+  tenantId: string,
+  rng: Rng,
+  tickets: Ticket[],
+): Promise<void> {
   const officeHours = isBusinessHours(new Date());
-  await refreshSlaHours();
   if (!officeHours && !rng.chance(NIGHT_ALERT_CHANCE)) return;
-  const sites = await GetModel(SiteModel).getAll();
+  const sites = await GetModel(SiteModel, tenantId).getAll();
   if (sites.length === 0) return;
   const lastUrgent = tickets
     .filter((ticket) => isSimulated(ticket) && isNotified(ticket))
@@ -196,14 +211,31 @@ async function openSimulatedTicket(rng: Rng, tickets: Ticket[]): Promise<void> {
       (latest, ticket) => Math.max(latest, ticket.createdAt.getTime()),
       0,
     );
-  const ticket = draftTicket(rng, rng.pick(sites), await nextTicketNumber(), {
-    alertOnly: !officeHours,
-    urgentAllowed: Date.now() - lastUrgent >= URGENT_SPACING_MS,
-  });
-  await GetModel(TicketModel).insert(ticket);
-  await announce("tickets.created", [ticket._id]);
-  if (ticket.priority === "urgent") await notifyUrgentTicket(ticket);
-  fireTicketOpened(ticket);
+  const ticket = draftTicket(
+    rng,
+    rng.pick(sites),
+    await nextTicketNumber(tenantId),
+    {
+      alertOnly: !officeHours,
+      urgentAllowed: Date.now() - lastUrgent >= URGENT_SPACING_MS,
+      levels: await readServiceLevels(tenantId),
+    },
+  );
+  await GetModel(TicketModel, tenantId).insert(ticket);
+  await announce(tenantId, "tickets.created", [ticket._id]);
+  if (ticket.priority === "urgent") await notifyUrgentTicket(tenantId, ticket);
+  fireTicketOpened(tenantId, ticket);
+}
+
+/** One tick of every live workspace, one after the other: a failing one is logged and the next still runs. */
+async function simulateDesks(): Promise<void> {
+  for (const tenantId of liveWorkspaces()) {
+    try {
+      await simulateTicket(tenantId);
+    } catch (error) {
+      Logging.Error(`[helio] ticket simulator: ${String(error)}`);
+    }
+  }
 }
 
 /**
@@ -226,13 +258,9 @@ function schedule(token: symbol, delay: number): void {
   const state = globalThis.helioServiceSimulator;
   if (state?.token !== token) return;
   state.timer = setTimeout(() => {
-    simulateTicket()
-      .catch((error: unknown) =>
-        Logging.Error(`[helio] ticket simulator: ${String(error)}`),
-      )
-      .finally(() =>
-        schedule(token, INTERVAL_MS + (Math.random() * 2 - 1) * JITTER_MS),
-      );
+    void simulateDesks().finally(() =>
+      schedule(token, INTERVAL_MS + (Math.random() * 2 - 1) * JITTER_MS),
+    );
   }, delay);
   state.timer.unref?.();
 }
@@ -244,8 +272,9 @@ export function isServiceSimulatorEnabled(): boolean {
 
 /**
  * Starts the simulator (idempotent); does nothing when switched off with
- * `HELIO_SIMULATORS=off`. `src/index.ts` calls it once the template schema is
- * registered, and stops it with the module.
+ * `HELIO_SIMULATORS=off`. `src/index.ts` calls it once the publisher's workspace
+ * holds its data, and stops it with the module. It serves the live workspaces
+ * only (shared/live-workspaces.ts).
  *
  * A demo needs a desk that moves, at the pace of a real one: during office
  * hours a customer of one of the monitored installations writes in every few

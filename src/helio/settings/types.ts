@@ -101,7 +101,7 @@ export interface NotificationSettings {
   alertRecipients: string[];
 }
 
-/** Every value of the settings document, as the fixture seeds it. */
+/** Every value of the settings document, as the sample data brings it. */
 export interface HelioSettingsValues
   extends
     CompanySettings,

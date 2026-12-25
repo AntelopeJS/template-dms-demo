@@ -1,15 +1,13 @@
 import {
   BasicDataModel,
   Field,
-  Fixture,
   Index,
   RegisterTable,
   Relation,
   Table,
 } from "@antelopejs/interface-database-decorators";
 import type { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types";
-import { DEMO_SCHEMA_NAME } from "../../schema";
-import { buildProjects, buildProjectTasks } from "./fixtures";
+import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 
 const PROJECTS_TABLE = "helio_projects";
 const TASKS_TABLE = "helio_project_tasks";
@@ -30,8 +28,7 @@ export type ProjectStatus =
 
 export type ProjectTaskStatus = "todo" | "doing" | "done";
 
-@RegisterTable(PROJECTS_TABLE, DEMO_SCHEMA_NAME)
-@Fixture(() => buildProjects())
+@RegisterTable(PROJECTS_TABLE, TENANT_SCHEMA_NAME)
 export class Project extends Table {
   @Field("string") declare _id: string;
 
@@ -56,8 +53,7 @@ export class Project extends Table {
 
 export class ProjectModel extends BasicDataModel(Project, PROJECTS_TABLE) {}
 
-@RegisterTable(TASKS_TABLE, DEMO_SCHEMA_NAME)
-@Fixture(() => buildProjectTasks())
+@RegisterTable(TASKS_TABLE, TENANT_SCHEMA_NAME)
 export class ProjectTask extends Table {
   @Field("string") declare _id: string;
 

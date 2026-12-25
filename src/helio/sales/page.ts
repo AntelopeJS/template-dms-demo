@@ -5,11 +5,12 @@ import { QuickAction } from "@antelopejs/interface-dms/quick-actions";
 import { helioSalesCategory } from "../category";
 import { helioQuickActions } from "../shared/quick-actions";
 import { quoteRowActions } from "./actions";
-import { afterQuoteWrite } from "./customer-names";
+import { syncQuoteCustomerNames } from "./customer-names";
 import { assertVatRate } from "./vat-rate";
 import { QUOTE_STATUSES, quoteController } from "./controller";
 import { loadQuoteNumbers } from "./numbering";
 import { quoteViews } from "./views";
+import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /** One tab per status, each counting its quotes. */
 const statusTabs = QUOTE_STATUSES.map((status) => ({
@@ -133,15 +134,17 @@ export class PageHelioQuotes extends PageController(
     },
     rowActions: quoteRowActions,
     guards: {
-      new: async (_ctx, { body }) => {
-        await assertVatRate(body.customer, body.vatRate);
-        await loadQuoteNumbers();
-        return afterQuoteWrite;
+      new: async (ctx, { body }) => {
+        const tenantId = getRequestTenantId(ctx);
+        await assertVatRate(tenantId, body.customer, body.vatRate);
+        await loadQuoteNumbers(tenantId);
+        return () => syncQuoteCustomerNames(tenantId);
       },
-      edit: async (_ctx, { body, current }) => {
+      edit: async (ctx, { body, current }) => {
+        const tenantId = getRequestTenantId(ctx);
         const row = { ...current, ...body };
-        await assertVatRate(row.customer, row.vatRate);
-        return afterQuoteWrite;
+        await assertVatRate(tenantId, row.customer, row.vatRate);
+        return () => syncQuoteCustomerNames(tenantId);
       },
     },
   });

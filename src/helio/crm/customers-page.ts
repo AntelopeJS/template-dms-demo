@@ -13,7 +13,7 @@ import { isText } from "../shared/json";
 import { helioQuickActions } from "../shared/quick-actions";
 import { CUSTOMER_KINDS, customerController } from "./customer-controller";
 import { countCustomerDeals } from "./customer-deals";
-import { afterCustomerEdit } from "./customer-names";
+import { syncCustomerNames } from "./customer-names";
 import { CustomerModel } from "./database";
 import { isValidVatNumber } from "./vat-number";
 import {
@@ -23,6 +23,7 @@ import {
   PROJECTS_URL,
   QUOTES_URL,
 } from "./links";
+import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /**
  * Refuses a VAT number that is not valid, whichever client sent it. The
@@ -40,8 +41,11 @@ function assertVatFormat(vatNumber: string): void {
   }
 }
 
-async function refuseActiveCustomers(ids: string[]): Promise<void> {
-  const model = GetModel(CustomerModel);
+async function refuseActiveCustomers(
+  tenantId: string,
+  ids: string[],
+): Promise<void> {
+  const model = GetModel(CustomerModel, tenantId);
   const customers = await Promise.all(ids.map((id) => model.get(id)));
   if (customers.some((customer) => customer && !customer.isArchived)) {
     throw new HTTPResult(409, {
@@ -239,15 +243,18 @@ export class PageHelioCustomers extends PageController(
         if (isText(body.vatNumber) && body.vatNumber.trim() !== "")
           assertVatFormat(body.vatNumber);
       },
-      edit: (_ctx, { body, current }) => {
+      edit: (ctx, { body, current }) => {
         if (isText(body.vatNumber) && body.vatNumber.trim() !== "")
           assertVatFormat(body.vatNumber);
         const renamed = body.name !== undefined && body.name !== current.name;
-        return renamed ? afterCustomerEdit : undefined;
+        return renamed
+          ? () => syncCustomerNames(getRequestTenantId(ctx))
+          : undefined;
       },
-      delete: async (_ctx, { ids }) => {
-        await refuseActiveCustomers(ids);
-        const { open } = await countCustomerDeals(ids);
+      delete: async (ctx, { ids }) => {
+        const tenantId = getRequestTenantId(ctx);
+        await refuseActiveCustomers(tenantId, ids);
+        const { open } = await countCustomerDeals(tenantId, ids);
         if (open > 0) {
           throw new HTTPResult(409, {
             message: "$helio.crm.customers.errors.openDeals",

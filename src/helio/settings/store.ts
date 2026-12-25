@@ -48,16 +48,16 @@ export type SettingsFormValues = Omit<
   "smtpPassword" | "defaultTechnician"
 > & { defaultTechnician: TechnicianRef | string | null };
 
-function settingsModel(): HelioSettingsModel {
-  return GetModel(HelioSettingsModel);
+function settingsModel(tenantId: string): HelioSettingsModel {
+  return GetModel(HelioSettingsModel, tenantId);
 }
 
 /**
- * Reads the settings document. The fixture seeds it; a dropped collection gets
- * it back on the next read instead of answering an empty form.
+ * Reads the settings document. The sample data brings it; a deleted one comes
+ * back on the next read instead of answering an empty form.
  */
-async function readStored(): Promise<HelioSettingsValues> {
-  const model = settingsModel();
+async function readStored(tenantId: string): Promise<HelioSettingsValues> {
+  const model = settingsModel(tenantId);
   const stored = await model.get(HELIO_SETTINGS_ID);
   if (stored) return stored;
   const defaults = buildDefaultSettings();
@@ -75,9 +75,12 @@ async function readStored(): Promise<HelioSettingsValues> {
  * Writes the whole row back, so a field the body does not name keeps its stored
  * value whatever the model's update does with absent keys.
  */
-async function writeStored(values: HelioSettingsValues): Promise<void> {
+async function writeStored(
+  tenantId: string,
+  values: HelioSettingsValues,
+): Promise<void> {
   const { _id, ...rest } = values;
-  await settingsModel().update(_id, rest);
+  await settingsModel(tenantId).update(_id, rest);
 }
 
 /**
@@ -85,10 +88,11 @@ async function writeStored(values: HelioSettingsValues): Promise<void> {
  * since keeps its id: the picker shows it as is.
  */
 async function joinTechnician(
+  tenantId: string,
   id: string | null,
 ): Promise<TechnicianRef | string | null> {
   if (!id) return null;
-  const member = await GetModel(TeamMemberModel).get(id);
+  const member = await GetModel(TeamMemberModel, tenantId).get(id);
   if (!member) return id;
   return { _id: member._id, name: member.name, avatar: member.avatar };
 }
@@ -118,13 +122,14 @@ function closureDays(
 }
 
 async function toFormValues(
+  tenantId: string,
   values: HelioSettingsValues,
 ): Promise<SettingsFormValues> {
   const { smtpPassword: _secret, defaultTechnician, ...served } = values;
   return {
     ...served,
     ...closureDays(values),
-    defaultTechnician: await joinTechnician(defaultTechnician),
+    defaultTechnician: await joinTechnician(tenantId, defaultTechnician),
   };
 }
 
@@ -191,8 +196,10 @@ function withoutBlankHeaders(
   );
 }
 
-export async function readSettings(): Promise<SettingsFormValues> {
-  return toFormValues(await readStored());
+export async function readSettings(
+  tenantId: string,
+): Promise<SettingsFormValues> {
+  return toFormValues(tenantId, await readStored(tenantId));
 }
 
 /**
@@ -200,6 +207,7 @@ export async function readSettings(): Promise<SettingsFormValues> {
  * emptied password field means "keep the current one", not "remove it".
  */
 export async function saveSettings(
+  tenantId: string,
   body: JsonObject,
   entries: FormFieldOrGroup[],
 ): Promise<SettingsFormValues> {
@@ -209,15 +217,23 @@ export async function saveSettings(
   checkNumberPatterns(changes);
   if (changes.webhookHeaders)
     changes.webhookHeaders = withoutBlankHeaders(changes.webhookHeaders);
-  const merged: HelioSettingsValues = { ...(await readStored()), ...changes };
-  await writeStored(merged);
-  return toFormValues(merged);
+  const merged: HelioSettingsValues = {
+    ...(await readStored(tenantId)),
+    ...changes,
+  };
+  await writeStored(tenantId, merged);
+  return toFormValues(tenantId, merged);
 }
 
 /** Issues a new API key; the previous one stops working at once. */
-export async function rotateApiKey(): Promise<{ value: string }> {
+export async function rotateApiKey(
+  tenantId: string,
+): Promise<{ value: string }> {
   const value = generateApiKey();
-  await writeStored({ ...(await readStored()), apiKey: value });
+  await writeStored(tenantId, {
+    ...(await readStored(tenantId)),
+    apiKey: value,
+  });
   return { value };
 }
 
@@ -225,9 +241,9 @@ export async function rotateApiKey(): Promise<{ value: string }> {
  * Puts every setting back to Helio's defaults. Credentials survive: the API
  * key and the SMTP password keep integrations running through a reset.
  */
-export async function resetSettings(): Promise<{ ok: true }> {
-  const stored = await readStored();
-  await writeStored({
+export async function resetSettings(tenantId: string): Promise<{ ok: true }> {
+  const stored = await readStored(tenantId);
+  await writeStored(tenantId, {
     ...buildDefaultSettings(),
     apiKey: stored.apiKey,
     smtpPassword: stored.smtpPassword,
@@ -236,6 +252,6 @@ export async function resetSettings(): Promise<{ ok: true }> {
 }
 
 /** The company name, typed to confirm the reset. */
-export async function readCompanyName(): Promise<string> {
-  return (await readStored()).companyName;
+export async function readCompanyName(tenantId: string): Promise<string> {
+  return (await readStored(tenantId)).companyName;
 }

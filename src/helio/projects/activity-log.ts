@@ -16,13 +16,14 @@ const LOGGED: ReadonlyMap<string, "project_started" | "project_done"> = new Map(
  * read back once written, and nothing is logged unless it holds `status`.
  */
 export async function logProjectStatus(
+  tenantId: string,
   id: string,
   status: string,
 ): Promise<void> {
   const type = LOGGED.get(status);
-  const project = await GetModel(ProjectModel).get(id);
+  const project = await GetModel(ProjectModel, tenantId).get(id);
   if (!type || !project || project.status !== status) return;
-  await logActivity({
+  await logActivity(tenantId, {
     type,
     actor: project.leadTechnician ?? "",
     subject: `${project.code} · ${project.name}`,
@@ -35,10 +36,11 @@ export async function logProjectStatus(
  * to done (from its form or across the board) is logged once written.
  */
 export function afterProjectEdit(
+  tenantId: string,
   id: string,
   status: string | undefined,
   previous: string | undefined,
 ): (() => Promise<void>) | undefined {
   if (!status || status === previous || !LOGGED.has(status)) return undefined;
-  return () => logProjectStatus(id, status);
+  return () => logProjectStatus(tenantId, id, status);
 }

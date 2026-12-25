@@ -9,6 +9,7 @@ import { mailTicketReceived } from "../platform/mailing/send";
 import { defaultHolderFor } from "./assignees";
 import { TicketModel } from "./database";
 import { notifyUrgentTicket } from "./notifications";
+import { resolveRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 const PREFIX = "T-";
 
@@ -17,8 +18,8 @@ const PREFIX = "T-";
  * each other from T-1001, the oldest seeded ticket, so a new ticket from the
  * form or the simulator never needs its number guessed.
  */
-export async function nextTicketNumber(): Promise<string> {
-  const tickets = await GetModel(TicketModel).getAll();
+export async function nextTicketNumber(tenantId: string): Promise<string> {
+  const tickets = await GetModel(TicketModel, tenantId).getAll();
   const last = tickets.reduce((highest, ticket) => {
     if (!ticket.number?.startsWith(PREFIX)) return highest;
     const sequence = Number(ticket.number.slice(PREFIX.length));
@@ -33,12 +34,12 @@ export async function nextTicketNumber(): Promise<string> {
  * and fires the "Ticket opened" automation trigger. `id` is the created
  * ticket's, read from the answer of the `new` route.
  */
-async function afterCreate(id: string): Promise<void> {
-  const ticket = await GetModel(TicketModel).get(id);
+async function afterCreate(tenantId: string, id: string): Promise<void> {
+  const ticket = await GetModel(TicketModel, tenantId).get(id);
   if (!ticket) return;
-  if (ticket.priority === "urgent") await notifyUrgentTicket(ticket);
-  void mailTicketReceived(ticket);
-  fireTicketOpened(ticket);
+  if (ticket.priority === "urgent") await notifyUrgentTicket(tenantId, ticket);
+  void mailTicketReceived(tenantId, ticket);
+  fireTicketOpened(tenantId, ticket);
 }
 
 /**
@@ -73,9 +74,10 @@ export function withTicketNumber(
         );
         return untouched;
       }
-      if (!body.number) body.number = await nextTicketNumber();
+      const tenantId = await resolveRequestTenantId(ctx);
+      if (!body.number) body.number = await nextTicketNumber(tenantId);
       if (!body.assignee) {
-        const holder = await defaultHolderFor(textOf(body.priority));
+        const holder = await defaultHolderFor(tenantId, textOf(body.priority));
         if (holder) body.assignee = holder;
       }
       const result: unknown = await route.func.call(
@@ -86,7 +88,7 @@ export function withTicketNumber(
         ...rest,
       );
       if (isObject(result) && "_id" in result && isText(result._id)) {
-        await afterCreate(result._id);
+        await afterCreate(tenantId, result._id);
       }
       return result;
     },

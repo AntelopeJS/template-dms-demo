@@ -1,7 +1,6 @@
-import type { AfterWrite } from "@antelopejs/interface-dms/base/types/guards";
 import { syncDerivedFields } from "./deal-derived";
 
-type NameSync = () => Promise<void>;
+type NameSync = (tenantId: string) => Promise<void>;
 
 /**
  * The syncs run after a customer rename. Deals and quotes store their
@@ -13,12 +12,15 @@ type NameSync = () => Promise<void>;
  */
 const listeners: NameSync[] = [];
 
-/** Runs `sync` after every customer rename. */
+/** Runs `sync`, for the workspace of the customer, after every customer rename. */
 export function onCustomerRenamed(sync: NameSync): void {
   listeners.push(sync);
 }
 
-/** The customers table's edit guard result once a customer was renamed. */
-export const afterCustomerEdit: AfterWrite = async () => {
-  await Promise.all([syncDerivedFields(), ...listeners.map((sync) => sync())]);
-};
+/** Brings the names back in step in a workspace, once one of its customers was renamed. */
+export async function syncCustomerNames(tenantId: string): Promise<void> {
+  await Promise.all([
+    syncDerivedFields(tenantId),
+    ...listeners.map((sync) => sync(tenantId)),
+  ]);
+}

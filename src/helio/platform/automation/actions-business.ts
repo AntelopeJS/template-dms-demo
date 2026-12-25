@@ -25,6 +25,7 @@ import {
   recordNotice,
 } from "../mailing";
 import { helioNow } from "../../shared/clock";
+import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 
 const SENT = new Set(["queued", "sent", "delivered"]);
 
@@ -66,9 +67,12 @@ function dueReminder(
 }
 
 /** Stamps a sent reminder on the invoice and returns its sequence number (1 for the first). */
-async function stampReminder(invoice: Invoice): Promise<number> {
+async function stampReminder(
+  tenantId: string,
+  invoice: Invoice,
+): Promise<number> {
   const reminderCount = (invoice.reminderCount ?? 0) + 1;
-  await GetModel(InvoiceModel).update(invoice._id, {
+  await GetModel(InvoiceModel, tenantId).update(invoice._id, {
     remindedAt: new Date(helioNow()),
     reminderCount,
   });
@@ -141,8 +145,8 @@ const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
   },
   async execute(input, ctx) {
     const [overdue, settings] = await Promise.all([
-      GetModel(InvoiceModel).getBy("status", "overdue"),
-      currentSettings(),
+      GetModel(InvoiceModel, DEFAULT_TENANT_ID).getBy("status", "overdue"),
+      currentSettings(DEFAULT_TENANT_ID),
     ]);
     const schedule = [...(settings.reminders ?? [])].sort(
       (a, b) => a.afterDays - b.afterDays,
@@ -153,12 +157,13 @@ const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
     });
     let sent = 0;
     for (const { invoice, step } of due) {
-      const reminderNumber = await stampReminder(invoice);
+      const reminderNumber = await stampReminder(DEFAULT_TENANT_ID, invoice);
       if (step.channel !== "email") {
         ctx.log("info", `${invoice.number}: ${step.channel} to send`);
         continue;
       }
       const result = await mailInvoiceReminder(
+        DEFAULT_TENANT_ID,
         invoice,
         reminderNumber,
         MAIL_SOURCES.overdueReminders,
@@ -169,6 +174,7 @@ const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
     if (due.length > 0) {
       await PublishMessage(INVOICES_TOPIC, "reminded", {
         payload: { count: due.length },
+        tenantId: DEFAULT_TENANT_ID,
       });
     }
     const amountDue = due.reduce(
@@ -185,8 +191,12 @@ const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
 };
 
 /** Adds a kick-off call task to the project born from the quote, unless it already has one. */
-async function kickoffTask(project: Project, quoteNumber: string) {
-  const tasks = GetModel(ProjectTaskModel);
+async function kickoffTask(
+  tenantId: string,
+  project: Project,
+  quoteNumber: string,
+) {
+  const tasks = GetModel(ProjectTaskModel, tenantId);
   const existing = await tasks.getBy("project", project._id);
   const _id = `kickoff-${project._id}`;
   if (existing.some((task) => task._id === _id)) return;
@@ -245,14 +255,19 @@ const planKickoff: ActionType<{ quoteId?: string }, KickoffOutput> = {
   },
   async execute(input, ctx) {
     const quote = input.quoteId
-      ? await GetModel(QuoteModel).get(input.quoteId)
+      ? await GetModel(QuoteModel, DEFAULT_TENANT_ID).get(input.quoteId)
       : undefined;
     if (!quote) throw new Error(`unknown quote "${input.quoteId ?? ""}"`);
-    const customer = await GetModel(CustomerModel).get(quote.customer);
-    const [project] = await GetModel(ProjectModel).getBy("quote", quote._id);
+    const customer = await GetModel(CustomerModel, DEFAULT_TENANT_ID).get(
+      quote.customer,
+    );
+    const [project] = await GetModel(ProjectModel, DEFAULT_TENANT_ID).getBy(
+      "quote",
+      quote._id,
+    );
     const who = `${quote.number} · ${customer?.name ?? ""}`;
     if (project) {
-      await kickoffTask(project, quote.number);
+      await kickoffTask(DEFAULT_TENANT_ID, project, quote.number);
       ctx.log("info", `kick-off task added to ${project.code}`);
       return {
         target: "project",
@@ -261,7 +276,7 @@ const planKickoff: ActionType<{ quoteId?: string }, KickoffOutput> = {
       };
     }
     if (quote.deal) {
-      await GetModel(DealModel).update(quote.deal, {
+      await GetModel(DealModel, DEFAULT_TENANT_ID).update(quote.deal, {
         kickoffQuote: quote.number,
         lastActivityAt: new Date(helioNow()),
       });
@@ -276,10 +291,13 @@ const planKickoff: ActionType<{ quoteId?: string }, KickoffOutput> = {
 };
 
 /** Scheduled projects starting within `daysAhead` days whose customer was not yet sent an installation notice. */
-async function projectsToConfirm(daysAhead: number): Promise<Project[]> {
+async function projectsToConfirm(
+  tenantId: string,
+  daysAhead: number,
+): Promise<Project[]> {
   const [scheduled, noticed] = await Promise.all([
-    GetModel(ProjectModel).getBy("status", "scheduled"),
-    noticedRecords("installation"),
+    GetModel(ProjectModel, tenantId).getBy("status", "scheduled"),
+    noticedRecords(tenantId, "installation"),
   ]);
   const now = helioNow();
   return scheduled.filter(
@@ -324,12 +342,20 @@ const confirmInstallations: ActionType<
     },
   },
   async execute(input, ctx) {
-    const projects = await projectsToConfirm(input.daysAhead ?? 14);
+    const projects = await projectsToConfirm(
+      DEFAULT_TENANT_ID,
+      input.daysAhead ?? 14,
+    );
     const confirmed: string[] = [];
     for (const project of projects) {
-      const result = await mailInstallation(project);
+      const result = await mailInstallation(DEFAULT_TENANT_ID, project);
       if (result && SENT.has(result.status)) {
-        await recordNotice("installation", project._id, new Date(helioNow()));
+        await recordNotice(
+          DEFAULT_TENANT_ID,
+          "installation",
+          project._id,
+          new Date(helioNow()),
+        );
         confirmed.push(project.code);
       } else {
         ctx.log("warn", `confirmation for ${project.code} not sent`);
@@ -344,9 +370,9 @@ const confirmInstallations: ActionType<
 };
 
 /**
- * Helio's actions about money and planning: remind customers of long-overdue
- * invoices, prepare the kick-off of a signed quote, and confirm the coming
- * installation dates to their customers.
+ * Helio's actions about the money and planning of the publisher's workspace:
+ * remind customers of long-overdue invoices, prepare the kick-off of a signed
+ * quote, and confirm the coming installation dates to their customers.
  */
 export const businessActionTypes = [
   remindOverdueInvoices,

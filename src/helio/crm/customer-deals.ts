@@ -10,9 +10,10 @@ export interface CustomerDealCounts {
 
 /** Counts the deals of the given customers, by whether they are still in play. */
 export async function countCustomerDeals(
+  tenantId: string,
   customerIds: string[],
 ): Promise<CustomerDealCounts> {
-  const model = GetModel(DealModel);
+  const model = GetModel(DealModel, tenantId);
   const lists = await Promise.all(
     customerIds.map((id) => model.getBy("customer", id)),
   );

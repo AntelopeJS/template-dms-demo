@@ -15,9 +15,13 @@ import { countCustomerDeals } from "./customer-deals";
 import { customersTableAction } from "./customers-page";
 import { CustomerModel } from "./database";
 import { CRM_API } from "./links";
+import { WorkspaceId } from "../shared/workspace";
 
 /** Routes of the CRM pages that no data controller generates. */
 export class HelioCrmRoutes extends Controller(CRM_API) {
+  @WorkspaceId()
+  declare tenantId: string;
+
   /**
    * The delete dialog of one customer: type its name to confirm. It refuses
    * outright while the customer is active (only an archived customer can go, in
@@ -31,7 +35,9 @@ export class HelioCrmRoutes extends Controller(CRM_API) {
       | boolean
       | User,
   ): Promise<ConfirmDialogSerialized> {
-    const customer = await GetModel(CustomerModel).get(customerId);
+    const customer = await GetModel(CustomerModel, this.tenantId).get(
+      customerId,
+    );
     if (!customer) {
       throw new HTTPResult(404, {
         message: "$helio.crm.customers.errors.notFound",
@@ -47,7 +53,7 @@ export class HelioCrmRoutes extends Controller(CRM_API) {
         blocked: true,
       });
     }
-    const deals = await countCustomerDeals([customerId]);
+    const deals = await countCustomerDeals(this.tenantId, [customerId]);
     if (deals.open > 0) {
       return serializeConfirmDialog({
         title: "$helio.crm.customers.deleteConfirm.blockedTitle",

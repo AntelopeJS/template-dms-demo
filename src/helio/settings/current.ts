@@ -8,7 +8,11 @@ import { HELIO_SETTINGS_ID, type HelioSettingsValues } from "./types";
  * (numbering, documents, defaults of new records); the defaults until the
  * document is written.
  */
-export async function currentSettings(): Promise<HelioSettingsValues> {
-  const stored = await GetModel(HelioSettingsModel).get(HELIO_SETTINGS_ID);
+export async function currentSettings(
+  tenantId: string,
+): Promise<HelioSettingsValues> {
+  const stored = await GetModel(HelioSettingsModel, tenantId).get(
+    HELIO_SETTINGS_ID,
+  );
   return stored ?? buildDefaultSettings();
 }

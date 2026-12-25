@@ -16,7 +16,7 @@ import {
   ModelReference,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import { GetModel, Model } from "@antelopejs/interface-database-decorators";
+import { GetModel } from "@antelopejs/interface-database-decorators";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import {
@@ -30,6 +30,8 @@ import type { TeamRole } from "../shared/roster";
 import { TeamMember, TeamMemberModel } from "../team/database";
 import { TicketModel } from "./database";
 import { SERVICE_TOPIC } from "./options";
+import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
+import { WorkspaceModel } from "../shared/workspace";
 
 /**
  * The roles a ticket can be assigned to: the technicians, and the office for
@@ -46,24 +48,28 @@ export const TICKET_HOLDER_ROLES: ReadonlySet<TeamRole> = new Set([
  * below, so the form picker, the desk's quick filter and the action offer the
  * same people, newcomers included.
  */
-export async function ticketHolders(): Promise<TeamMember[]> {
-  const members = await GetModel(TeamMemberModel).getAll();
+export async function ticketHolders(tenantId: string): Promise<TeamMember[]> {
+  const members = await GetModel(TeamMemberModel, tenantId).getAll();
   return members
     .filter((member) => TICKET_HOLDER_ROLES.has(member.role))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
 /** Whether `id` names a team member who may hold a ticket. */
-export async function isTicketHolder(id: string | undefined): Promise<boolean> {
+export async function isTicketHolder(
+  tenantId: string,
+  id: string | undefined,
+): Promise<boolean> {
   if (!id) return false;
-  const member = await GetModel(TeamMemberModel).get(id);
+  const member = await GetModel(TeamMemberModel, tenantId).get(id);
   return member !== undefined && TICKET_HOLDER_ROLES.has(member.role);
 }
 
 /**
  * Who takes a ticket that arrives without a holder (from the desk's form or
  * a monitoring alert), in this order:
- * 1. an urgent ticket is left to the "urgent ticket" procedure of the
+ * 1. an urgent ticket of the publisher's workspace, the one the procedures
+ *    work on, is left to the "urgent ticket" procedure of the
  *    automation module, which hands it to the technician holding the fewest
  *    open tickets (it stays unassigned if that procedure is turned off);
  * 2. any other one goes to the "Default technician" of the Settings page,
@@ -71,12 +77,15 @@ export async function isTicketHolder(id: string | undefined): Promise<boolean> {
  * 3. else nobody: it waits in the desk's "Unassigned" view.
  */
 export async function defaultHolderFor(
+  tenantId: string,
   priority: string | undefined,
 ): Promise<string | undefined> {
-  if (priority === "urgent") return undefined;
-  const settings = await GetModel(HelioSettingsModel).get(HELIO_SETTINGS_ID);
+  if (priority === "urgent" && tenantId === DEFAULT_TENANT_ID) return undefined;
+  const settings = await GetModel(HelioSettingsModel, tenantId).get(
+    HELIO_SETTINGS_ID,
+  );
   const id = settings?.defaultTechnician ?? undefined;
-  return (await isTicketHolder(id)) ? id : undefined;
+  return (await isTicketHolder(tenantId, id)) ? id : undefined;
 }
 
 /**
@@ -85,9 +94,12 @@ export async function defaultHolderFor(
  * for a new holder. Resolved and closed tickets keep who held them. The
  * holder is cleared with `null`, as `undefined` would leave it in place.
  */
-export async function releaseOpenTickets(memberIds: string[]): Promise<void> {
+export async function releaseOpenTickets(
+  tenantId: string,
+  memberIds: string[],
+): Promise<void> {
   const leaving = new Set(memberIds);
-  const model = GetModel(TicketModel);
+  const model = GetModel(TicketModel, tenantId);
   const held = (await model.getAll()).filter(
     (ticket) =>
       !ticket.resolvedAt && ticket.assignee && leaving.has(ticket.assignee),
@@ -97,6 +109,7 @@ export async function releaseOpenTickets(memberIds: string[]): Promise<void> {
   if (held.length > 0) {
     await PublishMessage(SERVICE_TOPIC, "tickets.updated", {
       payload: { ids: held.map(({ _id }) => _id) },
+      tenantId,
     });
   }
 }
@@ -173,7 +186,7 @@ class ticketAssigneeDataAPI extends DataController(
   Controller("/api/helio/ticket-assignees"),
 ) {
   @ModelReference()
-  @Model(TeamMemberModel)
+  @WorkspaceModel(TeamMemberModel)
   declare model: TeamMemberModel;
 
   @Select()

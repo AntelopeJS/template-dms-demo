@@ -35,8 +35,8 @@ function money(amountInCents: number): ComposedText {
 }
 
 /** The open deals: their total amount, and the amount weighted by each deal's probability (stored 0–1). */
-async function pipelineItem(): Promise<StatGroupItem> {
-  const open = (await GetModel(DealModel).getAll()).filter((deal) =>
+async function pipelineItem(tenantId: string): Promise<StatGroupItem> {
+  const open = (await GetModel(DealModel, tenantId).getAll()).filter((deal) =>
     OPEN_DEAL_STAGES.includes(deal.stage),
   );
   const total = open.reduce((sum, deal) => sum + deal.amount, 0);
@@ -64,8 +64,8 @@ async function pipelineItem(): Promise<StatGroupItem> {
   };
 }
 
-async function worksiteItem(): Promise<StatGroupItem> {
-  const projects = await GetModel(ProjectModel).getAll();
+async function worksiteItem(tenantId: string): Promise<StatGroupItem> {
+  const projects = await GetModel(ProjectModel, tenantId).getAll();
   const now = helioNow();
   const onSite = projects.filter((project) => project.status === "in_progress");
   const starting = projects.filter((project) => {
@@ -89,8 +89,8 @@ async function worksiteItem(): Promise<StatGroupItem> {
   };
 }
 
-async function fleetItem(): Promise<StatGroupItem> {
-  const sites = await GetModel(SiteModel).getAll();
+async function fleetItem(tenantId: string): Promise<StatGroupItem> {
+  const sites = await GetModel(SiteModel, tenantId).getAll();
   const offline = sites.filter((site) => site.inverterStatus === "offline");
   const degraded = sites.filter((site) => site.inverterStatus === "degraded");
   const online = sites.length - offline.length - degraded.length;
@@ -112,9 +112,9 @@ async function fleetItem(): Promise<StatGroupItem> {
   };
 }
 
-async function serviceItem(): Promise<StatGroupItem> {
-  const open = (await GetModel(TicketModel).getAll()).filter((ticket) =>
-    OPEN_TICKET_STATUSES.has(ticket.status),
+async function serviceItem(tenantId: string): Promise<StatGroupItem> {
+  const open = (await GetModel(TicketModel, tenantId).getAll()).filter(
+    (ticket) => OPEN_TICKET_STATUSES.has(ticket.status),
   );
   const urgent = open.filter((ticket) => ticket.priority === "urgent");
   const atRisk = open.filter(
@@ -141,13 +141,15 @@ async function serviceItem(): Promise<StatGroupItem> {
  * same collection as the page it links to, and links to the saved view
  * listing the same rows, so a figure and the list behind it agree.
  */
-export async function snapshot(): Promise<{ items: StatGroupItem[] }> {
+export async function snapshot(
+  tenantId: string,
+): Promise<{ items: StatGroupItem[] }> {
   return {
     items: await Promise.all([
-      pipelineItem(),
-      worksiteItem(),
-      fleetItem(),
-      serviceItem(),
+      pipelineItem(tenantId),
+      worksiteItem(tenantId),
+      fleetItem(tenantId),
+      serviceItem(tenantId),
     ]),
   };
 }
@@ -157,11 +159,11 @@ function countState(key: string, value: number): ComposedText {
 }
 
 /** The sales cards. The pipeline card counts the open deals expected to close by `CLOSING_DAYS` from now, the same window as the pipeline's "Closing soon" view it opens. */
-async function salesCards(): Promise<NavCardItem[]> {
+async function salesCards(tenantId: string): Promise<NavCardItem[]> {
   const [deals, quotes, customers] = await Promise.all([
-    GetModel(DealModel).getAll(),
-    GetModel(QuoteModel).getAll(),
-    GetModel(CustomerModel).getAll(),
+    GetModel(DealModel, tenantId).getAll(),
+    GetModel(QuoteModel, tenantId).getAll(),
+    GetModel(CustomerModel, tenantId).getAll(),
   ]);
   const horizon = helioNow() + CLOSING_DAYS * DAY_MS;
   const closing = deals.filter(
@@ -206,11 +208,11 @@ async function salesCards(): Promise<NavCardItem[]> {
   ];
 }
 
-async function operationsCards(): Promise<NavCardItem[]> {
+async function operationsCards(tenantId: string): Promise<NavCardItem[]> {
   const [projects, tickets, team] = await Promise.all([
-    GetModel(ProjectModel).getAll(),
-    GetModel(TicketModel).getAll(),
-    GetModel(TeamMemberModel).getAll(),
+    GetModel(ProjectModel, tenantId).getAll(),
+    GetModel(TicketModel, tenantId).getAll(),
+    GetModel(TeamMemberModel, tenantId).getAll(),
   ]);
   return [
     {
@@ -254,10 +256,10 @@ async function operationsCards(): Promise<NavCardItem[]> {
 }
 
 /** The finance cards. The invoices card sums the invoices' "Outstanding" figure: sent or overdue, archived rows stay out of it. */
-async function financeCards(): Promise<NavCardItem[]> {
+async function financeCards(tenantId: string): Promise<NavCardItem[]> {
   const [invoices, sites] = await Promise.all([
-    GetModel(InvoiceModel).getAll(),
-    GetModel(SiteModel).getAll(),
+    GetModel(InvoiceModel, tenantId).getAll(),
+    GetModel(SiteModel, tenantId).getAll(),
   ]);
   const toCollect = invoices
     .filter(
@@ -306,11 +308,13 @@ async function financeCards(): Promise<NavCardItem[]> {
  * its live state. Like the "Right now" strip, each state is read from the
  * collection of the page its card links to.
  */
-export async function shortcuts(): Promise<{ items: NavCardItem[] }> {
+export async function shortcuts(
+  tenantId: string,
+): Promise<{ items: NavCardItem[] }> {
   const groups = await Promise.all([
-    salesCards(),
-    operationsCards(),
-    financeCards(),
+    salesCards(tenantId),
+    operationsCards(tenantId),
+    financeCards(tenantId),
   ]);
   return { items: groups.flat() };
 }

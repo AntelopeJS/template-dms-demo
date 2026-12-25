@@ -10,8 +10,8 @@ import { provisioned } from "./provisioning.mts";
 import {
   call,
   createOwner,
-  DEMO_SCHEMA,
-  demoTable,
+  TENANT_SCHEMA,
+  helioTable,
   literal,
   query,
   scaffolded,
@@ -20,7 +20,7 @@ import {
   type Owner,
 } from "./project.mts";
 
-const CUSTOMERS = demoTable("helio_customers");
+const CUSTOMERS = helioTable("helio_customers");
 const SIMULATORS_OFF = { HELIO_SIMULATORS: "off" };
 const NEW_CUSTOMER = {
   name: "Verify Solar SRL",
@@ -40,7 +40,7 @@ const NEW_CUSTOMER = {
   isVip: false,
 };
 
-/** The tables of the template's schema, as a running project already holds them. */
+/** The Helio tables, as a running project already holds them. */
 const STORED_TABLES = [
   "helio_activity",
   "helio_customers",
@@ -111,8 +111,8 @@ function customerIds(value: Json | undefined): Json[] {
 async function checkStoredSchema(context: JourneyContext): Promise<void> {
   const tables = await query(
     context,
-    "psql lists the tables of the template's schema",
-    `(select coalesce(json_agg(table_name order by table_name collate "C"), '[]') from information_schema.tables where table_schema = ${literal(DEMO_SCHEMA)})`,
+    "psql lists the Helio tables",
+    `(select coalesce(json_agg(table_name order by table_name collate "C"), '[]') from information_schema.tables where table_schema = ${literal(TENANT_SCHEMA)} and table_name like 'helio\\_%')`,
   );
   const fields = await query(
     context,
@@ -121,7 +121,7 @@ async function checkStoredSchema(context: JourneyContext): Promise<void> {
   );
   context.expect(fields.step, [
     equal(
-      "PostgreSQL holds the tables of the template's schema, under their names",
+      "PostgreSQL holds the Helio tables in the tenant schema, under their names",
       tables.value,
       STORED_TABLES,
     ),
@@ -169,7 +169,11 @@ async function checkStoredCustomers(
       [...ids].map((id) => text(id)).sort(),
       items(stored.value).map((id) => text(id)),
     ),
-    equal("the fixtures wrote customers", items(stored.value).length > 0, true),
+    equal(
+      "the sample data holds customers",
+      items(stored.value).length > 0,
+      true,
+    ),
   ]);
   return text(items(stored.value)[0]);
 }
@@ -336,7 +340,7 @@ async function checkCustomerWrites(
 
 const helioData: Journey = {
   title:
-    "Helio's tables live in the `template-dms-demo` schema's `helio_*` tables the template names, and its customers hold the fields `Customer` declares: the list answers every stored row, the Projects page's first 25 projects answer within 2 s, the guarded routes refuse a request without a token, a business needs a valid VAT number, and only an archived customer can be deleted",
+    "Helio's tables live in the DMS's tenant schema, as the `helio_*` tables the template names, and its customers hold the fields `Customer` declares: the list answers every stored row, the Projects page's first 25 projects answer within 2 s, the guarded routes refuse a request without a token, a business needs a valid VAT number, and only an archived customer can be deleted",
   entryPoint:
     "`/api/helio/customers/list`, `new`, `archive` and `delete`, `/api/helio/projects/list`, and the guarded `/api/helio/crm`, `/api/helio/project-detail` and `/api/helio/dashboard` routes, which the pages of the dashboard call",
   async run(context) {
@@ -358,7 +362,7 @@ const helioData: Journey = {
   },
 };
 
-const COUNTS = `(select coalesce(json_object_agg(table_schema || '.' || table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text::int order by table_schema collate "C", table_name collate "C"), '{}') from information_schema.tables where table_schema = ${literal(DEMO_SCHEMA)} or (table_schema, table_name) in (('dms-core', 'tenants'), ('dms-tenant', 'mailing_templates'), ('dms-tenant', 'media_folders'), ('dms-core', 'plans')))`;
+const COUNTS = `(select coalesce(json_object_agg(table_schema || '.' || table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text::int order by table_schema collate "C", table_name collate "C"), '{}') from information_schema.tables where (table_schema = ${literal(TENANT_SCHEMA)} and table_name like 'helio\\_%') or (table_schema, table_name) in (('dms-core', 'tenants'), ('dms-tenant', 'mailing_templates'), ('dms-tenant', 'media_folders'), ('dms-core', 'plans')))`;
 
 const restart: Journey = {
   title:

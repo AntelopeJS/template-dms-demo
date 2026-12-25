@@ -13,12 +13,13 @@ import { VAT_BUSINESS } from "./lines";
  * 21 % too). Throws a 400 on the `vatRate` field.
  */
 export async function assertVatRate(
+  tenantId: string,
   customerId: string | null | undefined,
   vatRate: number | null | undefined,
 ): Promise<void> {
   if (!isText(customerId) || !isNumber(vatRate)) return;
   if (vatRate >= VAT_BUSINESS) return;
-  const customer = await GetModel(CustomerModel).get(customerId);
+  const customer = await GetModel(CustomerModel, tenantId).get(customerId);
   if (customer?.kind !== "business") return;
   throw new HTTPResult(400, {
     message: "$helio.sales.quotes.errors.businessVat",
@@ -31,11 +32,12 @@ export async function assertVatRate(
  * rate of the Settings page, never below the standard rate for a business.
  */
 export async function defaultVatRate(
+  tenantId: string,
   customerId: string | undefined,
   settings: Pick<InvoicingSettings, "defaultVatRate">,
 ): Promise<number> {
   const rate = settings.defaultVatRate;
   if (!isText(customerId) || rate >= VAT_BUSINESS) return rate;
-  const customer = await GetModel(CustomerModel).get(customerId);
+  const customer = await GetModel(CustomerModel, tenantId).get(customerId);
   return customer?.kind === "business" ? VAT_BUSINESS : rate;
 }

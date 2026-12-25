@@ -70,11 +70,11 @@ function isStale(deal: Deal, derived: DerivedFields): boolean {
 }
 
 /** Rewrites the derived fields of the deals where they drifted. */
-export async function syncDerivedFields(): Promise<void> {
-  const model = GetModel(DealModel);
+export async function syncDerivedFields(tenantId: string): Promise<void> {
+  const model = GetModel(DealModel, tenantId);
   const [deals, customers] = await Promise.all([
     model.getAll(),
-    GetModel(CustomerModel).getAll(),
+    GetModel(CustomerModel, tenantId).getAll(),
   ]);
   const names = new Map(customers.map(({ _id, name }) => [_id, name]));
   const updates = deals
@@ -120,7 +120,10 @@ function stageProbability(
  * the new row's id: the row is found by what was sent, then the derived
  * fields of every deal follow (a few hundred rows at most).
  */
-export function afterDealNew(body: Partial<DealRow>): AfterWrite {
+export function afterDealNew(
+  tenantId: string,
+  body: Partial<DealRow>,
+): AfterWrite {
   const sent = body.probability ?? DEFAULT_PROBABILITY;
   const probability = body.stage
     ? stageProbability(body.stage, sent, DEFAULT_PROBABILITY)
@@ -129,7 +132,7 @@ export function afterDealNew(body: Partial<DealRow>): AfterWrite {
     probability !== undefined && probability !== sent ? probability : undefined;
   return async () => {
     if (newProbability !== undefined || !body.lastActivityAt) {
-      const model = GetModel(DealModel);
+      const model = GetModel(DealModel, tenantId);
       const created = (await model.getAll()).filter(
         (deal) =>
           deal.title === body.title &&
@@ -151,7 +154,7 @@ export function afterDealNew(body: Partial<DealRow>): AfterWrite {
           .map(({ id, changes }) => model.update(id, changes)),
       );
     }
-    await syncDerivedFields();
+    await syncDerivedFields(tenantId);
   };
 }
 
@@ -159,10 +162,10 @@ export function afterDealNew(body: Partial<DealRow>): AfterWrite {
  * Logs a deal moved to "won" (across the board or from its form) to the
  * dashboard's activity feed, in its owner's name.
  */
-async function logDealWon(id: string): Promise<void> {
-  const deal = await GetModel(DealModel).get(id);
+async function logDealWon(tenantId: string, id: string): Promise<void> {
+  const deal = await GetModel(DealModel, tenantId).get(id);
   if (deal?.stage !== "won") return;
-  await logActivity({
+  await logActivity(tenantId, {
     type: "deal_won",
     actor: deal.owner,
     subject: deal.title,
@@ -178,6 +181,7 @@ async function logDealWon(id: string): Promise<void> {
  * the derived fields follow, and a deal just won is logged.
  */
 export function afterDealEdit(
+  tenantId: string,
   id: string,
   body: Partial<DealRow>,
   current: LoadedDeal,
@@ -193,10 +197,11 @@ export function afterDealEdit(
     : undefined;
   return async () => {
     if (probability !== undefined) {
-      await GetModel(DealModel).update(id, { probability });
+      await GetModel(DealModel, tenantId).update(id, { probability });
     }
-    if (retyped) await GetModel(DealModel).update(id, { kickoffQuote: null });
-    await syncDerivedFields();
-    if (moved && stage === "won") await logDealWon(id);
+    if (retyped)
+      await GetModel(DealModel, tenantId).update(id, { kickoffQuote: null });
+    await syncDerivedFields(tenantId);
+    if (moved && stage === "won") await logDealWon(tenantId, id);
   };
 }

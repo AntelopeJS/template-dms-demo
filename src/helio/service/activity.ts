@@ -12,9 +12,11 @@ const DISPATCHER = teamIdsByRole("office")[0] ?? "";
  * ("T-1042 · subject").
  */
 export async function logTicketsResolved(
+  tenantId: string,
   tickets: readonly Ticket[],
 ): Promise<void> {
   await logActivity(
+    tenantId,
     ...tickets.map((ticket) => ({
       type: "ticket_resolved" as const,
       actor: ticket.assignee || DISPATCHER,
@@ -25,9 +27,12 @@ export async function logTicketsResolved(
 }
 
 /** Logs a ticket resolved from its form (read once written). */
-export async function logTicketResolved(id: string): Promise<void> {
-  const ticket = await GetModel(TicketModel).get(id);
-  if (ticket?.resolvedAt) await logTicketsResolved([ticket]);
+export async function logTicketResolved(
+  tenantId: string,
+  id: string,
+): Promise<void> {
+  const ticket = await GetModel(TicketModel, tenantId).get(id);
+  if (ticket?.resolvedAt) await logTicketsResolved(tenantId, [ticket]);
 }
 
 /**
@@ -35,9 +40,11 @@ export async function logTicketResolved(id: string): Promise<void> {
  * holds them.
  */
 export async function logTicketsReopened(
+  tenantId: string,
   tickets: readonly Ticket[],
 ): Promise<void> {
   await logActivity(
+    tenantId,
     ...tickets.map((ticket) => ({
       type: "ticket_reopened" as const,
       actor: ticket.assignee || DISPATCHER,
@@ -48,7 +55,11 @@ export async function logTicketsReopened(
 }
 
 /** Logs a ticket reopened from its form (read once written). */
-export async function logTicketReopened(id: string): Promise<void> {
-  const ticket = await GetModel(TicketModel).get(id);
-  if (ticket && !ticket.resolvedAt) await logTicketsReopened([ticket]);
+export async function logTicketReopened(
+  tenantId: string,
+  id: string,
+): Promise<void> {
+  const ticket = await GetModel(TicketModel, tenantId).get(id);
+  if (ticket && !ticket.resolvedAt)
+    await logTicketsReopened(tenantId, [ticket]);
 }

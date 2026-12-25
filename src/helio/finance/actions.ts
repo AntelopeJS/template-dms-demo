@@ -23,10 +23,11 @@ const ACCOUNTS = teamIdsByRole("office")[0] ?? "";
  * "F-2026-0315 · customer".
  */
 export async function logInvoiceEvents(
+  tenantId: string,
   type: "invoice_paid" | "invoice_overdue",
   invoices: readonly Invoice[],
 ): Promise<void> {
-  const customers = GetModel(CustomerModel);
+  const customers = GetModel(CustomerModel, tenantId);
   const entries = await Promise.all(
     invoices.map(async (invoice): Promise<ActivityEntry> => {
       const customer = await customers.get(invoice.customer);
@@ -38,14 +39,17 @@ export async function logInvoiceEvents(
       };
     }),
   );
-  await logActivity(...entries);
+  await logActivity(tenantId, ...entries);
 }
 
 /** Logs an invoice marked paid from its form (read once written). */
-export async function logInvoicePaid(id: string): Promise<void> {
-  const invoice = await GetModel(InvoiceModel).get(id);
+export async function logInvoicePaid(
+  tenantId: string,
+  id: string,
+): Promise<void> {
+  const invoice = await GetModel(InvoiceModel, tenantId).get(id);
   if (invoice?.status === "paid")
-    await logInvoiceEvents("invoice_paid", [invoice]);
+    await logInvoiceEvents(tenantId, "invoice_paid", [invoice]);
 }
 
 /** Statuses an invoice can be paid from: issued, not settled. */
@@ -94,8 +98,11 @@ function paymentMethod(raw: string | undefined): PaymentMethod {
   });
 }
 
-async function payableInvoices(ids: string[]): Promise<Invoice[]> {
-  const model = GetModel(InvoiceModel);
+async function payableInvoices(
+  tenantId: string,
+  ids: string[],
+): Promise<Invoice[]> {
+  const model = GetModel(InvoiceModel, tenantId);
   const invoices = await Promise.all(
     ids.filter(Boolean).map((id) => model.get(id)),
   );
@@ -110,18 +117,19 @@ async function payableInvoices(ids: string[]): Promise<Invoice[]> {
  * refuses when none of them could be.
  */
 export async function markInvoicesPaid(
+  tenantId: string,
   ids: string[],
   input: PaymentInput,
 ): Promise<number> {
   const method = paymentMethod(input.paymentMethod);
   const paidAt = paymentDate(input.paidAt);
-  const invoices = await payableInvoices(ids);
+  const invoices = await payableInvoices(tenantId, ids);
   if (invoices.length === 0) {
     throw new HTTPResult(HTTP_CONFLICT, {
       message: "$helio.finance.invoices.markPaid.nothing",
     });
   }
-  const model = GetModel(InvoiceModel);
+  const model = GetModel(InvoiceModel, tenantId);
   await Promise.all(
     invoices.map((invoice) =>
       model.update(invoice._id, {
@@ -132,7 +140,7 @@ export async function markInvoicesPaid(
       }),
     ),
   );
-  await logInvoiceEvents("invoice_paid", invoices);
+  await logInvoiceEvents(tenantId, "invoice_paid", invoices);
   return invoices.length;
 }
 
@@ -142,8 +150,11 @@ export async function markInvoicesPaid(
  * background: Helio's `mailInvoiceReminder` (`platform/mailing/send.ts`)
  * logs a failed one as a warning, and the reminder stays recorded.
  */
-export async function remindInvoices(ids: string[]): Promise<number> {
-  const model = GetModel(InvoiceModel);
+export async function remindInvoices(
+  tenantId: string,
+  ids: string[],
+): Promise<number> {
+  const model = GetModel(InvoiceModel, tenantId);
   const invoices = (
     await Promise.all(ids.filter(Boolean).map((id) => model.get(id)))
   ).filter((invoice): invoice is Invoice => invoice?.status === "overdue");
@@ -162,7 +173,11 @@ export async function remindInvoices(ids: string[]): Promise<number> {
     ),
   );
   for (const invoice of invoices) {
-    void mailInvoiceReminder(invoice, (invoice.reminderCount ?? 0) + 1);
+    void mailInvoiceReminder(
+      tenantId,
+      invoice,
+      (invoice.reminderCount ?? 0) + 1,
+    );
   }
   return invoices.length;
 }
@@ -172,14 +187,17 @@ export async function remindInvoices(ids: string[]): Promise<number> {
  * issued invoice is never deleted, a credit note cancels it. Nothing is left
  * to pay; the number stays taken. Answers how many were cancelled.
  */
-export async function cancelInvoices(ids: string[]): Promise<number> {
-  const invoices = await payableInvoices(ids);
+export async function cancelInvoices(
+  tenantId: string,
+  ids: string[],
+): Promise<number> {
+  const invoices = await payableInvoices(tenantId, ids);
   if (invoices.length === 0) {
     throw new HTTPResult(HTTP_CONFLICT, {
       message: "$helio.finance.invoices.cancel.nothing",
     });
   }
-  const model = GetModel(InvoiceModel);
+  const model = GetModel(InvoiceModel, tenantId);
   await Promise.all(
     invoices.map((invoice) =>
       model.update(invoice._id, { status: "cancelled", amountDue: 0 }),
@@ -189,7 +207,8 @@ export async function cancelInvoices(ids: string[]): Promise<number> {
 }
 
 const OVERDUE_SWEEP_EVERY_MS = 5 * 60 * 1000;
-let lastSweep = 0;
+/** When each workspace was last swept, for those swept in the last few minutes. */
+const lastSweeps = new Map<string, number>();
 
 /**
  * Moves the sent invoices whose due day is over to "overdue" (an invoice due
@@ -198,10 +217,13 @@ let lastSweep = 0;
  * this, an invoice due tomorrow would stay "sent" forever. Read paths call
  * it, at most every few minutes.
  */
-export async function sweepOverdueInvoices(): Promise<void> {
-  if (Date.now() - lastSweep < OVERDUE_SWEEP_EVERY_MS) return;
-  lastSweep = Date.now();
-  const model = GetModel(InvoiceModel);
+export async function sweepOverdueInvoices(tenantId: string): Promise<void> {
+  const now = Date.now();
+  for (const [id, at] of lastSweeps)
+    if (now - at >= OVERDUE_SWEEP_EVERY_MS) lastSweeps.delete(id);
+  if (lastSweeps.has(tenantId)) return;
+  lastSweeps.set(tenantId, now);
+  const model = GetModel(InvoiceModel, tenantId);
   const [sent, overdue] = await Promise.all([
     model.getBy("status", "sent"),
     model.getBy("status", "overdue"),
@@ -212,5 +234,5 @@ export async function sweepOverdueInvoices(): Promise<void> {
     ...late.map((invoice) => model.update(invoice._id, { status: "overdue" })),
     ...early.map((invoice) => model.update(invoice._id, { status: "sent" })),
   ]);
-  await logInvoiceEvents("invoice_overdue", late);
+  await logInvoiceEvents(tenantId, "invoice_overdue", late);
 }

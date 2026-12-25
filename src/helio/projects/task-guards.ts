@@ -2,6 +2,7 @@ import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { isNumber, isText } from "../shared/json";
 import { type ProjectTask, ProjectTaskModel } from "./database";
+import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /** Positions are spaced by this step so a move lands between two rows. */
 const POSITION_STEP = 1000;
@@ -14,7 +15,7 @@ const POSITION_STEP = 1000;
  * top.
  */
 export function newProjectTaskGuard(
-  _ctx: RequestContext,
+  ctx: RequestContext,
   { body }: { body: Partial<Pick<ProjectTask, "project">> },
 ): () => Promise<void> {
   const project = body.project;
@@ -24,11 +25,14 @@ export function newProjectTaskGuard(
       field: "project",
     });
   }
-  return () => placeUnorderedTasksLast(project);
+  return () => placeUnorderedTasksLast(getRequestTenantId(ctx), project);
 }
 
-async function placeUnorderedTasksLast(project: string): Promise<void> {
-  const model = GetModel(ProjectTaskModel);
+async function placeUnorderedTasksLast(
+  tenantId: string,
+  project: string,
+): Promise<void> {
+  const model = GetModel(ProjectTaskModel, tenantId);
   const tasks = await model.getBy("project", project);
   const unordered = tasks.filter((task) => !isNumber(task.position));
   let last = Math.max(

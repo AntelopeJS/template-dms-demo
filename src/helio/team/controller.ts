@@ -12,7 +12,6 @@ import {
   Optional,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import { Model } from "@antelopejs/interface-database-decorators";
 import { StatusType } from "@antelopejs/interface-dms/base/data-types";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
@@ -26,6 +25,7 @@ import {
 } from "@antelopejs/interface-dms/base/table-view";
 import { TeamMember, TeamMemberModel } from "./database";
 import { SEEDED_SKILLS } from "./fixtures";
+import { WorkspaceModel } from "../shared/workspace";
 
 /**
  * The roles a member can hold, exported for the pages (tabs, views, quick
@@ -153,7 +153,7 @@ class teamDataAPI extends DataController(
   Controller("/api/helio/team"),
 ) {
   @ModelReference()
-  @Model(TeamMemberModel)
+  @WorkspaceModel(TeamMemberModel)
   declare model: TeamMemberModel;
 
   @Select()

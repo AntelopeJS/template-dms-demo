@@ -12,7 +12,6 @@ import {
   Optional,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import { Model } from "@antelopejs/interface-database-decorators";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
 import {
@@ -33,6 +32,7 @@ import { Invoice, InvoiceModel, type InvoiceStatus } from "./database";
 import { daysLate } from "./due";
 import { withInvoiceDefaults } from "./numbering";
 import { helioNow } from "../shared/clock";
+import { WorkspaceModel } from "../shared/workspace";
 
 /** An invoice's life. Exported for the status tabs, nav badge and row rules. */
 export const INVOICE_STATUSES = [
@@ -110,7 +110,7 @@ class invoiceDataAPI extends DataController(
   Controller("/api/helio/invoices"),
 ) {
   @ModelReference()
-  @Model(InvoiceModel)
+  @WorkspaceModel(InvoiceModel)
   declare model: InvoiceModel;
 
   @Select()

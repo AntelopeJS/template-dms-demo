@@ -1,6 +1,7 @@
 import { Logging } from "@antelopejs/interface-core/logging";
 import type { TicketPriority } from "../../service/database";
 import { helioNow } from "../../shared/clock";
+import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 
 /** What a "Ticket opened" trigger hands its procedure. */
 export type TicketOpenedEvent = {
@@ -25,7 +26,8 @@ export type QuoteAcceptedEvent = {
 };
 
 /**
- * The Helio business events procedures can start on, with their payloads. The
+ * The Helio business events of the publisher's workspace that procedures can
+ * start on, with their payloads. The
  * domains fire them (a ticket opened, a quote accepted); the trigger types of
  * `triggers.ts` hold one listener per armed procedure.
  */
@@ -74,16 +76,25 @@ function fire<E extends HelioEventName>(
   }
 }
 
-/** A ticket was just created (form, simulator, monitoring alert). */
-export function fireTicketOpened(ticket: {
-  _id: string;
-  number: string;
-  subject: string;
-  priority: TicketPriority;
-  category: string;
-  channel: string;
-  customer: string;
-}): void {
+/**
+ * A ticket was just created (form, simulator, monitoring alert). The
+ * procedures are the platform's: a run names no workspace, and its history and
+ * its notifications go to the platform's owners. So they work on the
+ * publisher's workspace, and the events of the others start none.
+ */
+export function fireTicketOpened(
+  tenantId: string,
+  ticket: {
+    _id: string;
+    number: string;
+    subject: string;
+    priority: TicketPriority;
+    category: string;
+    channel: string;
+    customer: string;
+  },
+): void {
+  if (tenantId !== DEFAULT_TENANT_ID) return;
   fire("ticket-opened", {
     ticketId: ticket._id,
     number: ticket.number,
@@ -96,14 +107,18 @@ export function fireTicketOpened(ticket: {
   });
 }
 
-/** A sent quote was just signed by its customer. */
-export function fireQuoteAccepted(quote: {
-  _id: string;
-  number: string;
-  customer: string;
-  deal?: string;
-  total: number;
-}): void {
+/** A sent quote was just signed by its customer; see {@link fireTicketOpened} for the workspace. */
+export function fireQuoteAccepted(
+  tenantId: string,
+  quote: {
+    _id: string;
+    number: string;
+    customer: string;
+    deal?: string;
+    total: number;
+  },
+): void {
+  if (tenantId !== DEFAULT_TENANT_ID) return;
   fire("quote-accepted", {
     quoteId: quote._id,
     number: quote.number,

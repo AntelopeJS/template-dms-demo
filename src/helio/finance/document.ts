@@ -68,13 +68,18 @@ export function structuredReference(number: string): string {
 
 /** Reads what the document names besides the invoice: customer, project, quote. */
 export async function loadDocumentData(
+  tenantId: string,
   invoice: Invoice,
 ): Promise<DocumentData> {
   const [settings, customer, project, quote] = await Promise.all([
-    currentSettings(),
-    GetModel(CustomerModel).get(invoice.customer),
-    invoice.project ? GetModel(ProjectModel).get(invoice.project) : undefined,
-    invoice.quote ? GetModel(QuoteModel).get(invoice.quote) : undefined,
+    currentSettings(tenantId),
+    GetModel(CustomerModel, tenantId).get(invoice.customer),
+    invoice.project
+      ? GetModel(ProjectModel, tenantId).get(invoice.project)
+      : undefined,
+    invoice.quote
+      ? GetModel(QuoteModel, tenantId).get(invoice.quote)
+      : undefined,
   ]);
   return {
     invoice,

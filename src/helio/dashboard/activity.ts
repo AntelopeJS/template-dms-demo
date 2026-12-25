@@ -31,11 +31,12 @@ function feedItem(
 
 /** The latest business events of helio_activity over the period, newest first. */
 export async function activityFeed(
+  tenantId: string,
   period: Period,
 ): Promise<ActivityFeedResponse> {
   const [events, team] = await Promise.all([
-    GetModel(ActivityModel).getAll(),
-    GetModel(TeamMemberModel).getAll(),
+    GetModel(ActivityModel, tenantId).getAll(),
+    GetModel(TeamMemberModel, tenantId).getAll(),
   ]);
   const names = new Map(team.map((member) => [member._id, member.name]));
   const inPeriod = events
@@ -54,8 +55,10 @@ export async function activityFeed(
  * Overdue invoices have their own banner (finance/banner.ts): this one says
  * lost production.
  */
-export async function offlineSitesBanner(): Promise<BannerContent | null> {
-  const offline = (await GetModel(SiteModel).getAll())
+export async function offlineSitesBanner(
+  tenantId: string,
+): Promise<BannerContent | null> {
+  const offline = (await GetModel(SiteModel, tenantId).getAll())
     .filter((site) => site.inverterStatus === "offline")
     .sort((a, b) => toTime(a.lastSeenAt) - toTime(b.lastSeenAt));
   const first = offline[0];

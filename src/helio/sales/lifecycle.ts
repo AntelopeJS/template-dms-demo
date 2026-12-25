@@ -19,10 +19,13 @@ interface QuoteContext {
  * The quote's deal, its salesperson (the deal's owner, else the customer's
  * account manager) and how the feed names it: "Q-2026-0042 · Dupont".
  */
-async function contextOf(quote: Quote): Promise<QuoteContext> {
+async function contextOf(
+  tenantId: string,
+  quote: Quote,
+): Promise<QuoteContext> {
   const [deal, customer] = await Promise.all([
-    quote.deal ? GetModel(DealModel).get(quote.deal) : undefined,
-    GetModel(CustomerModel).get(quote.customer),
+    quote.deal ? GetModel(DealModel, tenantId).get(quote.deal) : undefined,
+    GetModel(CustomerModel, tenantId).get(quote.customer),
   ]);
   return {
     deal,
@@ -35,10 +38,10 @@ async function contextOf(quote: Quote): Promise<QuoteContext> {
  * Logs a quote sent to its customer to the dashboard's activity feed, in the
  * name of its salesperson. Nothing is logged for a quote that has none.
  */
-export async function quoteSent(quote: Quote): Promise<void> {
-  const { owner, subject } = await contextOf(quote);
+export async function quoteSent(tenantId: string, quote: Quote): Promise<void> {
+  const { owner, subject } = await contextOf(tenantId, quote);
   if (!owner) return;
-  await logActivity({
+  await logActivity(tenantId, {
     type: "quote_sent",
     actor: owner,
     subject,
@@ -50,9 +53,13 @@ export async function quoteSent(quote: Quote): Promise<void> {
  * Closes the deal of a signed quote as won, at the quote's subtotal, and tells
  * the pipeline table to refresh the row.
  */
-async function winDeal(deal: Deal, quote: Quote): Promise<void> {
+async function winDeal(
+  tenantId: string,
+  deal: Deal,
+  quote: Quote,
+): Promise<void> {
   const now = new Date(helioNow());
-  await GetModel(DealModel).update(deal._id, {
+  await GetModel(DealModel, tenantId).update(deal._id, {
     stage: "won",
     isOpen: false,
     probability: 1,
@@ -64,6 +71,7 @@ async function winDeal(deal: Deal, quote: Quote): Promise<void> {
   });
   await PublishMessage(tableViewRowTopic(PIPELINE_LOCATION), "updated", {
     payload: { ids: [deal._id] },
+    tenantId,
   });
 }
 
@@ -71,8 +79,11 @@ async function winDeal(deal: Deal, quote: Quote): Promise<void> {
  * A quote the customer signed: its deal is won (unless it was already), and
  * both events reach the activity feed.
  */
-export async function quoteAccepted(quote: Quote): Promise<void> {
-  const { deal, owner, subject } = await contextOf(quote);
+export async function quoteAccepted(
+  tenantId: string,
+  quote: Quote,
+): Promise<void> {
+  const { deal, owner, subject } = await contextOf(tenantId, quote);
   const entries: ActivityEntry[] = [];
   if (owner) {
     entries.push({
@@ -83,7 +94,7 @@ export async function quoteAccepted(quote: Quote): Promise<void> {
     });
   }
   if (deal && deal.stage !== "won") {
-    await winDeal(deal, quote);
+    await winDeal(tenantId, deal, quote);
     entries.push({
       type: "deal_won",
       actor: deal.owner,
@@ -91,5 +102,5 @@ export async function quoteAccepted(quote: Quote): Promise<void> {
       record: { kind: "deal", id: deal._id },
     });
   }
-  await logActivity(...entries);
+  await logActivity(tenantId, ...entries);
 }

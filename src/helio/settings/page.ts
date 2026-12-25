@@ -27,6 +27,7 @@ import {
   saveSettings,
   type SettingsFormValues,
 } from "./store";
+import { WorkspaceId } from "../shared/workspace";
 
 /**
  * The company settings of Helio: one sectioned form saved through the save
@@ -69,20 +70,23 @@ export class PageHelioSettings extends PageController(
   @AuthUserWithPermission(PageHelioSettings)
   declare user: User;
 
+  @WorkspaceId()
+  declare tenantId: string;
+
   @Get("/values")
   getValues(): Promise<SettingsFormValues> {
-    return readSettings();
+    return readSettings(this.tenantId);
   }
 
   /** A partial save of the form: absent keys stay as they are. */
   @Put("/values")
   putValues(@JSONBody() body: JsonObject): Promise<SettingsFormValues> {
-    return saveSettings(body, PageHelioSettings.form.fields);
+    return saveSettings(this.tenantId, body, PageHelioSettings.form.fields);
   }
 
   @Post("/api-key/rotate")
   rotateKey(): Promise<{ value: string }> {
-    return rotateApiKey();
+    return rotateApiKey(this.tenantId);
   }
 
   /**
@@ -91,7 +95,7 @@ export class PageHelioSettings extends PageController(
    */
   @Get("/danger-zone")
   async dangerZoneContent(): Promise<BannerContent> {
-    const companyName = await readCompanyName();
+    const companyName = await readCompanyName(this.tenantId);
     return {
       tone: "error",
       size: "sm",
@@ -143,6 +147,6 @@ export class PageHelioSettings extends PageController(
 
   @Post("/reset")
   reset(): Promise<{ ok: true }> {
-    return resetSettings();
+    return resetSettings(this.tenantId);
   }
 }

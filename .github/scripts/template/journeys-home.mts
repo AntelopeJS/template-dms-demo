@@ -6,7 +6,7 @@ import { items, pick, text, type Json } from "./json.mts";
 import {
   call,
   createOwner,
-  DEMO_SCHEMA,
+  TENANT_SCHEMA,
   literal,
   query,
   scaffolded,
@@ -211,7 +211,7 @@ async function checkFigures(
   const stored = await query(
     context,
     "psql counts the demo tables",
-    `(select count(*) from information_schema.tables where table_schema = ${literal(DEMO_SCHEMA)} and table_name like 'helio\\_%')`,
+    `(select count(*) from information_schema.tables where table_schema = ${literal(TENANT_SCHEMA)} and table_name like 'helio\\_%')`,
   );
   const listing = await listingControllers(context, backend, owner, project);
   const menuPages = declaredMenuPages(project);

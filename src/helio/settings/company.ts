@@ -90,7 +90,11 @@ export const DEFAULT_COMPANY: CompanyIdentity = companyIdentity(
 );
 
 /** The identity as currently saved on the Settings page. */
-export async function readCompanyIdentity(): Promise<CompanyIdentity> {
-  const stored = await GetModel(HelioSettingsModel).get(HELIO_SETTINGS_ID);
+export async function readCompanyIdentity(
+  tenantId: string,
+): Promise<CompanyIdentity> {
+  const stored = await GetModel(HelioSettingsModel, tenantId).get(
+    HELIO_SETTINGS_ID,
+  );
   return stored ? companyIdentity(stored) : DEFAULT_COMPANY;
 }

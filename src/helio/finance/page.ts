@@ -51,6 +51,7 @@ import {
   markPaidFields,
 } from "./table";
 import { helioNow } from "../shared/clock";
+import { WorkspaceId } from "../shared/workspace";
 
 const HTTP_NOT_FOUND = 404;
 
@@ -86,6 +87,9 @@ export class PageHelioInvoices extends PageController(
 
   static table = invoicesTable;
 
+  @WorkspaceId()
+  declare tenantId: string;
+
   /**
    * Computes the strip's cells. Each link names the "all" tab as well as the
    * view, since a tab remembered from an earlier visit would otherwise narrow
@@ -95,10 +99,10 @@ export class PageHelioInvoices extends PageController(
   async kpis(
     @AuthUserWithPermission(invoiceListAction) _user: User,
   ): Promise<{ items: StatGroupItem[] }> {
-    await sweepOverdueInvoices();
+    await sweepOverdueInvoices(this.tenantId);
     const link = (target: { tab?: string; view?: string }) =>
       tableViewLink(PageHelioInvoices, "table", target);
-    const items = await invoiceKpis({
+    const items = await invoiceKpis(this.tenantId, {
       overdue: link({ tab: "overdue" }),
       outstanding: link({ tab: "all", view: "outstanding" }),
       paid: link({ tab: "all", view: "paid-recently" }),
@@ -111,14 +115,14 @@ export class PageHelioInvoices extends PageController(
     @Parameter("id") id: string,
     @AuthUserWithPermission(invoiceListAction) user: User,
   ): Promise<HTTPResult> {
-    const invoice = await GetModel(InvoiceModel).get(id);
+    const invoice = await GetModel(InvoiceModel, this.tenantId).get(id);
     if (!invoice) {
       throw new HTTPResult(HTTP_NOT_FOUND, {
         message: "$helio.finance.invoices.errors.notFound",
       });
     }
     const html = renderInvoiceDocument(
-      await loadDocumentData(invoice),
+      await loadDocumentData(this.tenantId, invoice),
       user.language,
     );
     return HTTPResult.withHeaders(
@@ -163,7 +167,7 @@ export class PageHelioInvoices extends PageController(
     @JSONBody() body: PaymentInput,
     @AuthUserWithPermission(invoiceEditAction) _user: User,
   ): Promise<ActionResult> {
-    const count = await markInvoicesPaid(ids, body ?? {});
+    const count = await markInvoicesPaid(this.tenantId, ids, body ?? {});
     await announceChange(ctx, "paid", count);
     return { count };
   }
@@ -174,7 +178,7 @@ export class PageHelioInvoices extends PageController(
     @MultiParameter("ids") ids: string[],
     @AuthUserWithPermission(invoiceEditAction) _user: User,
   ): Promise<ActionResult> {
-    const count = await cancelInvoices(ids);
+    const count = await cancelInvoices(this.tenantId, ids);
     await announceChange(ctx, "cancelled", count);
     return { count };
   }
@@ -185,7 +189,7 @@ export class PageHelioInvoices extends PageController(
     @MultiParameter("ids") ids: string[],
     @AuthUserWithPermission(invoiceEditAction) _user: User,
   ): Promise<ActionResult> {
-    const count = await remindInvoices(ids);
+    const count = await remindInvoices(this.tenantId, ids);
     await announceChange(ctx, "reminded", count);
     return { count };
   }
@@ -201,8 +205,9 @@ async function announceChange(
   type: string,
   count: number,
 ): Promise<void> {
-  await PublishMessage(INVOICES_TOPIC, type, { payload: { count } });
-  await NotifyMenuChanged(getRequestTenantId(ctx));
+  const tenantId = getRequestTenantId(ctx);
+  await PublishMessage(INVOICES_TOPIC, type, { payload: { count }, tenantId });
+  await NotifyMenuChanged(tenantId);
 }
 
 QuickAction("helio-new-invoice", {

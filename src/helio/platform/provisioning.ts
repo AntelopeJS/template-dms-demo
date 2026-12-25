@@ -12,6 +12,7 @@ import {
   PROVISIONING_INCOMPLETE,
 } from "./provisioning-report";
 import { provisionSaasShowcase } from "./saas";
+import { openWorkspace } from "./workspace-data";
 
 /**
  * One unit of Helio's default-tenant provisioning. `signal` aborts once the
@@ -24,6 +25,12 @@ export interface ProvisioningStep {
 
 /** The provisioning steps, in the order they run. */
 export const STEPS: ProvisioningStep[] = [
+  {
+    name: "sample data",
+    run: async () => {
+      await openWorkspace(DEFAULT_TENANT_ID);
+    },
+  },
   { name: "saas showcase", run: provisionSaasShowcase },
   { name: "mailing", run: provisionHelioMailing },
   { name: "mailing webhook secret", run: pinWebhookSecret },
@@ -78,10 +85,12 @@ export async function runProvisioningSteps(
 }
 
 /**
- * Writes Helio's data in the default tenant (the SaaS showcase, the e-mails,
- * the media library and the public website), then runs the new procedures'
- * first runs, when the DMS provisions that tenant. From then on the data belongs to the tenant: a later start does not
- * write it again. When a step fails, or the modules stop before the last step
+ * Writes Helio's data in the default tenant (the sample data, the SaaS
+ * showcase, the e-mails, the media library and the public website), then runs
+ * the new procedures' first runs, when the DMS provisions that tenant. From
+ * then on the data belongs to the tenant: a later start does not write it
+ * again. Another workspace gets its sample data when a member first opens it
+ * (workspace-data.ts). When a step fails, or the modules stop before the last step
  * ran, the hook rejects so the DMS keeps provisioning pending and runs every
  * step again on its next attempt, each one skipping what it already wrote.
  */

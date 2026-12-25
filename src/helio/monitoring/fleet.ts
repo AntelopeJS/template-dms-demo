@@ -41,10 +41,10 @@ function time(value: Date | string | undefined, fallback: number): number {
 }
 
 /** Every monitored site, by name. */
-export async function loadFleet(): Promise<FleetSite[]> {
+export async function loadFleet(tenantId: string): Promise<FleetSite[]> {
   const [sites, customers] = await Promise.all([
-    GetModel(SiteModel).getAll(),
-    GetModel(CustomerModel).getAll(),
+    GetModel(SiteModel, tenantId).getAll(),
+    GetModel(CustomerModel, tenantId).getAll(),
   ]);
   const names = new Map(customers.map((row) => [row._id, row.name]));
   return sites

@@ -33,16 +33,18 @@ import {
   type WorkloadRows,
 } from "./workload";
 import { helioNow } from "../shared/clock";
+import { WorkspaceId } from "../shared/workspace";
+import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 const PAGE_SLUG = "/helio/operations/team";
 const route = (path: string) => pageRoutePath(PAGE_SLUG, path);
 
 /** The team, the tickets and the projects: a few hundred rows in all. */
-async function loadRows(): Promise<WorkloadRows> {
+async function loadRows(tenantId: string): Promise<WorkloadRows> {
   const [members, tickets, projects] = await Promise.all([
-    GetModel(TeamMemberModel).getAll(),
-    GetModel(TicketModel).getAll(),
-    GetModel(ProjectModel).getAll(),
+    GetModel(TeamMemberModel, tenantId).getAll(),
+    GetModel(TicketModel, tenantId).getAll(),
+    GetModel(ProjectModel, tenantId).getAll(),
   ]);
   return { members, tickets, projects, now: new Date(helioNow()) };
 }
@@ -269,9 +271,9 @@ export class PageHelioTeam extends PageController(
     },
     guards: {
       delete:
-        (_ctx, { ids }) =>
+        (ctx, { ids }) =>
         () =>
-          releaseOpenTickets(ids),
+          releaseOpenTickets(getRequestTenantId(ctx), ids),
     },
     formContainer: {
       type: "modal",
@@ -332,6 +334,9 @@ export class PageHelioTeam extends PageController(
     },
   });
 
+  @WorkspaceId()
+  declare tenantId: string;
+
   /**
    * Figures of the blocks above, read again on every visit by this and the other
    * `/workload/*` routes: they follow the tickets and projects as the other
@@ -339,32 +344,32 @@ export class PageHelioTeam extends PageController(
    */
   @Get("/workload/stats")
   async workloadStats() {
-    return { items: teamStats(await loadRows()) };
+    return { items: teamStats(await loadRows(this.tenantId)) };
   }
 
   @Get("/workload/tickets")
   async workloadTickets() {
-    return { items: ticketLoad(await loadRows()) };
+    return { items: ticketLoad(await loadRows(this.tenantId)) };
   }
 
   @Get("/workload/sites")
   async workloadSites() {
-    return { items: siteLoad(await loadRows()) };
+    return { items: siteLoad(await loadRows(this.tenantId)) };
   }
 
   @Get("/workload/on-site")
   async workloadOnSite() {
-    return onSiteMeter(await loadRows());
+    return onSiteMeter(await loadRows(this.tenantId));
   }
 
   @Get("/workload/availability")
   async workloadAvailability() {
-    return availabilityMeter(await loadRows());
+    return availabilityMeter(await loadRows(this.tenantId));
   }
 
   @Get("/workload/coverage")
   async workloadCoverage() {
-    return ticketCoverageMeter(await loadRows());
+    return ticketCoverageMeter(await loadRows(this.tenantId));
   }
 }
 

@@ -1,7 +1,6 @@
 import {
   BasicDataModel,
   Field,
-  Fixture,
   Index,
   LocalizationModifier,
   Localized,
@@ -9,9 +8,8 @@ import {
   Relation,
   Table,
 } from "@antelopejs/interface-database-decorators";
-import { DEMO_SCHEMA_NAME } from "../../schema";
+import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 import type { ProductRosterEntry } from "../shared/roster";
-import { buildProductCategories, buildProducts } from "./fixtures";
 
 export const CATEGORIES_TABLE = "helio_product_categories";
 export const PRODUCTS_TABLE = "helio_products";
@@ -25,15 +23,9 @@ export type ProductUnit = ProductRosterEntry["unit"];
 const LOCALIZED = { fallbackLocale: "en" };
 
 /**
- * Two-level product tree (family → range), read by a CascaderRelationType. The
- * fixture writes the whole { en, fr } record of each localized field.
+ * Two-level product tree (family → range), read by a CascaderRelationType.
  */
-@RegisterTable(CATEGORIES_TABLE, DEMO_SCHEMA_NAME)
-@Fixture(() =>
-  buildProductCategories().map((row) =>
-    ProductCategoryModel.fromPlainData(row).localize("*"),
-  ),
-)
+@RegisterTable(CATEGORIES_TABLE, TENANT_SCHEMA_NAME)
 export class ProductCategory extends Table.with(LocalizationModifier) {
   @Field("string") declare _id: string;
 
@@ -50,10 +42,7 @@ export class ProductCategoryModel extends BasicDataModel(
 ) {}
 
 /** What Helio sells: hardware from PRODUCT_ROSTER and its services. */
-@RegisterTable(PRODUCTS_TABLE, DEMO_SCHEMA_NAME)
-@Fixture(() =>
-  buildProducts().map((row) => ProductModel.fromPlainData(row).localize("*")),
-)
+@RegisterTable(PRODUCTS_TABLE, TENANT_SCHEMA_NAME)
 export class Product extends Table.with(LocalizationModifier) {
   @Field("string") declare _id: string;
 

@@ -3,17 +3,14 @@ import {
   AutoDateModifier,
   BasicDataModel,
   Field,
-  Fixture,
   Index,
   RegisterTable,
   Relation,
   Table,
 } from "@antelopejs/interface-database-decorators";
 import type { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
-import { DEMO_SCHEMA_NAME } from "../../schema";
+import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 import { TeamMember } from "../team/database";
-import { buildCustomers, buildDeals } from "./fixtures";
-import { withFirstContact } from "./first-contact";
 import { helioNow } from "../shared/clock";
 
 const CUSTOMERS_TABLE = "helio_customers";
@@ -31,8 +28,7 @@ export type DealStage =
   | "lost";
 
 /** Households and companies Helio sells to. */
-@RegisterTable(CUSTOMERS_TABLE, DEMO_SCHEMA_NAME)
-@Fixture(() => withFirstContact(buildCustomers()))
+@RegisterTable(CUSTOMERS_TABLE, TENANT_SCHEMA_NAME)
 export class Customer extends Table {
   @Field("string") declare _id: string;
 
@@ -81,8 +77,7 @@ attachModifier(Customer, CreationTimeIfMissing, "createdAt", {
 export class CustomerModel extends BasicDataModel(Customer, CUSTOMERS_TABLE) {}
 
 /** Sales opportunities, from the first contact to won or lost. */
-@RegisterTable(DEALS_TABLE, DEMO_SCHEMA_NAME)
-@Fixture(() => buildDeals())
+@RegisterTable(DEALS_TABLE, TENANT_SCHEMA_NAME)
 export class Deal extends Table {
   @Field("string") declare _id: string;
 

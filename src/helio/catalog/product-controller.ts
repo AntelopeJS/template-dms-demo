@@ -18,10 +18,7 @@ import {
   Optional,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import {
-  LocalizationModifier,
-  Model,
-} from "@antelopejs/interface-database-decorators";
+import { LocalizationModifier } from "@antelopejs/interface-database-decorators";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
 import {
@@ -44,6 +41,7 @@ import {
   STOCK_LEVELS,
   type StockLevel,
 } from "./options";
+import { WorkspaceModel } from "../shared/workspace";
 
 /**
  * The data API of the products, behind every table, picker and form that
@@ -58,7 +56,7 @@ class productDataAPI extends DataController(
   Controller("/api/helio/products"),
 ) {
   @ModelReference()
-  @Model(ProductModel)
+  @WorkspaceModel(ProductModel)
   declare model: ProductModel;
 
   /**

@@ -9,6 +9,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from "./json";
+import { resolveRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /**
  * Whether a parsed body is a JSON object, with JSON data all the way down. It
@@ -59,11 +60,12 @@ export const isBlank = (value: JsonValue | undefined): boolean =>
  * need the database (the next number, the settings) are written here and the
  * amended object is handed on (the data API takes a parsed body since
  * interface-data-api#43); the route's permission check, guard and
- * validation then see them as sent.
+ * validation then see them as sent. `fill` also gets the caller's workspace,
+ * whose rows it reads.
  */
 export function withBodyDefaults(
   route: DataControllerCallback,
-  fill: (body: JsonObject) => Promise<void>,
+  fill: (body: JsonObject, tenantId: string) => Promise<void>,
 ): DataControllerCallback {
   return {
     ...route,
@@ -85,7 +87,7 @@ export function withBodyDefaults(
         );
         return untouched;
       }
-      await fill(body);
+      await fill(body, await resolveRequestTenantId(ctx));
       const created: unknown = route.func.call(
         this,
         ctx,

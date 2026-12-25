@@ -1,20 +1,17 @@
 import {
   BasicDataModel,
   Field,
-  Fixture,
   Index,
   RegisterTable,
   Table,
 } from "@antelopejs/interface-database-decorators";
-import { DEMO_SCHEMA_NAME } from "../../schema";
-import { buildSites } from "./fixtures";
+import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 
 const TABLE_NAME = "helio_sites";
 
 export type InverterStatus = "online" | "degraded" | "offline";
 
-@RegisterTable(TABLE_NAME, DEMO_SCHEMA_NAME)
-@Fixture(() => buildSites())
+@RegisterTable(TABLE_NAME, TENANT_SCHEMA_NAME)
 export class Site extends Table {
   @Field("string") declare _id: string;
 
