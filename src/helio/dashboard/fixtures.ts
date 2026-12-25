@@ -4,7 +4,7 @@ import { buildProjects } from "../projects/fixtures";
 import { buildQuotes } from "../sales/fixtures";
 import { buildTickets } from "../service/fixtures";
 import { teamIdsByRole } from "../shared/roster";
-import { createRng, DAY_MS, padId, type Rng } from "../shared/seed";
+import { createRng, DAY_MS, padId, perSeed, type Rng } from "../shared/seed";
 import type { Activity } from "./database";
 import { ACTIVITY_TONES, activityLink } from "./activity-links";
 import { helioNow } from "../shared/clock";
@@ -161,8 +161,6 @@ function invoiceEvents(rng: Rng): EventDraft[] {
   return events;
 }
 
-let activity: ActivitySeed[] | undefined;
-
 /**
  * Seed of helio_activity: the newest 150 events of the last 30 days,
  * `act-001` being the latest. They are derived from the other Helio seeds
@@ -172,22 +170,19 @@ let activity: ActivitySeed[] | undefined;
  * log (see log.ts), so a seeded entry and one written by a user read and open
  * the same way.
  */
-export function buildActivity(): ActivitySeed[] {
-  if (!activity) {
-    const rng = createRng(0x9e110008);
-    const events = [
-      ...quoteEvents(rng),
-      ...projectEvents(),
-      ...ticketEvents(rng),
-      ...invoiceEvents(rng),
-    ]
-      .sort((a, b) => b.at.getTime() - a.at.getTime())
-      .slice(0, MAX_EVENTS);
-    activity = events.map((event, at) => ({
-      ...event,
-      _id: padId("act", at + 1, 3),
-      tone: ACTIVITY_TONES[event.type],
-    }));
-  }
-  return activity;
-}
+export const buildActivity = perSeed((): ActivitySeed[] => {
+  const rng = createRng(0x9e110008);
+  const events = [
+    ...quoteEvents(rng),
+    ...projectEvents(),
+    ...ticketEvents(rng),
+    ...invoiceEvents(rng),
+  ]
+    .sort((a, b) => b.at.getTime() - a.at.getTime())
+    .slice(0, MAX_EVENTS);
+  return events.map((event, at) => ({
+    ...event,
+    _id: padId("act", at + 1, 3),
+    tone: ACTIVITY_TONES[event.type],
+  }));
+});

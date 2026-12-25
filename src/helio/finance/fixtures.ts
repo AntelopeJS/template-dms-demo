@@ -5,7 +5,7 @@ import { type ProjectPlan, projectPlans } from "../projects/plan";
 import { quoteTotals, VAT_BUSINESS, VAT_RESIDENTIAL } from "../sales/lines";
 import type { QuoteLine } from "../sales/database";
 import { COUNTS, invoiceId, PRODUCT_ROSTER } from "../shared/roster";
-import { createRng, DAY_MS, type Rng } from "../shared/seed";
+import { createRng, DAY_MS, perSeed, type Rng } from "../shared/seed";
 import type { Invoice, PaymentMethod } from "./database";
 import { isPastDue } from "./due";
 import { helioNow } from "../shared/clock";
@@ -275,25 +275,21 @@ function finish(seeds: InvoiceSeed[]): void {
   }
 }
 
-let invoices: InvoiceSeed[] | undefined;
-
 /**
  * The 200 invoices, `inv-001` ... `inv-200`: a year of billing. Each project
  * bills its deposit and balance; yearly maintenance and monitoring contracts,
  * service calls and cleanings fill the rest. Most are paid, a few overdue, and
  * the oldest paid ones archived.
  */
-export function buildInvoices(): InvoiceSeed[] {
-  if (!invoices) {
-    const rng = createRng(0x9e110007);
-    const sites = buildSites();
-    const drafts = projectPlans()
-      .flatMap(projectDrafts)
-      .slice(0, COUNTS.invoices);
-    while (drafts.length < COUNTS.invoices)
-      drafts.push(serviceDraft(rng, rng.pick(sites)));
-    invoices = drafts.map((draft, at) => toSeed(rng, draft, at + 1));
-    finish(invoices);
-  }
+export const buildInvoices = perSeed((): InvoiceSeed[] => {
+  const rng = createRng(0x9e110007);
+  const sites = buildSites();
+  const drafts = projectPlans()
+    .flatMap(projectDrafts)
+    .slice(0, COUNTS.invoices);
+  while (drafts.length < COUNTS.invoices)
+    drafts.push(serviceDraft(rng, rng.pick(sites)));
+  const invoices = drafts.map((draft, at) => toSeed(rng, draft, at + 1));
+  finish(invoices);
   return invoices;
-}
+});

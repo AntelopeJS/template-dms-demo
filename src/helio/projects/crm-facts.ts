@@ -4,6 +4,7 @@ import {
   type CustomerSeed,
   type DealSeed,
 } from "../crm/fixtures";
+import { perSeed } from "../shared/seed";
 
 /**
  * A seeded customer as the operations fixtures read it, from the CRM's own
@@ -14,20 +15,15 @@ export type CustomerFacts = CustomerSeed;
 /** A seeded deal, whose `customer` is the customer it belongs to. */
 export type DealFacts = DealSeed;
 
-/** Cached customers of the CRM seed, built on first use. */
-let customers: Map<string, CustomerFacts> | undefined;
-/** Cached deals of the CRM seed, built on first use. */
-let deals: Map<string, DealFacts> | undefined;
+const customerMap = perSeed(
+  (): Map<string, CustomerFacts> =>
+    new Map(buildCustomers().map((row) => [row._id, row])),
+);
 
-function customerMap(): Map<string, CustomerFacts> {
-  customers ??= new Map(buildCustomers().map((row) => [row._id, row]));
-  return customers;
-}
-
-function dealMap(): Map<string, DealFacts> {
-  deals ??= new Map(buildDeals().map((row) => [row._id, row]));
-  return deals;
-}
+const dealMap = perSeed(
+  (): Map<string, DealFacts> =>
+    new Map(buildDeals().map((row) => [row._id, row])),
+);
 
 /** A seeded customer, or undefined for one created since (or unknown). */
 export function findCustomerFacts(id: string): CustomerFacts | undefined {
