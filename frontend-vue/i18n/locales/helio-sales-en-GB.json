@@ -155,6 +155,7 @@
           "notDraft": "This quote is no longer a draft.",
           "notSent": "This quote is not awaiting a signature.",
           "noPortalLink": "A draft has no portal link yet: send it first.",
+          "reasonTooLong": "The reason is a text of at most 200 characters.",
           "businessVat": "A business customer pays 21% VAT: the 6% rate only covers a private home over 10 years old."
         },
         "quickAction": "New quote"

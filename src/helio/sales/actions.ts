@@ -6,6 +6,7 @@ import {
 import type { CustomRowAction } from "@antelopejs/interface-dms/base/types/row-action";
 import { CUSTOMERS_URL, PIPELINE_URL } from "../crm/links";
 import { quoteController, type QuoteRow } from "./controller";
+import { REASON_LENGTH } from "../shared/text-limits";
 import { quoteActionUrl } from "./links";
 
 const isDraft = { field: "status", equals: "draft" } as const;
@@ -101,7 +102,7 @@ const reject: CustomRowAction<QuoteRow> = {
         id: "reason",
         label: "$helio.sales.quotes.reject.reason",
         type: new DefaultDataTypes.StringType({
-          maxLength: 200,
+          maxLength: REASON_LENGTH,
           placeholder: "$helio.sales.quotes.reject.reasonPlaceholder",
         }),
       },

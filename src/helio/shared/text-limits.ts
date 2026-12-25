@@ -8,6 +8,8 @@ export const EMAIL_LENGTH = 254;
 /** The longest web address and phone number of the company. */
 export const URL_LENGTH = 200;
 export const PHONE_LENGTH = 40;
+/** The longest reason a quote was turned down for. */
+export const REASON_LENGTH = 200;
 /** The longest invoice footer, formatting tags included. */
 export const FOOTER_LENGTH = 5000;
 

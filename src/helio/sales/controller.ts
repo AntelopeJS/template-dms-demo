@@ -32,6 +32,7 @@ import { customerController, dealController } from "../crm/controller";
 import { currentSettings } from "../settings/current";
 import { isBlank, textOf, withBodyDefaults } from "../shared/body-defaults";
 import { DAY_MS } from "../shared/seed";
+import { REASON_LENGTH } from "../shared/text-limits";
 import { Quote, type QuoteLine, QuoteModel } from "./database";
 import { quoteTotals, VAT_RESIDENTIAL } from "./lines";
 import { takeQuoteNumber } from "./numbering";
@@ -390,7 +391,10 @@ class quoteDataAPI extends DataController(
   @Listable()
   @Column({
     name: "$helio.sales.quotes.columns.rejectionReason",
-    type: new DefaultDataTypes.StringType({ maxLength: 200, fallback: "—" }),
+    type: new DefaultDataTypes.StringType({
+      maxLength: REASON_LENGTH,
+      fallback: "—",
+    }),
     readonlyBehavior: {
       new: ReadonlyBehaviorType.hidden,
       edit: ReadonlyBehaviorType.hidden,

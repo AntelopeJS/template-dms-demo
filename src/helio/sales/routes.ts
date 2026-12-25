@@ -28,10 +28,12 @@ import { PORTAL_BASE_URL, QUOTE_ACTIONS_API } from "./links";
 import { VALIDITY_DAYS } from "./options";
 import { PageHelioQuotes } from "./page";
 import { helioNow } from "../shared/clock";
+import { isText, type JsonValue } from "../shared/json";
+import { REASON_LENGTH } from "../shared/text-limits";
 import { WorkspaceId } from "../shared/workspace";
 
 interface RejectBody {
-  reason?: string;
+  reason?: JsonValue;
 }
 
 /**
@@ -108,6 +110,19 @@ async function moveQuote(
   if (outcome === "unknown")
     throw new Error(`Quote ${quote._id}: write outcome unknown`);
   if (outcome !== "applied") throw notInStatus(quote.status);
+}
+
+/** The reason typed when rejecting a quote, refused (400) when the quote could not keep it. */
+function rejectionReason(value: JsonValue | undefined): string {
+  const reason = isText(value) ? value.trim() : value;
+  if (reason === undefined || reason === null) return "";
+  if (!isText(reason) || reason.length > REASON_LENGTH) {
+    throw new HTTPResult(400, {
+      message: "$helio.sales.quotes.errors.reasonTooLong",
+      field: "reason",
+    });
+  }
+  return reason;
 }
 
 /** The row actions of the quotes table that no data route covers. */
@@ -228,7 +243,7 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
     @AuthUserWithPermission(canEdit) _user: User,
   ): Promise<{ ok: true }> {
     const quote = await quoteIn(this.tenantId, id, "sent");
-    const reason = body?.reason?.trim();
+    const reason = rejectionReason(body?.reason);
     await moveQuote(
       this.tenantId,
       quote,

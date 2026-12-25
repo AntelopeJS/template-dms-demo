@@ -155,6 +155,7 @@
           "notDraft": "Ce devis n'est plus un brouillon.",
           "notSent": "Ce devis n'est pas en attente de signature.",
           "noPortalLink": "Un brouillon n'a pas encore de lien de portail : envoyez-le d'abord.",
+          "reasonTooLong": "Le motif est un texte de 200 caractères au plus.",
           "businessVat": "Un client entreprise est facturé à 21 % : le taux de 6 % ne vaut que pour une habitation privée de plus de 10 ans."
         },
         "quickAction": "Nouveau devis"

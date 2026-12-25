@@ -181,6 +181,22 @@ async function checkQuoteRace(office: Member): Promise<void> {
   ]);
 }
 
+const LONG_REASON = "x".repeat(201);
+
+async function checkReason(office: Member): Promise<void> {
+  const quote = await rowOf(office, QUOTES, "status = 'sent'");
+  const path = `/api/helio/quote-actions/reject?id=${quote}`;
+  const long = await post(office, path, { reason: LONG_REASON });
+  const number = await post(office, path, { reason: 5 });
+  office.context.expect(long.step, [
+    equal(
+      "a quote is not rejected with a reason its column could not hold",
+      [long.status, number.status, await statusOf(office, QUOTES, quote)],
+      [400, 400, "sent"],
+    ),
+  ]);
+}
+
 const memberRules: Journey = {
   title:
     "a member reads and writes what their role covers, whichever route answers it: a project's page tells of its customer, its quote and its invoices only what the member may list in their tables",
@@ -200,6 +216,7 @@ const memberRules: Journey = {
     await checkProjectAccess(context, backend);
     const office = await newMember(context, backend, "office");
     await checkQuoteRace(office);
+    await checkReason(office);
   },
 };
 
