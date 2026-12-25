@@ -1,12 +1,13 @@
 import {
   equal,
   interrupted,
+  sleep,
   type Journey,
   type JourneyContext,
 } from "./harness.mts";
 import { homeJourneys } from "./journeys-home.mts";
 import { ruleJourneys } from "./journeys-rules.mts";
-import { workspaceJourneys } from "./journeys-workspaces.mts";
+import { execute, workspaceJourneys } from "./journeys-workspaces.mts";
 import { items, keys, pick, text, type Json } from "./json.mts";
 import { provisioned } from "./provisioning.mts";
 import {
@@ -388,11 +389,54 @@ const helioData: Journey = {
   },
 };
 
-const COUNTS = `(select coalesce(json_object_agg(table_schema || '.' || table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text::int order by table_schema collate "C", table_name collate "C"), '{}') from information_schema.tables where (table_schema = ${literal(TENANT_SCHEMA)} and table_name like 'helio\\_%') or (table_schema, table_name) in (('dms-core', 'tenants'), ('dms-tenant', 'mailing_templates'), ('dms-tenant', 'media_folders'), ('dms-core', 'plans')))`;
+const COUNTS = `(select coalesce(json_object_agg(table_schema || '.' || table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text::int order by table_schema collate "C", table_name collate "C"), '{}') from information_schema.tables where (table_schema = ${literal(TENANT_SCHEMA)} and table_name like 'helio\\_%') or (table_schema, table_name) in (('dms-core', 'tenants'), ('dms-tenant', 'mailing_templates'), ('dms-tenant', 'media_folders'), ('dms-tenant', 'seeded_plan_offers'), ('dms-core', 'plans')))`;
+
+/** A page an operator takes off the Starter plan, and one the plan was never offered, as if a new version had just registered it. */
+const REMOVED_PAGE = "helio.invoices";
+const NEW_PAGE = "helio.dashboard";
+const STARTER = `_id = 'helio-plan-starter'`;
+const GRANT_POLLS = 60;
+const GRANT_POLL_MS = 500;
+
+async function editStarterPlan(context: JourneyContext): Promise<void> {
+  await execute(
+    context,
+    "psql takes a page off the Starter plan, and another one off all it was offered",
+    `update "dms-core".plans set permissions = permissions - ${literal(REMOVED_PAGE)} - ${literal(NEW_PAGE)} where ${STARTER}; update ${helioTable("seeded_plan_offers")} set permissions = permissions - ${literal(NEW_PAGE)} where ${STARTER}`,
+  );
+}
+
+/** Checks the edited plan once the start has gone through the plans, which it does in the background. */
+async function checkStarterPlan(context: JourneyContext): Promise<void> {
+  const holds = (page: string) =>
+    `(select permissions ? ${literal(page)} from "dms-core".plans where ${STARTER})`;
+  const readPlan = () =>
+    query(
+      context,
+      "psql reads the Starter plan",
+      `json_build_array(${holds(NEW_PAGE)}, ${holds(REMOVED_PAGE)})`,
+    );
+  let plan = await readPlan();
+  for (
+    let poll = 0;
+    poll < GRANT_POLLS && items(plan.value)[0] !== true;
+    poll++
+  ) {
+    await sleep(GRANT_POLL_MS);
+    plan = await readPlan();
+  }
+  context.expect(plan.step, [
+    equal(
+      "the second start gives the plan the page it was never offered, and not the one an operator removed",
+      plan.value,
+      [true, false],
+    ),
+  ]);
+}
 
 const restart: Journey = {
   title:
-    "the first start provisions the default tenant with every Helio step, and a second start on the same database writes no Helio data twice: every demo collection and the tenants, plans, e-mail templates and media folders Helio provisions keep their counts, and the setup token the second start prints creates the owner",
+    "the first start provisions the default tenant with every Helio step, and a second start on the same database writes no Helio data twice: every demo collection and the tenants, plans, e-mail templates and media folders Helio provisions keep their counts, a plan gets a page registered since but not one an operator removed, and the setup token the second start prints creates the owner",
   entryPoint:
     "Ctrl+C on `pnpm dev` with `HELIO_SIMULATORS=off`, then `pnpm dev` again before the onboarding",
   async run(context) {
@@ -417,6 +461,7 @@ const restart: Journey = {
         true,
       ),
     ]);
+    await editStarterPlan(context);
     const second = await startBackend(context, project, {
       env: SIMULATORS_OFF,
     });
@@ -433,6 +478,7 @@ const restart: Journey = {
     context.expect(after.step, [
       equal("the second start changed no count", after.value, before.value),
     ]);
+    await checkStarterPlan(context);
     await createOwner(context, second);
   },
 };
