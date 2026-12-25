@@ -331,7 +331,7 @@ function unknownWrites(routes: Route[]): string[] {
 }
 
 /** Creates a workspace as the public sign-up form does, and logs its owner in. */
-async function signUp(
+export async function signUp(
   context: JourneyContext,
   api: Api,
   name: string,
@@ -369,7 +369,7 @@ async function signUp(
 const SIGN_UP = "/api/saas/register";
 
 /** Runs SQL in the project's database; the journey ends when it fails. */
-async function execute(
+export async function execute(
   context: JourneyContext,
   name: string,
   sql: string,

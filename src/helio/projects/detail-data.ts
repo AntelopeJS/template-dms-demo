@@ -1,9 +1,13 @@
-import { HTTPResult } from "@antelopejs/interface-api";
+import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
+import type { User } from "@antelopejs/interface-dms/auth/db";
+import { customerController } from "../crm/controller";
 import { CustomerModel } from "../crm/database";
 import type { Customer } from "../crm/database";
+import { invoiceController } from "../finance/controller";
 import { InvoiceModel } from "../finance/database";
 import type { Invoice } from "../finance/database";
+import { quoteController } from "../sales/controller";
 import { QuoteModel } from "../sales/database";
 import type { Quote } from "../sales/database";
 import { TeamMemberModel } from "../team/database";
@@ -11,13 +15,23 @@ import type { TeamMember } from "../team/database";
 import { ProjectModel, ProjectTaskModel } from "./database";
 import type { Project, ProjectTask } from "./database";
 import { helioNow } from "../shared/clock";
+import { callerPermissions, mayList } from "../shared/table-access";
+
+/** The rows of other tables the caller may read, on the page as in their table. */
+export interface ProjectAccess {
+  customers: boolean;
+  quotes: boolean;
+  invoices: boolean;
+}
 
 /**
  * Everything the detail page of one project shows, read in one go: the
  * project, its tasks, its customer, its quote, its invoices and the team
- * members. The routes of the page build their answers from it.
+ * members. The routes of the page build their answers from it. The quote and
+ * the invoices are read only for a caller whose `access` covers them.
  */
 export interface ProjectBundle {
+  access: ProjectAccess;
   project: Project;
   tasks: ProjectTask[];
   customer?: Customer;
@@ -32,6 +46,37 @@ export interface TaskCounts {
   doing: number;
   done: number;
   total: number;
+}
+
+/** What `permissions` lets a caller read of the rows a project points at. */
+export async function projectAccess(
+  permissions: Set<string>,
+): Promise<ProjectAccess> {
+  const [customers, quotes, invoices] = await Promise.all([
+    mayList(permissions, customerController),
+    mayList(permissions, quoteController),
+    mayList(permissions, invoiceController),
+  ]);
+  return { customers, quotes, invoices };
+}
+
+export async function callerAccess(
+  ctx: RequestContext,
+  user: User,
+): Promise<ProjectAccess> {
+  return projectAccess(await callerPermissions(ctx, user));
+}
+
+/** Refuses (403) a caller who may not list the `rows` a route answers. */
+export async function assertAccess(
+  ctx: RequestContext,
+  user: User,
+  rows: keyof ProjectAccess,
+): Promise<ProjectAccess> {
+  const access = await callerAccess(ctx, user);
+  if (!access[rows])
+    throw new HTTPResult(403, { message: "$helio.projects.detail.noAccess" });
+  return access;
 }
 
 /**
@@ -88,16 +133,17 @@ export async function loadQuote(
 export async function loadBundle(
   tenantId: string,
   id: string,
+  access: ProjectAccess,
 ): Promise<ProjectBundle> {
   const project = await loadProject(tenantId, id);
   const [tasks, customer, quote, invoices, team] = await Promise.all([
     loadTasks(tenantId, id),
     GetModel(CustomerModel, tenantId).get(project.customer),
-    loadQuote(tenantId, project.quote),
-    loadInvoices(tenantId, id),
+    access.quotes ? loadQuote(tenantId, project.quote) : undefined,
+    access.invoices ? loadInvoices(tenantId, id) : [],
     loadTeam(tenantId),
   ]);
-  return { project, tasks, customer, quote, invoices, team };
+  return { access, project, tasks, customer, quote, invoices, team };
 }
 
 export function countTasks(tasks: ProjectTask[]): TaskCounts {

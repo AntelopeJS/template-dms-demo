@@ -15,6 +15,7 @@ import {
 } from "@antelopejs/interface-dms/base";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { invoiceController } from "../finance/controller";
+import { projectAccess } from "./detail-data";
 import { projectDetailRoute } from "./links";
 import { projectController } from "./project-controller";
 import { HELIO_PROJECT_TOPICS } from "./topics";
@@ -25,7 +26,8 @@ import { newProjectTaskGuard } from "./task-guards";
  * Facts on the left, progress and the customer contact on the right. Like the
  * other panels of the tab set, every block reads its data from a detail route
  * scoped by `{{params.id}}`, and the tables are scoped the same way through
- * `routeParamFilters`.
+ * `routeParamFilters`. The invoicing meter and the contact say so, rather than
+ * fail, to a caller who may not list invoices or customers.
  */
 export function overviewPanel() {
   return Grid({ minColumnWidth: "300px" }).child(
@@ -65,7 +67,16 @@ export function overviewPanel() {
               format: "percent",
               tone: "success",
               size: "sm",
-            }),
+            }).onFilter(async (permissions, options) =>
+              (await projectAccess(permissions)).invoices
+                ? options
+                : {
+                    label: options.label,
+                    hint: "$helio.projects.detail.noAccess",
+                    format: "none",
+                    size: options.size,
+                  },
+            ),
           )
           .child(
             "contact",
@@ -75,7 +86,17 @@ export function overviewPanel() {
               card: false,
               dense: true,
               skeletonCount: 4,
-            }),
+            }).onFilter(async (permissions, options) =>
+              (await projectAccess(permissions)).customers
+                ? options
+                : {
+                    card: options.card,
+                    empty: {
+                      title: "$helio.projects.detail.overview.contact",
+                      description: "$helio.projects.detail.noAccess",
+                    },
+                  },
+            ),
           ),
       ),
   );

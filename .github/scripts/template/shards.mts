@@ -8,6 +8,7 @@ export const JOURNEY_SECONDS = {
   "backend › workspace-isolation": 72,
   "backend › restart": 68,
   "backend › helio-data": 56,
+  "backend › member-rules": 55,
   "deploy › production-env": 49,
   "tooling › lint-rejects": 49,
   "frontend › dashboard-dev": 42,

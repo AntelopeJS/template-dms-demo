@@ -61,10 +61,19 @@ function crewNames(project: Project, team: Map<string, TeamMember>): string {
 
 /**
  * The project's facts: who, what, where, when, for how much. A battery or a
- * charger has no peak power, so its capacity is a dash, not "0 kWp".
+ * charger has no peak power, so its capacity is a dash, not "0 kWp". The quote
+ * is left out for a caller who may not list quotes, not shown as missing.
  */
 export function projectFacts(bundle: ProjectBundle): KeyValueListItem[] {
-  const { project, customer, quote, team } = bundle;
+  const { access, project, customer, quote, team } = bundle;
+  const quoteFact: KeyValueListItem = {
+    id: "quote",
+    label: "$helio.projects.columns.quote",
+    value: quote?.number ?? null,
+    type: quote ? "link" : "text",
+    to: quote ? recordLink("quote", quote._id) : undefined,
+    copy: Boolean(quote),
+  };
   const address = addressLine(project);
   return [
     {
@@ -80,16 +89,12 @@ export function projectFacts(bundle: ProjectBundle): KeyValueListItem[] {
       value: customer?.name ?? null,
       type: "link",
       to: recordLink("customer", project.customer),
-      detail: customer?.isVip ? "$helio.projects.detail.facts.vip" : undefined,
+      detail:
+        access.customers && customer?.isVip
+          ? "$helio.projects.detail.facts.vip"
+          : undefined,
     },
-    {
-      id: "quote",
-      label: "$helio.projects.columns.quote",
-      value: quote?.number ?? null,
-      type: quote ? "link" : "text",
-      to: quote ? recordLink("quote", quote._id) : undefined,
-      copy: Boolean(quote),
-    },
+    ...(access.quotes ? [quoteFact] : []),
     {
       id: "type",
       label: "$helio.projects.columns.type",
@@ -191,14 +196,36 @@ export function customerContact(bundle: ProjectBundle): KeyValueListItem[] {
 
 /**
  * The figures above the tabs. A project without tasks says so, rather than
- * that nothing is left to do.
+ * that nothing is left to do. The invoiced amount is left out for a caller who
+ * may not list invoices.
  */
 export function projectStats(bundle: ProjectBundle): StatGroupItem[] {
-  const { project, tasks, invoices } = bundle;
+  const { access, project, tasks, invoices } = bundle;
   const counts = countTasks(tasks);
   const totals = invoiceTotals(invoices);
   const status = PROJECT_STATUSES.find((item) => item.value === project.status);
   const late = isLate(project);
+  const invoiced: StatGroupItem = {
+    id: "invoiced",
+    icon: "i-ph-receipt",
+    tone: totals.overdue > 0 ? "error" : "success",
+    eyebrow: "$helio.projects.detail.stats.invoiced",
+    value: {
+      key: "$helio.projects.detail.stats.money",
+      params: { amount: money(totals.invoiced) },
+    },
+    detail:
+      invoices.length === 0
+        ? "$helio.projects.detail.stats.noInvoices"
+        : totals.due > 0
+          ? {
+              key: "$helio.projects.detail.stats.due",
+              params: { amount: money(totals.due) },
+            }
+          : "$helio.projects.detail.stats.settled",
+    detailTone: totals.overdue > 0 ? "error" : "neutral",
+    to: `${projectPageUrl(project._id)}?section=invoices`,
+  };
   return [
     {
       id: "status",
@@ -252,27 +279,7 @@ export function projectStats(bundle: ProjectBundle): StatGroupItem[] {
             },
       to: `${projectPageUrl(project._id)}?section=tasks`,
     },
-    {
-      id: "invoiced",
-      icon: "i-ph-receipt",
-      tone: totals.overdue > 0 ? "error" : "success",
-      eyebrow: "$helio.projects.detail.stats.invoiced",
-      value: {
-        key: "$helio.projects.detail.stats.money",
-        params: { amount: money(totals.invoiced) },
-      },
-      detail:
-        invoices.length === 0
-          ? "$helio.projects.detail.stats.noInvoices"
-          : totals.due > 0
-            ? {
-                key: "$helio.projects.detail.stats.due",
-                params: { amount: money(totals.due) },
-              }
-            : "$helio.projects.detail.stats.settled",
-      detailTone: totals.overdue > 0 ? "error" : "neutral",
-      to: `${projectPageUrl(project._id)}?section=invoices`,
-    },
+    ...(access.invoices ? [invoiced] : []),
   ];
 }
 
