@@ -284,6 +284,35 @@ async function checkProjectCodes(office: Member): Promise<void> {
   ]);
 }
 
+/** A workspace whose subscription is suspended is refused by the hand-written ticket routes too. */
+async function checkSuspended(office: Member): Promise<void> {
+  const { context, tenant } = office;
+  const subscribe = (status: string) =>
+    execute(
+      context,
+      `psql gives the workspace a plan with the service desk, ${status}`,
+      `update ${helioTable("tenant_subscriptions")} set "planId" = 'helio-plan-pro', status = ${literal(status)} where _instance = ${literal(tenant)}`,
+    );
+  const assign = () =>
+    post(office, "/api/helio/tickets/bulk/assign", { assignee: "nobody" });
+  await subscribe("active");
+  const active = await assign();
+  await subscribe("suspended");
+  const refused = await assign();
+  context.expect(refused.step, [
+    equal(
+      "an active workspace reaches the bulk ticket routes",
+      active.status,
+      400,
+    ),
+    equal(
+      "a suspended one is refused",
+      [refused.status, refused.body],
+      [403, "saas.errors.workspace.access_blocked"],
+    ),
+  ]);
+}
+
 const memberRules: Journey = {
   title:
     "a member reads and writes what their role covers, whichever route answers it: a project's page tells of its customer, its quote and its invoices only what the member may list in their tables",
@@ -307,6 +336,7 @@ const memberRules: Journey = {
     await checkReminders(office);
     await checkRefusedCreation(context, backend);
     await checkProjectCodes(office);
+    await checkSuspended(office);
   },
 };
 

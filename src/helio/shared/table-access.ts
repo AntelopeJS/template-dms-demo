@@ -12,13 +12,19 @@ import {
   HasAnyPermission,
 } from "@antelopejs/interface-dms/permissions";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
+import { AssertTenantAccess } from "@antelopejs/interface-dms/tenant-access";
 
-/** The permissions a caller holds in the workspace of the request. */
+/**
+ * The permissions a caller holds in the workspace of the request. Refuses (403)
+ * every caller of a workspace the product is shut off for, such as one whose
+ * subscription is suspended, as the DMS's own guards do.
+ */
 export async function callerPermissions(
   ctx: RequestContext,
   user: User,
 ): Promise<Set<string>> {
   const tenantId = getRequestTenantId(ctx);
+  await AssertTenantAccess(user._id, tenantId);
   const member = await GetModel(TenantMemberModel, tenantId).getByUser(
     user._id,
   );
