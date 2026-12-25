@@ -15,29 +15,20 @@ import {
   runTenantLifecycleOperation,
 } from "@antelopejs/interface-dms/tenant-lifecycle";
 import { ProductCategoryModel, ProductModel } from "../catalog/database";
-import { buildProductCategories, buildProducts } from "../catalog/fixtures";
 import { CustomerModel, DealModel } from "../crm/database";
-import { withFirstContact } from "../crm/first-contact";
-import { buildCustomers, buildDeals } from "../crm/fixtures";
 import { ActivityModel } from "../dashboard/database";
-import { buildActivity } from "../dashboard/fixtures";
 import { InvoiceModel } from "../finance/database";
-import { buildInvoices } from "../finance/fixtures";
 import { SiteModel } from "../monitoring/database";
-import { buildSites } from "../monitoring/fixtures";
 import { ProjectModel, ProjectTaskModel } from "../projects/database";
-import { buildProjects, buildProjectTasks } from "../projects/fixtures";
 import { QuoteModel } from "../sales/database";
-import { buildQuotes } from "../sales/fixtures";
 import { TicketModel } from "../service/database";
-import { buildTickets } from "../service/fixtures";
 import { HelioSettingsModel } from "../settings/database";
 import { buildDefaultSettings } from "../settings/defaults";
-import { HELIO_SETTINGS_ID } from "../settings/types";
+import { settingsId } from "../settings/types";
 import { forgetWorkspace, touchWorkspace } from "../shared/live-workspaces";
 import { renewSeed } from "../shared/seed";
 import { TeamMemberModel } from "../team/database";
-import { buildTeamMembers } from "../team/fixtures";
+import { sampleRows } from "./sample-rows";
 
 const EXPORT_ID = "helio";
 const TABLE_PREFIX = "helio_";
@@ -68,35 +59,31 @@ async function writeMissing<Row extends { _id: string }>(
   }
 }
 
-/** Every sample row but the settings. A localized field is written in all its languages. */
-function businessRows(tenantId: string): Promise<void>[] {
+/** Writes every sample row but the settings. A localized field is written in all its languages. */
+function writeBusinessRows(tenantId: string): Promise<void>[] {
   renewSeed();
+  const rows = sampleRows(tenantId);
   return [
-    writeMissing(GetModel(TeamMemberModel, tenantId), buildTeamMembers()),
-    writeMissing(
-      GetModel(CustomerModel, tenantId),
-      withFirstContact(buildCustomers()),
-    ),
-    writeMissing(GetModel(DealModel, tenantId), buildDeals()),
+    writeMissing(GetModel(TeamMemberModel, tenantId), rows.team),
+    writeMissing(GetModel(CustomerModel, tenantId), rows.customers),
+    writeMissing(GetModel(DealModel, tenantId), rows.deals),
     writeMissing(
       GetModel(ProductCategoryModel, tenantId),
-      buildProductCategories().map((row) =>
+      rows.categories.map((row) =>
         ProductCategoryModel.fromPlainData(row).localize("*"),
       ),
     ),
     writeMissing(
       GetModel(ProductModel, tenantId),
-      buildProducts().map((row) =>
-        ProductModel.fromPlainData(row).localize("*"),
-      ),
+      rows.products.map((row) => ProductModel.fromPlainData(row).localize("*")),
     ),
-    writeMissing(GetModel(QuoteModel, tenantId), buildQuotes()),
-    writeMissing(GetModel(ProjectModel, tenantId), buildProjects()),
-    writeMissing(GetModel(ProjectTaskModel, tenantId), buildProjectTasks()),
-    writeMissing(GetModel(SiteModel, tenantId), buildSites()),
-    writeMissing(GetModel(InvoiceModel, tenantId), buildInvoices()),
-    writeMissing(GetModel(TicketModel, tenantId), buildTickets()),
-    writeMissing(GetModel(ActivityModel, tenantId), buildActivity()),
+    writeMissing(GetModel(QuoteModel, tenantId), rows.quotes),
+    writeMissing(GetModel(ProjectModel, tenantId), rows.projects),
+    writeMissing(GetModel(ProjectTaskModel, tenantId), rows.tasks),
+    writeMissing(GetModel(SiteModel, tenantId), rows.sites),
+    writeMissing(GetModel(InvoiceModel, tenantId), rows.invoices),
+    writeMissing(GetModel(TicketModel, tenantId), rows.tickets),
+    writeMissing(GetModel(ActivityModel, tenantId), rows.activity),
   ];
 }
 
@@ -107,10 +94,12 @@ function businessRows(tenantId: string): Promise<void>[] {
 async function writeSampleData(
   tenantId: string,
 ): Promise<PromiseSettledResult<void>[]> {
-  const rows = await Promise.allSettled(businessRows(tenantId));
+  const rows = await Promise.allSettled(writeBusinessRows(tenantId));
   if (rows.some(({ status }) => status === "rejected")) return rows;
   const settings = GetModel(HelioSettingsModel, tenantId);
-  return Promise.allSettled([writeMissing(settings, [buildDefaultSettings()])]);
+  return Promise.allSettled([
+    writeMissing(settings, [buildDefaultSettings(tenantId)]),
+  ]);
 }
 
 /**
@@ -122,7 +111,7 @@ async function writeSampleData(
  * block the deletion.
  */
 async function seedWorkspace(tenantId: string): Promise<void> {
-  if (await GetModel(HelioSettingsModel, tenantId).get(HELIO_SETTINGS_ID))
+  if (await GetModel(HelioSettingsModel, tenantId).get(settingsId(tenantId)))
     return;
   if ((await observeTenantLifecycle(tenantId)).closed) return;
   const writes = await runTenantLifecycleOperation(tenantId, () =>

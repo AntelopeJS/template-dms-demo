@@ -286,6 +286,7 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
         : undefined,
     ]);
     const pdf = renderQuoteDocument({
+      tenantId: this.tenantId,
       company: await readCompanyIdentity(this.tenantId),
       quote,
       customer,

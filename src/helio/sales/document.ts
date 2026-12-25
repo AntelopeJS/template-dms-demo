@@ -1,6 +1,7 @@
 import type { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import type { Customer } from "../crm/database";
 import { toEuros } from "../shared/money";
+import { rowName } from "../shared/row-id";
 import { PRODUCT_ROSTER } from "../shared/roster";
 import type { CompanyIdentity } from "../settings/company";
 import type { Quote, QuoteLine } from "./database";
@@ -20,6 +21,8 @@ import {
 } from "./pdf";
 
 export interface QuoteDocumentInput {
+  /** The workspace the quote belongs to. */
+  tenantId: string;
   quote: Quote;
   customer?: Customer;
   dealTitle?: string;
@@ -259,14 +262,14 @@ function drawTableHeader(page: PdfPage, f: Formatters, y: number): number {
 function drawRow(
   page: PdfPage,
   f: Formatters,
-  line: QuoteLine,
+  { line, tenantId }: { line: QuoteLine; tenantId: string },
   y: number,
   odd: boolean,
 ) {
   if (odd) page.rect(LEFT, y, RIGHT - LEFT, ROW_HEIGHT, ZEBRA);
   const baseline = y + 13.5;
-  const sku =
-    PRODUCT_ROSTER.find((entry) => entry.id === line.product)?.sku ?? "";
+  const product = rowName(tenantId, line.product);
+  const sku = PRODUCT_ROSTER.find(({ id }) => id === product)?.sku ?? "";
   page.text(
     COL.ref,
     baseline,
@@ -422,7 +425,7 @@ export function renderQuoteDocument(input: QuoteDocumentInput): string {
       page = continuationPage(doc, f, quote);
       y = drawTableHeader(page, f, 64);
     }
-    drawRow(page, f, line, y, i % 2 === 1);
+    drawRow(page, f, { line, tenantId: input.tenantId }, y, i % 2 === 1);
     y += ROW_HEIGHT;
   });
   if (y + END_BLOCK > ROWS_BOTTOM) {

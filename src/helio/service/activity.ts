@@ -1,6 +1,7 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { logActivity } from "../dashboard/log";
 import { teamIdsByRole } from "../shared/roster";
+import { rowId } from "../shared/row-id";
 import { type Ticket, TicketModel } from "./database";
 
 /** Actor of the activity entries for a ticket nobody holds: the office's first team member. */
@@ -19,7 +20,7 @@ export async function logTicketsResolved(
     tenantId,
     ...tickets.map((ticket) => ({
       type: "ticket_resolved" as const,
-      actor: ticket.assignee || DISPATCHER,
+      actor: ticket.assignee || rowId(tenantId, DISPATCHER),
       subject: `${ticket.number} · ${ticket.subject}`,
       record: { kind: "ticket" as const, id: ticket._id },
     })),
@@ -47,7 +48,7 @@ export async function logTicketsReopened(
     tenantId,
     ...tickets.map((ticket) => ({
       type: "ticket_reopened" as const,
-      actor: ticket.assignee || DISPATCHER,
+      actor: ticket.assignee || rowId(tenantId, DISPATCHER),
       subject: `${ticket.number} · ${ticket.subject}`,
       record: { kind: "ticket" as const, id: ticket._id },
     })),

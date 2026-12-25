@@ -4,6 +4,7 @@ import { mailInvoiceReminder } from "../platform/mailing/send";
 import { CustomerModel } from "../crm/database";
 import { type ActivityEntry, logActivity } from "../dashboard/log";
 import { teamIdsByRole } from "../shared/roster";
+import { rowId } from "../shared/row-id";
 import { DAY_MS } from "../shared/seed";
 import { type Invoice, InvoiceModel, type PaymentMethod } from "./database";
 import { isPastDue } from "./due";
@@ -33,7 +34,7 @@ export async function logInvoiceEvents(
       const customer = await customers.get(invoice.customer);
       return {
         type,
-        actor: ACCOUNTS,
+        actor: rowId(tenantId, ACCOUNTS),
         subject: [invoice.number, customer?.name].filter(Boolean).join(" · "),
         record: { kind: "invoice", id: invoice._id },
       };

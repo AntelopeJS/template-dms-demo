@@ -10,9 +10,9 @@ import { HelioSettingsModel } from "./database";
 import { buildDefaultSettings, generateApiKey, pickerDay } from "./defaults";
 import {
   type DateRange,
-  HELIO_SETTINGS_ID,
   type HelioSettingsValues,
   type ToggleableValue,
+  settingsId,
 } from "./types";
 import { isNumberPattern } from "./number-pattern";
 import { isValidVatNumber, normalizeVatNumber } from "./vat";
@@ -58,13 +58,13 @@ function settingsModel(tenantId: string): HelioSettingsModel {
  */
 async function readStored(tenantId: string): Promise<HelioSettingsValues> {
   const model = settingsModel(tenantId);
-  const stored = await model.get(HELIO_SETTINGS_ID);
+  const stored = await model.get(settingsId(tenantId));
   if (stored) return stored;
-  const defaults = buildDefaultSettings();
+  const defaults = buildDefaultSettings(tenantId);
   try {
     await model.insert(defaults);
   } catch (error) {
-    const written = await model.get(HELIO_SETTINGS_ID);
+    const written = await model.get(settingsId(tenantId));
     if (written) return written;
     throw error;
   }
@@ -244,7 +244,7 @@ export async function rotateApiKey(
 export async function resetSettings(tenantId: string): Promise<{ ok: true }> {
   const stored = await readStored(tenantId);
   await writeStored(tenantId, {
-    ...buildDefaultSettings(),
+    ...buildDefaultSettings(tenantId),
     apiKey: stored.apiKey,
     smtpPassword: stored.smtpPassword,
   });

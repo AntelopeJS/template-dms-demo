@@ -1,7 +1,9 @@
 import type { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
+import { rowId } from "../shared/row-id";
 
-/** The id of the one settings document. */
-export const HELIO_SETTINGS_ID = "company";
+/** The id of the one settings document of a workspace. */
+export const settingsId = (tenantId: string): string =>
+  rowId(tenantId, "company");
 
 /** One step of the payment reminder schedule (an `ArrayType` row). */
 export interface ReminderStep {

@@ -16,7 +16,7 @@ import type {
 const TABLE_NAME = "helio_settings";
 
 /**
- * The company settings of Helio: one document, keyed `HELIO_SETTINGS_ID`.
+ * The company settings of Helio: one document, keyed `settingsId`.
  * Every value the settings form edits is a top-level field; the structured
  * ones (address, repeaters, key-value pairs, localized texts) are stored as
  * they are submitted.

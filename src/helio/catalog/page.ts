@@ -65,7 +65,7 @@ export class PageHelioCatalog extends PageController(
       GetModel(ProductCategoryModel, this.tenantId).getAll(),
     ]);
     return {
-      items: catalogStats(products, categories, {
+      items: catalogStats(this.tenantId, products, categories, {
         active: tableViewLink(PageHelioCatalog, "table", { view: "active" }),
         toReorder: tableViewLink(PageHelioCatalog, "table", {
           view: "to-reorder",

@@ -1,6 +1,7 @@
 import type { Json } from "./json.mts";
+import { rowId } from "./walk-rows.mts";
 
-/** The seeded record a route opens, by the part of its path that names the collection. */
+/** The name of the seeded record a route opens (see `rowId`), by the part of its path that names the collection. */
 export const RECORDS: [part: string, id: string][] = [
   ["/project-detail/", "proj-001"],
   ["/operations/project/", "proj-001"],
@@ -33,7 +34,8 @@ export const ACTIONS: {
   route: string;
   method?: string;
   record?: [table: string, status: string];
-  body?: Json;
+  /** The body, for a member of the workspace `tenant`. */
+  body?: (tenant: string) => Json;
 }[] = [
   {
     route: "/api/helio/project-detail/:id/done",
@@ -50,7 +52,7 @@ export const ACTIONS: {
   {
     route: "/api/helio/quote-actions/reject",
     record: ["helio_quotes", "sent"],
-    body: { reason: "walk" },
+    body: () => ({ reason: "walk" }),
   },
   {
     route: "/api/helio/quote-actions/send",
@@ -62,7 +64,7 @@ export const ACTIONS: {
   },
   {
     route: "/dms/pages/helio/invoices/mark-paid",
-    body: { paymentMethod: "transfer" },
+    body: () => ({ paymentMethod: "transfer" }),
     record: ["helio_invoices", "overdue"],
   },
   {
@@ -72,7 +74,7 @@ export const ACTIONS: {
   {
     route: "/api/helio/tickets/bulk/assign",
     record: ["helio_tickets", "open"],
-    body: { assignee: "team-05" },
+    body: (tenant) => ({ assignee: rowId(tenant, "team-05") }),
   },
   {
     route: "/api/helio/tickets/bulk/resolve",
@@ -85,7 +87,7 @@ export const ACTIONS: {
   {
     route: "/dms/pages/helio/settings/values",
     method: "PUT",
-    body: { companyName: "Walk SRL" },
+    body: () => ({ companyName: "Walk SRL" }),
   },
   { route: "/dms/pages/helio/settings/api-key/rotate" },
   { route: "/dms/pages/helio/settings/reset" },

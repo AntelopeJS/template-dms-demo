@@ -5,7 +5,7 @@ import { buildDefaultSettings } from "../settings/defaults";
 import { Invoice } from "./database";
 import { renderInvoiceDocument } from "./document";
 
-const settings = buildDefaultSettings();
+const settings = buildDefaultSettings("default");
 const invoice = Object.assign(new Invoice(), {
   number: "2026-0001",
   status: "sent",

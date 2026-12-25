@@ -1,7 +1,7 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { HelioSettingsModel } from "../settings/database";
 import { pickerDay } from "../settings/defaults";
-import { type DateRange, HELIO_SETTINGS_ID } from "../settings/types";
+import { type DateRange, settingsId } from "../settings/types";
 import { isNumber } from "../shared/json";
 import type { TicketPriority } from "./database";
 import { SLA_HOURS } from "./options";
@@ -69,7 +69,7 @@ export async function readServiceLevels(
   tenantId: string,
 ): Promise<ServiceLevels> {
   const settings = await GetModel(HelioSettingsModel, tenantId).get(
-    HELIO_SETTINGS_ID,
+    settingsId(tenantId),
   );
   if (!settings) return BUILT_IN_LEVELS;
   return {

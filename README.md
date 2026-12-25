@@ -74,6 +74,10 @@ The local module lives in [`src/`](./src):
   sample data, about 1,600 rows with dates relative to now
   (`src/helio/platform/workspace-data.ts`). Deleting a workspace deletes them,
   and the workspace export holds them.
+- No two workspaces share the `_id` of a Helio row, because a database such as
+  MongoDB may keep all their rows in one collection. Build an id the code
+  chooses with `rowId` (`src/helio/shared/row-id.ts`): the publisher's workspace
+  has `cust-001`, any other one `<workspace>_cust-001`.
 - `src/helio/platform/` holds Helio's data in the other modules, namely the
   SaaS sample, e-mails, media library and public website. It is written once,
   when the DMS creates its `default` tenant on an empty database

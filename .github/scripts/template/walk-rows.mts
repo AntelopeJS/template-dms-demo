@@ -1,4 +1,4 @@
-import type { JourneyContext } from "./harness.mts";
+import { equal, type JourneyContext } from "./harness.mts";
 import { items, keys, pick, text } from "./json.mts";
 import { helioTable, literal, query, TENANT_SCHEMA } from "./project.mts";
 
@@ -13,6 +13,10 @@ export interface Workspace {
   tenant: string;
   token: string;
 }
+
+/** The `_id` of the seeded row `name` in a workspace that signed up. */
+export const rowId = (tenant: string, name: string): string =>
+  `${tenant}_${name}`;
 
 /** The columns of every Helio table, by table: `[name, type]` each. */
 export async function helioColumns(
@@ -71,6 +75,50 @@ export function plant(
     `insert into ${target} (_instance, _id, ${names}) select distinct on (_instance) _instance, ${literal(ELSEWHERE)}, ${names} from ${target} where ${outside}`,
     `update ${target} set ${marks} where ${outside}`,
   ].join(";\n");
+}
+
+/**
+ * What ties B's rows to another workspace: `shared`, the ids it has in common with one, and `foreign`, the values of
+ * B's rows that are the id of a row only the others hold, alone or at the end of a link.
+ */
+function strays(tables: string[], b: Workspace): string {
+  const every = tables
+    .map(
+      (table) =>
+        `select ${literal(table)} as name, _instance = ${literal(b.tenant)} as own, _id as id, to_jsonb(row) - '_instance' as row from ${helioTable(table)} as row`,
+    )
+    .join(" union all ");
+  return `(with rows as materialized (${every}),
+    shared as (select distinct mine.name || ' ' || mine.id as entry from rows as mine join rows as other using (name, id) where mine.own and not other.own),
+    named as (select distinct name || ' ' || (value #>> '{}') as entry, regexp_replace(value #>> '{}', '^.*[/=]', '') as id from rows, jsonb_path_query(row, 'strict $.** ? (@.type() == "string")') as value where own),
+    alien as (select id from rows where not own except select id from rows where own)
+    select json_build_object('shared', (select coalesce(json_agg(entry), '[]') from shared), 'foreign', (select coalesce(json_agg(entry), '[]') from named join alien using (id))))`;
+}
+
+/** Checks that no other workspace holds the id of a row of B, and that B's rows name no row of another workspace. */
+export async function checkIds(
+  context: JourneyContext,
+  tables: string[],
+  b: Workspace,
+  when: string,
+): Promise<void> {
+  const found = await query(
+    context,
+    `psql compares the ids of B's rows with the others' ${when}`,
+    strays(tables, b),
+  );
+  context.expect(found.step, [
+    equal(
+      "no row of another workspace has the id of a row of B",
+      items(pick(found.value, "shared")).slice(0, 5),
+      [],
+    ),
+    equal(
+      "B's rows name no row of another workspace",
+      items(pick(found.value, "foreign")).slice(0, 5),
+      [],
+    ),
+  ]);
 }
 
 /** One digest per Helio table of the rows `where` selects. */

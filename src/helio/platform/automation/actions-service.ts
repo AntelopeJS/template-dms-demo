@@ -25,6 +25,7 @@ import type { JsonValue } from "../../shared/json";
 import { type AlertKind, alertKindOf, priorityOf } from "./alert-kinds";
 import { fireTicketOpened } from "./events";
 import { helioNow } from "../../shared/clock";
+import { rowId } from "../../shared/row-id";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -103,7 +104,7 @@ async function insertAlertTicket(
 ): Promise<TicketSeed> {
   const createdAt = new Date(helioNow());
   const ticket: TicketSeed = {
-    _id: `ticket-alert-${createdAt.getTime().toString(36)}`,
+    _id: rowId(tenantId, `ticket-alert-${createdAt.getTime().toString(36)}`),
     number: await nextTicketNumber(tenantId),
     subject: `Alerte monitoring — ${kind.subject} (${site.name})`,
     customer: site.customer,

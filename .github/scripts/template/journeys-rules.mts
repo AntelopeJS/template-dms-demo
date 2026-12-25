@@ -13,7 +13,7 @@ import {
   type Reply,
 } from "./project.mts";
 import { provisioned } from "./provisioning.mts";
-import type { Workspace } from "./walk-rows.mts";
+import { rowId, type Workspace } from "./walk-rows.mts";
 
 const ROLES = helioTable("roles");
 const MEMBERS = helioTable("tenant_members");
@@ -247,13 +247,13 @@ async function checkProjectCodes(office: Member): Promise<void> {
   await execute(
     context,
     "psql gives a project a code in exponent notation",
-    `update ${table} set code = 'CH-1e30' where _instance = ${literal(tenant)} and _id = 'proj-001'`,
+    `update ${table} set code = 'CH-1e30' where _instance = ${literal(tenant)} and _id = ${literal(rowId(tenant, "proj-001"))}`,
   );
   const created: Json[] = [];
   for (const name of ["First", "Second"]) {
     const { status } = await post(office, "/api/helio/projects/new", {
       name,
-      customer: "cust-001",
+      customer: rowId(tenant, "cust-001"),
       type: "commercial_pv",
       status: "planned",
       plannedStart: "2026-01-05",

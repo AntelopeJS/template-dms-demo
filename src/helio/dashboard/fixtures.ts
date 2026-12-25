@@ -6,13 +6,16 @@ import { buildTickets } from "../service/fixtures";
 import { teamIdsByRole } from "../shared/roster";
 import { createRng, DAY_MS, padId, perSeed, type Rng } from "../shared/seed";
 import type { Activity } from "./database";
-import { ACTIVITY_TONES, activityLink } from "./activity-links";
+import { ACTIVITY_TONES, type ActivityRecordKind } from "./activity-links";
 import { helioNow } from "../shared/clock";
 
 export type ActivitySeed = Pick<
   Activity,
-  "_id" | "at" | "actor" | "type" | "subject" | "link" | "tone"
->;
+  "_id" | "at" | "actor" | "type" | "subject" | "tone"
+> & {
+  /** The record the entry links to. */
+  record: { kind: ActivityRecordKind; id: string };
+};
 
 const WINDOW_DAYS = 30;
 const MAX_EVENTS = 150;
@@ -27,8 +30,6 @@ const TECHNICIANS = teamIdsByRole("technician");
 export { HELIO_LINKS } from "./activity-links";
 
 type EventDraft = Omit<ActivitySeed, "_id" | "tone">;
-
-const link = activityLink;
 
 function recent(date: Date | undefined): date is Date {
   if (!date) return false;
@@ -48,7 +49,7 @@ function quoteEvents(rng: Rng): EventDraft[] {
         actor: owner,
         type: "quote_sent",
         subject,
-        link: link("quote", quote._id),
+        record: { kind: "quote", id: quote._id },
       });
     }
     if (quote.status === "accepted" && recent(quote.signedAt)) {
@@ -57,7 +58,7 @@ function quoteEvents(rng: Rng): EventDraft[] {
         actor: owner,
         type: "quote_accepted",
         subject,
-        link: link("quote", quote._id),
+        record: { kind: "quote", id: quote._id },
       });
       if (quote.deal) {
         const deal = dealFacts(quote.deal);
@@ -66,7 +67,7 @@ function quoteEvents(rng: Rng): EventDraft[] {
           actor: deal.owner,
           type: "deal_won",
           subject: deal.title,
-          link: link("deal", deal._id),
+          record: { kind: "deal", id: deal._id },
         });
       }
     }
@@ -86,7 +87,7 @@ function projectEvents(): EventDraft[] {
         actor,
         type: "project_started",
         subject,
-        link: link("project", project._id),
+        record: { kind: "project", id: project._id },
       });
     }
     if (
@@ -98,7 +99,7 @@ function projectEvents(): EventDraft[] {
         actor,
         type: "project_done",
         subject,
-        link: link("project", project._id),
+        record: { kind: "project", id: project._id },
       });
     }
   }
@@ -118,7 +119,7 @@ function ticketEvents(rng: Rng): EventDraft[] {
         actor,
         type: "ticket_opened",
         subject,
-        link: link("ticket", ticket._id),
+        record: { kind: "ticket", id: ticket._id },
       });
     }
     if (recent(ticket.resolvedAt)) {
@@ -127,7 +128,7 @@ function ticketEvents(rng: Rng): EventDraft[] {
         actor,
         type: "ticket_resolved",
         subject,
-        link: link("ticket", ticket._id),
+        record: { kind: "ticket", id: ticket._id },
       });
     }
   }
@@ -144,7 +145,7 @@ function invoiceEvents(rng: Rng): EventDraft[] {
         actor: rng.pick(OFFICE),
         type: "invoice_paid",
         subject,
-        link: link("invoice", invoice._id),
+        record: { kind: "invoice", id: invoice._id },
       });
     }
     const overdueAt = new Date(invoice.dueAt.getTime() + DAY_MS);
@@ -154,7 +155,7 @@ function invoiceEvents(rng: Rng): EventDraft[] {
         actor: rng.pick(OFFICE),
         type: "invoice_overdue",
         subject,
-        link: link("invoice", invoice._id),
+        record: { kind: "invoice", id: invoice._id },
       });
     }
   }

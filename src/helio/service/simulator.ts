@@ -3,6 +3,7 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import { SiteModel, type Site } from "../monitoring/database";
 import { fireTicketOpened } from "../platform/automation/events";
+import { rowId, rowName } from "../shared/row-id";
 import { createRng, type Rng } from "../shared/seed";
 import { type Ticket, type TicketChannel, TicketModel } from "./database";
 import {
@@ -41,20 +42,21 @@ const MAX_SIMULATED = 12;
 const URGENT_SPACING_MS = 3 * HOUR_MS;
 
 const isOpen = (ticket: Ticket): boolean => !ticket.resolvedAt;
-const isSimulated = (ticket: Ticket): boolean =>
-  ticket._id.startsWith(SIMULATED_PREFIX);
+const isSimulated = (tenantId: string, ticket: Ticket): boolean =>
+  rowName(tenantId, ticket._id).startsWith(SIMULATED_PREFIX);
 /**
  * Whether the ticket notified the owners (notifications.ts): the notification
  * links to it, so it is never cleared.
  */
 const isNotified = (ticket: Ticket): boolean => ticket.priority === "urgent";
 
-/** Open tickets held, by assignee: the dispatcher evens the load out. */
-function loadOf(tickets: Ticket[]): Map<string, number> {
+/** Open tickets held, by name of the assignee's row: the dispatcher evens the load out. */
+function loadOf(tenantId: string, tickets: Ticket[]): Map<string, number> {
   const load = new Map<string, number>();
   for (const ticket of tickets.filter(isOpen)) {
-    if (ticket.assignee)
-      load.set(ticket.assignee, (load.get(ticket.assignee) ?? 0) + 1);
+    if (!ticket.assignee) continue;
+    const holder = rowName(tenantId, ticket.assignee);
+    load.set(holder, (load.get(holder) ?? 0) + 1);
   }
   return load;
 }
@@ -66,6 +68,7 @@ function loadOf(tickets: Ticket[]): Map<string, number> {
  * without `urgentAllowed` an urgent draw becomes high.
  */
 function draftTicket(
+  tenantId: string,
   rng: Rng,
   site: Site,
   number: string,
@@ -88,7 +91,10 @@ function draftTicket(
   const text = rng.pick(SUBJECTS[category]);
   const createdAt = new Date();
   return {
-    _id: `${SIMULATED_PREFIX}${createdAt.getTime().toString(36)}`,
+    _id: rowId(
+      tenantId,
+      `${SIMULATED_PREFIX}${createdAt.getTime().toString(36)}`,
+    ),
     number,
     subject: text.subject,
     customer: site.customer,
@@ -117,15 +123,18 @@ interface Changes {
  * resolved by hand) follow the same clock from where they stand.
  */
 async function advanceSimulated(
+  tenantId: string,
   rng: Rng,
   model: TicketModel,
   tickets: Ticket[],
 ): Promise<Changes> {
   const now = Date.now();
-  const load = loadOf(tickets);
+  const load = loadOf(tenantId, tickets);
+  const holderOf = ({ category, customer }: Ticket): string =>
+    assigneeFor(rng, category, rowName(tenantId, customer), load);
   const changes: Changes = { updated: [], deleted: [] };
   const simulated = tickets
-    .filter(isSimulated)
+    .filter((ticket) => isSimulated(tenantId, ticket))
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   let clearable = 0;
   for (const ticket of simulated) {
@@ -142,9 +151,7 @@ async function advanceSimulated(
       await model.update(ticket._id, {
         status: "resolved",
         resolvedAt: new Date(),
-        assignee:
-          ticket.assignee ??
-          assigneeFor(rng, ticket.category, ticket.customer, load),
+        assignee: ticket.assignee ?? rowId(tenantId, holderOf(ticket)),
       });
       changes.updated.push(ticket._id);
     } else if (
@@ -152,10 +159,10 @@ async function advanceSimulated(
       !ticket.resolvedAt &&
       age > ASSIGN_AFTER_MS
     ) {
-      const assignee = assigneeFor(rng, ticket.category, ticket.customer, load);
-      load.set(assignee, (load.get(assignee) ?? 0) + 1);
+      const holder = holderOf(ticket);
+      load.set(holder, (load.get(holder) ?? 0) + 1);
       await model.update(ticket._id, {
-        assignee,
+        assignee: rowId(tenantId, holder),
         status: ticket.status === "new" ? "open" : ticket.status,
       });
       changes.updated.push(ticket._id);
@@ -186,7 +193,7 @@ async function simulateTicket(tenantId: string): Promise<void> {
   const rng = createRng(Date.now() >>> 0);
   const model = GetModel(TicketModel, tenantId);
   const tickets = await model.getAll();
-  const changes = await advanceSimulated(rng, model, tickets);
+  const changes = await advanceSimulated(tenantId, rng, model, tickets);
   await announce(tenantId, "tickets.updated", changes.updated);
   await announce(tenantId, "tickets.deleted", changes.deleted);
   await openSimulatedTicket(tenantId, rng, tickets);
@@ -206,12 +213,13 @@ async function openSimulatedTicket(
   const sites = await GetModel(SiteModel, tenantId).getAll();
   if (sites.length === 0) return;
   const lastUrgent = tickets
-    .filter((ticket) => isSimulated(ticket) && isNotified(ticket))
+    .filter((ticket) => isSimulated(tenantId, ticket) && isNotified(ticket))
     .reduce(
       (latest, ticket) => Math.max(latest, ticket.createdAt.getTime()),
       0,
     );
   const ticket = draftTicket(
+    tenantId,
     rng,
     rng.pick(sites),
     await nextTicketNumber(tenantId),

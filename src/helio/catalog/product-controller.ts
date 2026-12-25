@@ -41,6 +41,7 @@ import {
   STOCK_LEVELS,
   type StockLevel,
 } from "./options";
+import { ROW_ID_SEPARATOR } from "../shared/row-id";
 import { WorkspaceModel } from "../shared/workspace";
 
 /**
@@ -144,8 +145,10 @@ class productDataAPI extends DataController(
    * The family is the parent of the product's range, read in the database
    * from helio_product_categories: the views and the quick filter narrow on
    * the families instead of every range, without a stored copy that could
-   * drift when a range moves. Hidden by default: the list route answers it
-   * whenever the Columns menu shows it (Query.ListPage, interface-data-api#43).
+   * drift when a range moves. It answers the family's row name (`rowId`), the
+   * same in every workspace, which `PRODUCT_FAMILIES` lists. Hidden by default:
+   * the list route answers it whenever the Columns menu shows it
+   * (Query.ListPage, interface-data-api#43).
    */
   @Listable()
   @Sortable()
@@ -154,7 +157,10 @@ class productDataAPI extends DataController(
       db
         .table(CATEGORIES_TABLE)
         .get(row.key("category").cast<string>())
-        .key("parent"),
+        .key("parent")
+        .do((parent) =>
+          parent.cast<string>().split(ROW_ID_SEPARATOR).index(-1),
+        ),
     { default: null },
   )
   @Column({

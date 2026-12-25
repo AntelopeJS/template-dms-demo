@@ -24,7 +24,7 @@ import {
   TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
 import { HelioSettingsModel } from "../settings/database";
-import { HELIO_SETTINGS_ID } from "../settings/types";
+import { settingsId } from "../settings/types";
 import { isObject } from "../shared/json";
 import type { TeamRole } from "../shared/roster";
 import { TeamMember, TeamMemberModel } from "../team/database";
@@ -82,7 +82,7 @@ export async function defaultHolderFor(
 ): Promise<string | undefined> {
   if (priority === "urgent" && tenantId === DEFAULT_TENANT_ID) return undefined;
   const settings = await GetModel(HelioSettingsModel, tenantId).get(
-    HELIO_SETTINGS_ID,
+    settingsId(tenantId),
   );
   const id = settings?.defaultTechnician ?? undefined;
   return (await isTicketHolder(tenantId, id)) ? id : undefined;

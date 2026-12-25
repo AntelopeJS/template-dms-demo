@@ -2,6 +2,7 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { type Invoice, InvoiceModel } from "../finance/database";
 import { type Quote, QuoteModel } from "../sales/database";
 import { roundToWholeEuros } from "../shared/money";
+import { rowName } from "../shared/row-id";
 import { PRODUCT_CATEGORY_ROSTER, PRODUCT_ROSTER } from "../shared/roster";
 import type { ReaderLanguage } from "./locale";
 import {
@@ -233,6 +234,7 @@ function familyName(familyId: string, language: ReaderLanguage): string {
 }
 
 function mixOf(
+  tenantId: string,
   quotes: readonly Quote[],
   range: TimeRange,
 ): Map<string, number> {
@@ -240,7 +242,8 @@ function mixOf(
   for (const quote of quotes) {
     if (!within(quote.signedAt, range)) continue;
     for (const line of quote.lines ?? []) {
-      const family = PRODUCT_FAMILY.get(line.product) ?? "cat-services";
+      const family =
+        PRODUCT_FAMILY.get(rowName(tenantId, line.product)) ?? "cat-services";
       totals.set(family, (totals.get(family) ?? 0) + line.qty * line.unitPrice);
     }
   }
@@ -258,10 +261,10 @@ export async function productMix(
   language: ReaderLanguage,
 ): Promise<ChartCardPayload> {
   const quotes = await acceptedQuotes(tenantId);
-  const totals = mixOf(quotes, period.range);
+  const totals = mixOf(tenantId, quotes, period.range);
   const value = roundToWholeEuros(sumOf(totals));
   const previous = period.compare
-    ? roundToWholeEuros(sumOf(mixOf(quotes, period.compare)))
+    ? roundToWholeEuros(sumOf(mixOf(tenantId, quotes, period.compare)))
     : undefined;
   const data = [...totals.entries()]
     .sort(([, a], [, b]) => b - a)

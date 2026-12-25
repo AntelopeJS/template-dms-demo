@@ -12,7 +12,7 @@ function seededKey(env: Record<string, string>): string {
     process.execPath,
     [
       "-e",
-      `console.log(require(${JSON.stringify(DEFAULTS)}).buildDefaultSettings().apiKey)`,
+      `console.log(require(${JSON.stringify(DEFAULTS)}).buildDefaultSettings('default').apiKey)`,
     ],
     { env: { ...inherited, ...env }, encoding: "utf8" },
   ).trim();

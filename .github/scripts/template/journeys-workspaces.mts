@@ -31,12 +31,14 @@ import {
   TABLE_WRITES,
 } from "./walk-recipes.mts";
 import {
+  checkIds,
   digests,
   ELSEWHERE,
   helioColumns,
   LEAK_NUMBER,
   LEAK_TEXT,
   plant,
+  rowId,
   type Workspace,
 } from "./walk-rows.mts";
 
@@ -192,10 +194,11 @@ async function readAll(walk: Walk, id?: string): Promise<Answer[]> {
     const table = [...firstIds.keys()].find((name) =>
       location.startsWith(`${name}/`),
     );
+    const seeded = RECORDS.find(([part]) => location.includes(part))?.[1];
     const own =
-      RECORDS.find(([part]) => location.includes(part))?.[1] ??
-      firstIds.get(table ?? "") ??
-      "none";
+      seeded === undefined
+        ? (firstIds.get(table ?? "") ?? "none")
+        : rowId(walk.member.tenant, seeded);
     const path = readingPath(location, id ?? own);
     answers.push(answerOf(location, await send(walk, "GET", path)));
   }
@@ -293,10 +296,10 @@ async function writeTable(walk: Walk, table: string): Promise<Answer[]> {
 /** Runs every write that is no table route on a record only the other workspaces have, then on one of B. */
 async function writeActions(walk: Walk): Promise<Answer[]> {
   const answers: Answer[] = [];
-  for (const { route, method = "POST", record, body = {} } of ACTIONS) {
+  for (const { route, method = "POST", record, body } of ACTIONS) {
     const run = (id: string) =>
       send(walk, method, `${route.replace(":id", id)}?id=${id}&ids=${id}`, {
-        body,
+        body: body?.(walk.member.tenant) ?? {},
       });
     if (record === undefined) {
       answers.push(answerOf(route, await run("none")));
@@ -498,18 +501,21 @@ export async function walkWorkspaces(
   );
   const walk: Walk = { context, api, member: b, routes };
   const columns = await helioColumns(context);
+  const tables = [...columns.keys()];
   await checkSchemas(context);
   await checkReads(walk, async () => {
     await send({ ...walk, member: a }, "GET", "/api/helio/customers/list");
+    await checkIds(context, tables, b, "once seeded");
     const sql = [...columns].map(([table, names]) => plant(table, names, a, b));
     await execute(context, "psql marks the rows outside of B", sql.join(";\n"));
   });
-  await checkWrites(walk, [...columns.keys()]);
+  await checkWrites(walk, tables);
+  await checkIds(context, tables, b, "after its writes");
 }
 
 const isolation: Journey = {
   title:
-    "a member of a workspace reads and changes only that workspace's Helio data, whichever route it calls: once every row of the other workspaces is marked, no route answers a mark, and after every write no row outside of the workspace has changed",
+    "a member of a workspace reads and changes only that workspace's Helio data, whichever route it calls: once every row of the other workspaces is marked, no route answers a mark, and after every write no row outside of the workspace has changed; no id of its rows exists in another workspace",
   entryPoint:
     "every route Helio registers, called with the token of a workspace created at the public sign-up",
   async run(context) {

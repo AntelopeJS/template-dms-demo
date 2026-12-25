@@ -1,7 +1,7 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { HelioSettingsModel } from "./database";
 import { buildDefaultSettings } from "./defaults";
-import { HELIO_SETTINGS_ID, type HelioSettingsValues } from "./types";
+import { type HelioSettingsValues, settingsId } from "./types";
 
 /**
  * The settings as saved on the Settings page, for the code that applies them
@@ -12,7 +12,7 @@ export async function currentSettings(
   tenantId: string,
 ): Promise<HelioSettingsValues> {
   const stored = await GetModel(HelioSettingsModel, tenantId).get(
-    HELIO_SETTINGS_ID,
+    settingsId(tenantId),
   );
-  return stored ?? buildDefaultSettings();
+  return stored ?? buildDefaultSettings(tenantId);
 }

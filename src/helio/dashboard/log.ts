@@ -9,6 +9,7 @@ import {
 } from "./activity-links";
 import { ActivityModel } from "./database";
 import { helioNow } from "../shared/clock";
+import { rowId } from "../shared/row-id";
 
 export { ACTIVITY_TONES, activityLink, HELIO_LINKS } from "./activity-links";
 
@@ -46,7 +47,7 @@ export async function logActivity(
     for (const entry of entries) {
       sequence += 1;
       await model.insert({
-        _id: `act-${at.getTime().toString(36)}-${sequence}`,
+        _id: rowId(tenantId, `act-${at.getTime().toString(36)}-${sequence}`),
         at,
         actor: entry.actor,
         type: entry.type,
