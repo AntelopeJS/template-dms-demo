@@ -1,12 +1,10 @@
 import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import type { DataControllerCallback } from "@antelopejs/interface-data-api";
-import type { Parameters } from "@antelopejs/interface-data-api/components";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { QuoteModel } from "../sales/database";
-import { readBody } from "../shared/body-defaults";
+import { withBodyDefaults } from "../shared/body-defaults";
 import { isObject, isText, type JsonValue } from "../shared/json";
 import { ProjectModel } from "./database";
-import { resolveRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /** The start of every project code. */
 const PREFIX = "CH-";
@@ -36,46 +34,13 @@ const blank = (value: JsonValue | undefined): boolean =>
   value === null ||
   (isText(value) && value.trim() === "");
 
-/**
- * The `new` route with the code filled in when the body leaves it empty. A
- * `new` guard only gets a parsed copy of the body, so the code is written
- * into the body, handed on parsed, before the route (permission check,
- * guards, validation) runs.
- */
+/** The `new` route with the code filled in when the body leaves it empty. */
 export function withProjectCode(
   route: DataControllerCallback,
 ): DataControllerCallback {
-  return {
-    ...route,
-    func: async function (
-      this: unknown,
-      ctx: RequestContext,
-      params: Parameters.NewParameters,
-      raw: Buffer | string,
-      ...rest: unknown[]
-    ) {
-      const body = readBody(raw);
-      if (!body || !blank(body.code)) {
-        const untouched: unknown = route.func.call(
-          this,
-          ctx,
-          params,
-          raw,
-          ...rest,
-        );
-        return untouched;
-      }
-      body.code = await nextProjectCode(await resolveRequestTenantId(ctx));
-      const created: unknown = route.func.call(
-        this,
-        ctx,
-        params,
-        body,
-        ...rest,
-      );
-      return created;
-    },
-  };
+  return withBodyDefaults(route, async (body, tenantId) => {
+    if (blank(body.code)) body.code = await nextProjectCode(tenantId);
+  });
 }
 
 /**

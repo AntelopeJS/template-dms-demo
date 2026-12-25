@@ -31,14 +31,16 @@ export async function callerPermissions(
 }
 
 /**
- * Whether `permissions` lets its holder list the rows of `controller`, as the
- * controller's own list route decides: the `list` permission of one of the
- * tables showing them. A route that answers those rows another way asks it too.
+ * Whether `permissions` lets its holder run `action` on the rows of
+ * `controller`, as the controller's own route decides: the permission of that
+ * action on one of the tables showing them. Code that reads those rows another
+ * way, or before the route runs, asks it too.
  */
-export function mayList(
+export function mayRun(
   permissions: Set<string>,
   controller: ControllerClass,
+  action: "list" | "add",
 ): Promise<boolean> {
   const meta = GetMetadata(controller, TableViewMeta);
-  return HasAnyPermission(permissions, meta.actionPermissionIds("list"));
+  return HasAnyPermission(permissions, meta.actionPermissionIds(action));
 }

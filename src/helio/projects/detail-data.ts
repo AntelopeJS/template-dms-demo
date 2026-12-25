@@ -15,7 +15,7 @@ import type { TeamMember } from "../team/database";
 import { ProjectModel, ProjectTaskModel } from "./database";
 import type { Project, ProjectTask } from "./database";
 import { helioNow } from "../shared/clock";
-import { callerPermissions, mayList } from "../shared/table-access";
+import { callerPermissions, mayRun } from "../shared/table-access";
 
 /** The rows of other tables the caller may read, on the page as in their table. */
 export interface ProjectAccess {
@@ -53,9 +53,9 @@ export async function projectAccess(
   permissions: Set<string>,
 ): Promise<ProjectAccess> {
   const [customers, quotes, invoices] = await Promise.all([
-    mayList(permissions, customerController),
-    mayList(permissions, quoteController),
-    mayList(permissions, invoiceController),
+    mayRun(permissions, customerController, "list"),
+    mayRun(permissions, quoteController, "list"),
+    mayRun(permissions, invoiceController, "list"),
   ]);
   return { customers, quotes, invoices };
 }

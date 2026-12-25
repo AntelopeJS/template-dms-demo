@@ -1,4 +1,8 @@
-import type { RequestContext } from "@antelopejs/interface-api";
+import type {
+  ControllerClass,
+  RequestContext,
+} from "@antelopejs/interface-api";
+import type { User } from "@antelopejs/interface-dms/auth/db";
 import type { DataControllerCallback } from "@antelopejs/interface-data-api";
 import type { Parameters } from "@antelopejs/interface-data-api/components";
 import {
@@ -9,6 +13,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from "./json";
+import { callerPermissions, mayRun } from "./table-access";
 import { resolveRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /**
@@ -61,7 +66,8 @@ export const isBlank = (value: JsonValue | undefined): boolean =>
  * amended object is handed on (the data API takes a parsed body since
  * interface-data-api#43); the route's permission check, guard and
  * validation then see them as sent. `fill` also gets the caller's workspace,
- * whose rows it reads.
+ * whose rows it reads: a caller who may not add a row goes to the route as they
+ * came, which refuses them before anything is read.
  */
 export function withBodyDefaults(
   route: DataControllerCallback,
@@ -70,14 +76,15 @@ export function withBodyDefaults(
   return {
     ...route,
     func: async function (
-      this: unknown,
+      this: { constructor: ControllerClass },
       ctx: RequestContext,
       params: Parameters.NewParameters,
       raw: Buffer | string,
-      ...rest: unknown[]
+      ...rest: [user: User, ...args: unknown[]]
     ) {
       const body = readBody(raw);
-      if (!body) {
+      const permissions = await callerPermissions(ctx, rest[0]);
+      if (!body || !(await mayRun(permissions, this.constructor, "add"))) {
         const untouched: unknown = route.func.call(
           this,
           ctx,

@@ -216,6 +216,30 @@ async function checkReminders(office: Member): Promise<void> {
   ]);
 }
 
+/** A member who may not add projects is refused before the table is read for the next code. */
+async function checkRefusedCreation(
+  context: JourneyContext,
+  api: Api,
+): Promise<void> {
+  const reader = await newMember(context, api, "reader");
+  await restrict(
+    reader,
+    "(id = 'helio' or id like 'helio.operations%') and id not like '%.add'",
+  );
+  const refused = await whileHeld(
+    context,
+    `lock table ${helioTable("helio_projects")} in access exclusive mode`,
+    () => post(reader, "/api/helio/projects/new", { name: "Refused" }),
+  );
+  context.expect(refused.step, [
+    equal(
+      "a member who may not add projects is refused without reading them",
+      [refused.status, refused.seconds < HELD_SECONDS / 2],
+      [403, true],
+    ),
+  ]);
+}
+
 const memberRules: Journey = {
   title:
     "a member reads and writes what their role covers, whichever route answers it: a project's page tells of its customer, its quote and its invoices only what the member may list in their tables",
@@ -237,6 +261,7 @@ const memberRules: Journey = {
     await checkQuoteRace(office);
     await checkReason(office);
     await checkReminders(office);
+    await checkRefusedCreation(context, backend);
   },
 };
 
