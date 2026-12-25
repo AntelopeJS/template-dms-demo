@@ -5,6 +5,7 @@ import {
   type JourneyContext,
 } from "./harness.mts";
 import { homeJourneys } from "./journeys-home.mts";
+import { workspaceJourneys } from "./journeys-workspaces.mts";
 import { items, keys, pick, text, type Json } from "./json.mts";
 import { provisioned } from "./provisioning.mts";
 import {
@@ -413,6 +414,7 @@ const restart: Journey = {
 
 export const backendJourneys = {
   ...homeJourneys,
+  ...workspaceJourneys,
   "helio-data": helioData,
   restart,
 };

@@ -5,6 +5,7 @@
 export const JOURNEY_SECONDS = {
   "deploy › frontend-image": 134,
   "project › database-mapping": 101,
+  "backend › workspace-isolation": 72,
   "backend › restart": 68,
   "backend › helio-data": 56,
   "deploy › production-env": 49,
