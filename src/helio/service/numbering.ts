@@ -1,6 +1,8 @@
 import type { RequestContext } from "@antelopejs/interface-api";
 import type { DataControllerCallback } from "@antelopejs/interface-data-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
+import { nextNumber } from "../settings/number-pattern";
+import { helioNow } from "../shared/clock";
 import { textOf, withBodyDefaults } from "../shared/body-defaults";
 import { isObject, isText } from "../shared/json";
 import { fireTicketOpened } from "../platform/automation/events";
@@ -10,7 +12,8 @@ import { TicketModel } from "./database";
 import { notifyUrgentTicket } from "./notifications";
 import { resolveRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
-const PREFIX = "T-";
+/** How a ticket number is written, as a pattern of `nextNumber`. */
+const NUMBER_PATTERN = "T-{SEQ:1}";
 
 /**
  * The next free number, after the highest one already used. Numbers follow
@@ -19,12 +22,13 @@ const PREFIX = "T-";
  */
 export async function nextTicketNumber(tenantId: string): Promise<string> {
   const tickets = await GetModel(TicketModel, tenantId).getAll();
-  const last = tickets.reduce((highest, ticket) => {
-    if (!ticket.number?.startsWith(PREFIX)) return highest;
-    const sequence = Number(ticket.number.slice(PREFIX.length));
-    return Number.isFinite(sequence) ? Math.max(highest, sequence) : highest;
-  }, 0);
-  return `${PREFIX}${last + 1}`;
+  const numbers = tickets.map((ticket) => ticket.number);
+  return nextNumber(
+    NUMBER_PATTERN,
+    new Date(helioNow()),
+    numbers,
+    NUMBER_PATTERN,
+  );
 }
 
 /**

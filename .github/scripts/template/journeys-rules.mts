@@ -240,6 +240,50 @@ async function checkRefusedCreation(
   ]);
 }
 
+/** A code typed as "CH-1e30" is no number of the sequence, so the codes after it stay free. */
+async function checkProjectCodes(office: Member): Promise<void> {
+  const { context, tenant } = office;
+  const table = helioTable("helio_projects");
+  await execute(
+    context,
+    "psql gives a project a code in exponent notation",
+    `update ${table} set code = 'CH-1e30' where _instance = ${literal(tenant)} and _id = 'proj-001'`,
+  );
+  const created: Json[] = [];
+  for (const name of ["First", "Second"]) {
+    const { status } = await post(office, "/api/helio/projects/new", {
+      name,
+      customer: "cust-001",
+      type: "commercial_pv",
+      status: "planned",
+      plannedStart: "2026-01-05",
+      plannedEnd: "2026-01-06",
+      address: {
+        streetName: "Rue Royale",
+        houseNumber: "1",
+        postalCode: "4900",
+        city: "Spa",
+        countrySubdivision: "Liège",
+        countryCode: "BE",
+      },
+    });
+    created.push(status);
+  }
+  const codes = await query(
+    context,
+    "psql reads the codes given",
+    `(select jsonb_agg(code order by code) from ${table} where _instance = ${literal(tenant)} and name in ('First', 'Second'))`,
+  );
+  context.expect(codes.step, [
+    equal("both projects without a code are created", created, [200, 200]),
+    equal(
+      "their codes are digits",
+      items(codes.value).map((code) => /^CH-\d{4}$/.test(text(code))),
+      [true, true],
+    ),
+  ]);
+}
+
 const memberRules: Journey = {
   title:
     "a member reads and writes what their role covers, whichever route answers it: a project's page tells of its customer, its quote and its invoices only what the member may list in their tables",
@@ -262,6 +306,7 @@ const memberRules: Journey = {
     await checkReason(office);
     await checkReminders(office);
     await checkRefusedCreation(context, backend);
+    await checkProjectCodes(office);
   },
 };
 

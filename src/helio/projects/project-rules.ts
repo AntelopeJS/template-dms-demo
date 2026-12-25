@@ -2,15 +2,14 @@ import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import type { DataControllerCallback } from "@antelopejs/interface-data-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { QuoteModel } from "../sales/database";
+import { nextNumber } from "../settings/number-pattern";
 import { withBodyDefaults } from "../shared/body-defaults";
+import { helioNow } from "../shared/clock";
 import { isObject, isText, type JsonValue } from "../shared/json";
 import { ProjectModel } from "./database";
 
-/** The start of every project code. */
-const PREFIX = "CH-";
-
-/** The width of the sequence number of a project code, zero-padded. */
-const DIGITS = 4;
+/** How a project code is written, as a pattern of `nextNumber`. */
+const CODE_PATTERN = "CH-{SEQ:4}";
 
 /**
  * The next free code, after the highest one already used: the code follows the
@@ -18,14 +17,10 @@ const DIGITS = 4;
  * a code takes it, and a duplicate starts without the code of the project it
  * copies.
  */
-export async function nextProjectCode(tenantId: string): Promise<string> {
+async function nextProjectCode(tenantId: string): Promise<string> {
   const projects = await GetModel(ProjectModel, tenantId).getAll();
-  const last = projects.reduce((highest, project) => {
-    if (!project.code?.startsWith(PREFIX)) return highest;
-    const sequence = Number(project.code.slice(PREFIX.length));
-    return Number.isFinite(sequence) ? Math.max(highest, sequence) : highest;
-  }, 0);
-  return `${PREFIX}${String(last + 1).padStart(DIGITS, "0")}`;
+  const codes = projects.map((project) => project.code);
+  return nextNumber(CODE_PATTERN, new Date(helioNow()), codes, CODE_PATTERN);
 }
 
 /** Whether a body value is missing: absent, null or a blank string. */
