@@ -92,22 +92,28 @@ export function textWidth(text: string, size: number, font: FontStyle) {
   return (width * size) / 1000;
 }
 
-/** The text, cut with an ellipsis so it fits `maxWidth`. */
+/**
+ * The text, cut with an ellipsis so it fits `maxWidth`. It is measured once, up
+ * to the first character that no longer fits, whatever its length.
+ */
 export function fitText(
   text: string,
   maxWidth: number,
   size: number,
   font: FontStyle,
 ): string {
-  if (textWidth(text, size, font) <= maxWidth) return text;
-  const chars = Array.from(text);
-  while (
-    chars.length > 0 &&
-    textWidth(`${chars.join("")}…`, size, font) > maxWidth
-  ) {
-    chars.pop();
+  const isFitting = (width: number) => (width * size) / 1000 <= maxWidth;
+  const ellipsis = charWidth("…", font);
+  let width = 0;
+  let end = 0;
+  let kept = 0;
+  for (const char of text) {
+    width += charWidth(char, font);
+    if (!isFitting(width)) return `${text.slice(0, kept).trimEnd()}…`;
+    end += char.length;
+    if (isFitting(width + ellipsis)) kept = end;
   }
-  return `${chars.join("").trimEnd()}…`;
+  return text;
 }
 
 /** The text as a PDF literal string, in WinAnsi. */
