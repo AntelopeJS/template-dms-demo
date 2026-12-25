@@ -98,16 +98,18 @@ function paymentMethod(raw: string | undefined): PaymentMethod {
   });
 }
 
-async function payableInvoices(
+/** The invoices `ids` names that `accepts` keeps, each once however often it is named. */
+async function pickInvoices(
   tenantId: string,
   ids: string[],
+  accepts: (invoice: Invoice) => boolean,
 ): Promise<Invoice[]> {
   const model = GetModel(InvoiceModel, tenantId);
   const invoices = await Promise.all(
-    ids.filter(Boolean).map((id) => model.get(id)),
+    [...new Set(ids)].filter(Boolean).map((id) => model.get(id)),
   );
   return invoices.filter(
-    (invoice): invoice is Invoice => !!invoice && isPayable(invoice),
+    (invoice): invoice is Invoice => !!invoice && accepts(invoice),
   );
 }
 
@@ -123,7 +125,7 @@ export async function markInvoicesPaid(
 ): Promise<number> {
   const method = paymentMethod(input.paymentMethod);
   const paidAt = paymentDate(input.paidAt);
-  const invoices = await payableInvoices(tenantId, ids);
+  const invoices = await pickInvoices(tenantId, ids, isPayable);
   if (invoices.length === 0) {
     throw new HTTPResult(HTTP_CONFLICT, {
       message: "$helio.finance.invoices.markPaid.nothing",
@@ -155,9 +157,11 @@ export async function remindInvoices(
   ids: string[],
 ): Promise<number> {
   const model = GetModel(InvoiceModel, tenantId);
-  const invoices = (
-    await Promise.all(ids.filter(Boolean).map((id) => model.get(id)))
-  ).filter((invoice): invoice is Invoice => invoice?.status === "overdue");
+  const invoices = await pickInvoices(
+    tenantId,
+    ids,
+    (invoice) => invoice.status === "overdue",
+  );
   if (invoices.length === 0) {
     throw new HTTPResult(HTTP_CONFLICT, {
       message: "$helio.finance.invoices.remind.nothing",
@@ -191,7 +195,7 @@ export async function cancelInvoices(
   tenantId: string,
   ids: string[],
 ): Promise<number> {
-  const invoices = await payableInvoices(tenantId, ids);
+  const invoices = await pickInvoices(tenantId, ids, isPayable);
   if (invoices.length === 0) {
     throw new HTTPResult(HTTP_CONFLICT, {
       message: "$helio.finance.invoices.cancel.nothing",

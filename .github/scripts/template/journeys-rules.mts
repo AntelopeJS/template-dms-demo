@@ -197,6 +197,25 @@ async function checkReason(office: Member): Promise<void> {
   ]);
 }
 
+/** An invoice named three times by one request is reminded, and its customer mailed, once. */
+async function checkReminders(office: Member): Promise<void> {
+  const table = helioTable("helio_invoices");
+  const invoice = await rowOf(office, table, "status = 'overdue'");
+  const ids = Array(3).fill(`ids=${invoice}`).join("&");
+  const reminded = await post(
+    office,
+    `/dms/pages/helio/invoices/remind?${ids}`,
+    {},
+  );
+  office.context.expect(reminded.step, [
+    equal(
+      "an invoice a request names three times is reminded once",
+      pick(reminded.body, "count"),
+      1,
+    ),
+  ]);
+}
+
 const memberRules: Journey = {
   title:
     "a member reads and writes what their role covers, whichever route answers it: a project's page tells of its customer, its quote and its invoices only what the member may list in their tables",
@@ -217,6 +236,7 @@ const memberRules: Journey = {
     const office = await newMember(context, backend, "office");
     await checkQuoteRace(office);
     await checkReason(office);
+    await checkReminders(office);
   },
 };
 
