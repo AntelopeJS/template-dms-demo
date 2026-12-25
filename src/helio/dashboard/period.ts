@@ -1,11 +1,9 @@
 import type { QueryValue } from "@antelopejs/interface-api";
 import { DAY_MS } from "../shared/seed";
 import { helioNow } from "../shared/clock";
+import { lastDays, type TimeRange } from "../shared/period";
 
-export interface TimeRange {
-  from: number;
-  to: number;
-}
+export type { TimeRange } from "../shared/period";
 
 /**
  * The period a dashboard card is asked for, as the PeriodSelector sends it:
@@ -37,6 +35,8 @@ const ALL_TIME_DAYS = 395;
  * so it is dropped and the cards print no delta.
  */
 const HISTORY_DAYS = 365;
+/** The longest period a card covers, ten years: the last ones of a longer period. */
+const MAX_DAYS = 3660;
 const SPARKLINE_POINTS = 12;
 const DAILY_LIMIT_DAYS = 45;
 const WEEKLY_LIMIT_DAYS = 210;
@@ -87,7 +87,10 @@ export function readPeriod(query: PeriodQuery): Period {
     now,
   );
   const covered = compare && compare.from >= now - HISTORY_DAYS * DAY_MS;
-  return { range, compare: covered ? compare : undefined };
+  return {
+    range: lastDays(range, MAX_DAYS),
+    compare: covered ? lastDays(compare, MAX_DAYS) : undefined,
+  };
 }
 
 export function toTime(value: Date | string | undefined | null): number {
