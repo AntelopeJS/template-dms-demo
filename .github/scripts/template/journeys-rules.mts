@@ -1,4 +1,4 @@
-import { equal, type Journey, type JourneyContext } from "./harness.mts";
+import { equal, sleep, type Journey, type JourneyContext } from "./harness.mts";
 import { items, pick, text, type Json } from "./json.mts";
 import { execute, signUp } from "./journeys-workspaces.mts";
 import {
@@ -10,6 +10,7 @@ import {
   scaffolded,
   startBackend,
   type Api,
+  type Reply,
 } from "./project.mts";
 import { provisioned } from "./provisioning.mts";
 import type { Workspace } from "./walk-rows.mts";
@@ -102,6 +103,84 @@ async function checkProjectAccess(
   ]);
 }
 
+const post = ({ context, api, token }: Member, path: string, body: Json) =>
+  call(context, api, `POST ${path}`, path, { token, body });
+
+const QUOTES = helioTable("helio_quotes");
+
+/** The id of a row of the member's workspace that `where` keeps. */
+async function rowOf(
+  { context, tenant }: Member,
+  table: string,
+  where: string,
+): Promise<string> {
+  const found = await query(
+    context,
+    `psql finds a row of ${table}`,
+    `(select min(_id) from ${table} where _instance = ${literal(tenant)} and ${where})`,
+  );
+  return text(found.value);
+}
+
+const statusOf = async (
+  { context, tenant }: Member,
+  table: string,
+  id: string,
+) =>
+  (
+    await query(
+      context,
+      `psql reads the status of ${id}`,
+      `(select status from ${table} where _instance = ${literal(tenant)} and _id = ${literal(id)})`,
+    )
+  ).value;
+
+/** How long another connection keeps its transaction open. */
+const HELD_SECONDS = 4;
+const HOLD_POLLS = 50;
+
+/** What `send` is answered when it is sent while another connection ran `sql` and has not committed it yet. */
+async function whileHeld(
+  context: JourneyContext,
+  sql: string,
+  send: () => Promise<Reply>,
+): Promise<Reply> {
+  const held = execute(
+    context,
+    "psql holds a transaction open",
+    `begin; ${sql}; select pg_sleep(${HELD_SECONDS}); commit`,
+  );
+  for (let poll = 0; poll < HOLD_POLLS; poll++) {
+    const waiting = await query(
+      context,
+      "psql looks for the open transaction",
+      "(select exists(select 1 from pg_stat_activity where wait_event = 'PgSleep'))",
+    );
+    if (waiting.value === true) break;
+    await sleep(50);
+  }
+  const reply = await send();
+  await held;
+  return reply;
+}
+
+/** Two colleagues answer for the same customer at once: the second is told, and writes nothing. */
+async function checkQuoteRace(office: Member): Promise<void> {
+  const quote = await rowOf(office, QUOTES, "status = 'sent'");
+  const late = await whileHeld(
+    office.context,
+    `update ${QUOTES} set status = 'rejected' where _instance = ${literal(office.tenant)} and _id = ${literal(quote)}`,
+    () => post(office, `/api/helio/quote-actions/accept?id=${quote}`, {}),
+  );
+  office.context.expect(late.step, [
+    equal(
+      "a quote rejected while a request accepts it is not accepted",
+      [late.status, await statusOf(office, QUOTES, quote)],
+      [409, "rejected"],
+    ),
+  ]);
+}
+
 const memberRules: Journey = {
   title:
     "a member reads and writes what their role covers, whichever route answers it: a project's page tells of its customer, its quote and its invoices only what the member may list in their tables",
@@ -119,6 +198,8 @@ const memberRules: Journey = {
     );
     await createOwner(context, backend);
     await checkProjectAccess(context, backend);
+    const office = await newMember(context, backend, "office");
+    await checkQuoteRace(office);
   },
 };
 

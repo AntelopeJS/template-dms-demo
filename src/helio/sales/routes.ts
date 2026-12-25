@@ -69,19 +69,45 @@ const NOT_IN_STATUS = new Map<QuoteStatus, string>([
   ["sent", "$helio.sales.quotes.errors.notSent"],
 ]);
 
+const notInStatus = (status: QuoteStatus): HTTPResult =>
+  refuse(
+    409,
+    NOT_IN_STATUS.get(status) ?? "$helio.sales.quotes.errors.notSent",
+  );
+
 async function quoteIn(
   tenantId: string,
   id: QueryValue,
   status: QuoteStatus,
 ): Promise<Quote> {
   const quote = await findQuote(tenantId, id);
-  if (quote.status !== status) {
-    throw refuse(
-      409,
-      NOT_IN_STATUS.get(status) ?? "$helio.sales.quotes.errors.notSent",
-    );
-  }
+  if (quote.status !== status) throw notInStatus(status);
   return quote;
+}
+
+/**
+ * Moves a quote on from the status it was read in, with `patch`. Two requests
+ * may have read it in that status: the database lets the first one through, and
+ * the other gets the answer of `quoteIn`.
+ */
+async function moveQuote(
+  tenantId: string,
+  quote: Quote,
+  status: QuoteStatus,
+  patch: Partial<Quote>,
+): Promise<void> {
+  const outcome = await GetModel(QuoteModel, tenantId)
+    .table.atomicMutation(quote._id, {
+      type: "update",
+      revisionField: "status",
+      expectedRevision: quote.status,
+      nextRevision: status,
+      patch,
+    })
+    .run();
+  if (outcome === "unknown")
+    throw new Error(`Quote ${quote._id}: write outcome unknown`);
+  if (outcome !== "applied") throw notInStatus(quote.status);
 }
 
 /** The row actions of the quotes table that no data route covers. */
@@ -163,11 +189,7 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
       quote.validUntil && quote.validUntil > now
         ? quote.validUntil
         : new Date(now.getTime() + VALIDITY_DAYS * DAY_MS);
-    await GetModel(QuoteModel, this.tenantId).update(quote._id, {
-      status: "sent",
-      sentAt: now,
-      validUntil,
-    });
+    await moveQuote(this.tenantId, quote, "sent", { sentAt: now, validUntil });
     void mailQuoteSent(this.tenantId, quote._id);
     await quoteSent(this.tenantId, quote);
     return { ok: true };
@@ -185,8 +207,7 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
     @AuthUserWithPermission(canEdit) _user: User,
   ): Promise<{ ok: true }> {
     const quote = await quoteIn(this.tenantId, id, "sent");
-    await GetModel(QuoteModel, this.tenantId).update(quote._id, {
-      status: "accepted",
+    await moveQuote(this.tenantId, quote, "accepted", {
       signedAt: new Date(helioNow()),
     });
     await quoteAccepted(this.tenantId, quote);
@@ -208,9 +229,12 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
   ): Promise<{ ok: true }> {
     const quote = await quoteIn(this.tenantId, id, "sent");
     const reason = body?.reason?.trim();
-    const update: Partial<Quote> = { status: "rejected" };
-    if (reason) update.rejectionReason = reason;
-    await GetModel(QuoteModel, this.tenantId).update(quote._id, update);
+    await moveQuote(
+      this.tenantId,
+      quote,
+      "rejected",
+      reason ? { rejectionReason: reason } : {},
+    );
     return { ok: true };
   }
 
