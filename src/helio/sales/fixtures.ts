@@ -1,8 +1,10 @@
+import type {
+  CustomerSeed as CustomerFacts,
+  DealSeed as DealFacts,
+} from "../crm/fixtures";
 import {
   activeCustomers,
-  type CustomerFacts,
   customerFacts,
-  type DealFacts,
   dealFacts,
   isBusiness,
 } from "../projects/crm-facts";

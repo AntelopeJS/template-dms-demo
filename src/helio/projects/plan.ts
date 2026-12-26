@@ -1,4 +1,5 @@
 import type { QuoteLine } from "../sales/database";
+import type { CustomerSeed as CustomerFacts } from "../crm/fixtures";
 import {
   buildLines,
   fitPvLines,
@@ -21,7 +22,6 @@ import {
 import { type Crew, CrewPlanner, type CrewRequest } from "./crews";
 import {
   activeCustomers,
-  type CustomerFacts,
   customerFacts,
   dealFacts,
   isBusiness,

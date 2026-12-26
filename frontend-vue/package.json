@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "pnpm --dir .. frontend:dev",
     "build": "pnpm --dir .. exec ajs dms build",
-    "lint": "pnpm -s run typecheck && node scripts/check-locales.ts && eslint .",
+    "lint": "pnpm -s run typecheck && pnpm --dir .. exec antelopejs-check-locales && eslint .",
     "lint:fix": "pnpm -s run types && eslint . --fix",
     "test": "vitest run",
     "typecheck": "pnpm -s run types && tsc --noEmit",
@@ -19,7 +19,7 @@
     "vue": "^3.5.45"
   },
   "devDependencies": {
-    "@antelopejs/tooling-configs": "~0.12.0",
+    "@antelopejs/tooling-configs": "~0.13.0",
     "@nuxt/eslint-config": "^1.17.0",
     "@nuxt/ui": "4.13.3",
     "@vitejs/plugin-vue": "^6.0.11",
