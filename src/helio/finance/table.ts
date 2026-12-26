@@ -16,6 +16,7 @@ import {
   PAYMENT_METHODS,
 } from "./controller";
 import { assertUniqueNumber } from "./numbering";
+import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /** URL of the Invoices page, under which its own routes are served. */
 export const INVOICES_PAGE_PATH = "helio/invoices";
@@ -367,12 +368,16 @@ export const invoicesTable = TableView(invoiceController, {
     ],
   },
   guards: {
-    new: async (_ctx, { body }) => {
-      await assertUniqueNumber(body.number);
+    new: async (ctx, { body }) => {
+      await assertUniqueNumber(getRequestTenantId(ctx), body.number);
     },
-    edit: async (_ctx, { id, body }) => {
-      if (body.number !== undefined) await assertUniqueNumber(body.number, id);
-      return body.status === "paid" ? () => logInvoicePaid(id) : undefined;
+    edit: async (ctx, { id, body }) => {
+      const tenantId = getRequestTenantId(ctx);
+      if (body.number !== undefined)
+        await assertUniqueNumber(tenantId, body.number, id);
+      return body.status === "paid"
+        ? () => logInvoicePaid(tenantId, id)
+        : undefined;
     },
   },
 });

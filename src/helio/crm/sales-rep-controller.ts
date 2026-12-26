@@ -11,7 +11,6 @@ import {
   Listable,
   ModelReference,
 } from "@antelopejs/interface-data-api/metadata";
-import { Model } from "@antelopejs/interface-database-decorators";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
 import {
@@ -20,6 +19,7 @@ import {
   TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
 import { TeamMember, TeamMemberModel } from "../team/database";
+import { WorkspaceModel } from "../shared/workspace";
 
 /**
  * The route filter of the sales reps' select route: it only ever lists the team
@@ -52,7 +52,7 @@ class salesRepDataAPI extends DataController(
   Controller("/api/helio/crm/sales-reps"),
 ) {
   @ModelReference()
-  @Model(TeamMemberModel)
+  @WorkspaceModel(TeamMemberModel)
   declare model: TeamMemberModel;
 
   @Select()

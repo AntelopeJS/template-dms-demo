@@ -18,11 +18,12 @@ const HTTP_BAD_REQUEST = 400;
  * `date` (`F-{YYYY}-{SEQ:4}` by default: F-2026-0001, F-2026-0002, ...).
  */
 export async function nextInvoiceNumber(
+  tenantId: string,
   date = new Date(helioNow()),
 ): Promise<string> {
   const [settings, invoices] = await Promise.all([
-    currentSettings(),
-    GetModel(InvoiceModel).getAll(),
+    currentSettings(tenantId),
+    GetModel(InvoiceModel, tenantId).getAll(),
   ]);
   return nextNumber(
     settings.invoiceNumberPattern,
@@ -47,17 +48,22 @@ function issueDate(value: JsonValue | undefined): Date {
 export function withInvoiceDefaults(
   route: DataControllerCallback,
 ): DataControllerCallback {
-  return withBodyDefaults(route, async (body) => {
-    const settings = await currentSettings();
+  return withBodyDefaults(route, async (body, tenantId) => {
+    const settings = await currentSettings(tenantId);
     const issuedAt = issueDate(body.issuedAt);
-    if (isBlank(body.number)) body.number = await nextInvoiceNumber(issuedAt);
+    if (isBlank(body.number))
+      body.number = await nextInvoiceNumber(tenantId, issuedAt);
     if (isBlank(body.dueAt)) {
       body.dueAt = new Date(
         issuedAt.getTime() + settings.paymentTermsDays * DAY_MS,
       ).toISOString();
     }
     if (isBlank(body.vatRate))
-      body.vatRate = await defaultVatRate(textOf(body.customer), settings);
+      body.vatRate = await defaultVatRate(
+        tenantId,
+        textOf(body.customer),
+        settings,
+      );
   });
 }
 
@@ -67,11 +73,12 @@ export function withInvoiceDefaults(
  * structured reference too.
  */
 export async function assertUniqueNumber(
+  tenantId: string,
   number: string | null | undefined,
   id?: string,
 ): Promise<void> {
   if (!isText(number) || number.trim() === "") return;
-  const taken = await GetModel(InvoiceModel).getBy("number", number);
+  const taken = await GetModel(InvoiceModel, tenantId).getBy("number", number);
   if (taken.some((invoice) => invoice._id !== id)) {
     throw new HTTPResult(HTTP_BAD_REQUEST, {
       message: "$helio.finance.invoices.errors.numberTaken",

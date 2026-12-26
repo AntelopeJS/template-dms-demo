@@ -7,7 +7,7 @@ import {
   VAT_RESIDENTIAL,
 } from "../sales/lines";
 import { COUNTS, dealId, projectId, quoteId } from "../shared/roster";
-import { createRng, DAY_MS, type Rng } from "../shared/seed";
+import { createRng, DAY_MS, perSeed, type Rng } from "../shared/seed";
 import {
   addWorkdays,
   atHour,
@@ -385,11 +385,5 @@ function buildPlans(): ProjectPlan[] {
   });
 }
 
-/** The plans, built on first use. */
-let plans: ProjectPlan[] | undefined;
-
 /** One plan per project, `proj-001` … `proj-080`, oldest first. */
-export function projectPlans(): ProjectPlan[] {
-  plans ??= buildPlans();
-  return plans;
-}
+export const projectPlans = perSeed(buildPlans);

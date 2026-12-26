@@ -5,8 +5,11 @@ import { ProductCategoryModel, ProductModel } from "./database";
 const CONFLICT = 409;
 
 /** The ids of the ranges whose parent is the given family. */
-async function rangesOf(familyId: string): Promise<string[]> {
-  const ranges = await GetModel(ProductCategoryModel).getBy("parent", familyId);
+async function rangesOf(tenantId: string, familyId: string): Promise<string[]> {
+  const ranges = await GetModel(ProductCategoryModel, tenantId).getBy(
+    "parent",
+    familyId,
+  );
   return ranges.map((range) => range._id);
 }
 
@@ -15,11 +18,12 @@ async function rangesOf(familyId: string): Promise<string[]> {
  * The category list shows this count.
  */
 export async function countCategoryProducts(
+  tenantId: string,
   id: string,
   isFamily: boolean,
 ): Promise<number> {
-  const categories = isFamily ? [id, ...(await rangesOf(id))] : [id];
-  const products = await GetModel(ProductModel).getBy(
+  const categories = isFamily ? [id, ...(await rangesOf(tenantId, id))] : [id];
+  const products = await GetModel(ProductModel, tenantId).getBy(
     "category",
     ...categories,
   );
@@ -30,10 +34,13 @@ export async function countCategoryProducts(
  * Refuses to delete a category that still holds products or ranges, so no
  * product nor range is left pointing at nothing.
  */
-export async function refuseUsedCategories(ids: string[]): Promise<void> {
+export async function refuseUsedCategories(
+  tenantId: string,
+  ids: string[],
+): Promise<void> {
   const [products, ranges] = await Promise.all([
-    GetModel(ProductModel).getBy("category", ...ids),
-    GetModel(ProductCategoryModel).getBy("parent", ...ids),
+    GetModel(ProductModel, tenantId).getBy("category", ...ids),
+    GetModel(ProductCategoryModel, tenantId).getBy("parent", ...ids),
   ]);
   if (products.length > 0) {
     throw new HTTPResult(CONFLICT, "$helio.catalog.categories.errors.inUse");

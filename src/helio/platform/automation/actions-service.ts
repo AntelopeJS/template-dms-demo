@@ -25,6 +25,8 @@ import type { JsonValue } from "../../shared/json";
 import { type AlertKind, alertKindOf, priorityOf } from "./alert-kinds";
 import { fireTicketOpened } from "./events";
 import { helioNow } from "../../shared/clock";
+import { rowId } from "../../shared/row-id";
+import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 
 const HOUR_MS = 60 * 60 * 1000;
 const CLOSED = new Set(["resolved", "closed"]);
@@ -59,8 +61,13 @@ type AssignmentOutput = {
 const deskLink = (number: string) =>
   `${SERVICE_DESK_PATH}?ticket=${encodeURIComponent(number)}`;
 
-async function findSite(siteId: string | undefined): Promise<Site> {
-  const site = siteId ? await GetModel(SiteModel).get(siteId) : undefined;
+async function findSite(
+  tenantId: string,
+  siteId: string | undefined,
+): Promise<Site> {
+  const site = siteId
+    ? await GetModel(SiteModel, tenantId).get(siteId)
+    : undefined;
   if (!site) throw new Error(`unknown monitored site "${siteId ?? ""}"`);
   return site;
 }
@@ -71,10 +78,11 @@ async function findSite(siteId: string | undefined): Promise<Site> {
  * monitoring platform repeats its alert until the problem is fixed.
  */
 async function openAlertTicket(
+  tenantId: string,
   site: Site,
   category: TicketCategory,
 ): Promise<Ticket | undefined> {
-  const tickets = await GetModel(TicketModel).getBy("site", site._id);
+  const tickets = await GetModel(TicketModel, tenantId).getBy("site", site._id);
   return tickets.find(
     (ticket) =>
       ticket.channel === "monitoring_alert" &&
@@ -88,6 +96,7 @@ async function openAlertTicket(
  * for the "urgent ticket" procedure to hand out (see `defaultHolderFor`).
  */
 async function insertAlertTicket(
+  tenantId: string,
   site: Site,
   kind: AlertKind,
   priority: TicketPriority,
@@ -95,8 +104,8 @@ async function insertAlertTicket(
 ): Promise<TicketSeed> {
   const createdAt = new Date(helioNow());
   const ticket: TicketSeed = {
-    _id: `ticket-alert-${createdAt.getTime().toString(36)}`,
-    number: await nextTicketNumber(),
+    _id: rowId(tenantId, `ticket-alert-${createdAt.getTime().toString(36)}`),
+    number: await nextTicketNumber(tenantId),
     subject: `Alerte monitoring — ${kind.subject} (${site.name})`,
     customer: site.customer,
     site: site._id,
@@ -107,13 +116,13 @@ async function insertAlertTicket(
     slaDueAt: new Date(createdAt.getTime() + SLA_HOURS[priority] * HOUR_MS),
     createdAt,
     resolvedAt: undefined,
-    assignee: await defaultHolderFor(priority),
+    assignee: await defaultHolderFor(tenantId, priority),
     description:
       message ||
       `Alerte reçue de la plateforme de monitoring pour ${site.name} (${site.city}).`,
     pinned: false,
   };
-  await GetModel(TicketModel).insert(ticket);
+  await GetModel(TicketModel, tenantId).insert(ticket);
   return ticket;
 }
 
@@ -159,9 +168,13 @@ const createTicket: ActionType<AlertInput, CreatedTicketOutput> = {
   },
   async execute(input, ctx) {
     const alert = { ...input.payload, ...input, payload: undefined };
-    const site = await findSite(alert.siteId);
+    const site = await findSite(DEFAULT_TENANT_ID, alert.siteId);
     const kind = alertKindOf(alert.alert);
-    const existing = await openAlertTicket(site, kind.category);
+    const existing = await openAlertTicket(
+      DEFAULT_TENANT_ID,
+      site,
+      kind.category,
+    );
     if (existing) {
       ctx.log("info", `alert already tracked by ${existing.number}`);
       return {
@@ -173,12 +186,20 @@ const createTicket: ActionType<AlertInput, CreatedTicketOutput> = {
       };
     }
     const priority = priorityOf(alert.severity);
-    const ticket = await insertAlertTicket(site, kind, priority, alert.message);
+    const ticket = await insertAlertTicket(
+      DEFAULT_TENANT_ID,
+      site,
+      kind,
+      priority,
+      alert.message,
+    );
     await PublishMessage(SERVICE_TOPIC, "tickets.created", {
       payload: { ids: [ticket._id] },
+      tenantId: DEFAULT_TENANT_ID,
     });
-    if (priority === "urgent") await notifyUrgentTicket(ticket);
-    fireTicketOpened(ticket);
+    if (priority === "urgent")
+      await notifyUrgentTicket(DEFAULT_TENANT_ID, ticket);
+    fireTicketOpened(DEFAULT_TENANT_ID, ticket);
     ctx.log("info", `ticket ${ticket.number} opened`, { site: site.name });
     return {
       created: true,
@@ -195,11 +216,11 @@ const createTicket: ActionType<AlertInput, CreatedTicketOutput> = {
  * technicians the team has now are considered, so a member removed since is
  * never picked.
  */
-async function onCallTechnician(): Promise<string | undefined> {
-  const technicians = (await GetModel(TeamMemberModel).getAll())
+async function onCallTechnician(tenantId: string): Promise<string | undefined> {
+  const technicians = (await GetModel(TeamMemberModel, tenantId).getAll())
     .filter((member) => member.role === "technician")
     .map(({ _id }) => _id);
-  const open = (await GetModel(TicketModel).getAll()).filter(
+  const open = (await GetModel(TicketModel, tenantId).getAll()).filter(
     (ticket) => ticket.assignee && !CLOSED.has(ticket.status),
   );
   const load = (id: string) =>
@@ -210,8 +231,13 @@ async function onCallTechnician(): Promise<string | undefined> {
   );
 }
 
-async function memberName(id: string | undefined): Promise<string> {
-  const member = id ? await GetModel(TeamMemberModel).get(id) : undefined;
+async function memberName(
+  tenantId: string,
+  id: string | undefined,
+): Promise<string> {
+  const member = id
+    ? await GetModel(TeamMemberModel, tenantId).get(id)
+    : undefined;
   return member?.name ?? "—";
 }
 
@@ -259,10 +285,11 @@ const assignOnCall: ActionType<{ ticketId?: string }, AssignmentOutput> = {
     },
   },
   async execute(input, ctx) {
-    const model = GetModel(TicketModel);
+    const model = GetModel(TicketModel, DEFAULT_TENANT_ID);
     const ticket = input.ticketId ? await model.get(input.ticketId) : undefined;
     if (!ticket) throw new Error(`unknown ticket "${input.ticketId ?? ""}"`);
-    const assignee = ticket.assignee ?? (await onCallTechnician());
+    const assignee =
+      ticket.assignee ?? (await onCallTechnician(DEFAULT_TENANT_ID));
     if (!ticket.assignee && assignee) {
       await model.update(ticket._id, {
         assignee,
@@ -270,12 +297,13 @@ const assignOnCall: ActionType<{ ticketId?: string }, AssignmentOutput> = {
       });
       await PublishMessage(SERVICE_TOPIC, "tickets.updated", {
         payload: { ids: [ticket._id] },
+        tenantId: DEFAULT_TENANT_ID,
       });
     }
     const [customer, name, settings] = await Promise.all([
-      GetModel(CustomerModel).get(ticket.customer),
-      memberName(assignee),
-      currentSettings(),
+      GetModel(CustomerModel, DEFAULT_TENANT_ID).get(ticket.customer),
+      memberName(DEFAULT_TENANT_ID, assignee),
+      currentSettings(DEFAULT_TENANT_ID),
     ]);
     ctx.log("info", `${ticket.number} handled by ${name}`);
     return {
@@ -312,8 +340,8 @@ const findManagers: ActionType<Record<string, never>, { userIds: string[] }> = {
 };
 
 /**
- * Helio's actions about the service desk: open a ticket from a monitoring
- * alert (the webhook procedure), hand an urgent ticket to the technician on
- * call, and find who manages the instance.
+ * Helio's actions about the service desk of the publisher's workspace: open a
+ * ticket from a monitoring alert (the webhook procedure), hand an urgent ticket
+ * to the technician on call, and find who manages the instance.
  */
 export const serviceActionTypes = [createTicket, assignOnCall, findManagers];

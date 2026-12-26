@@ -1,7 +1,7 @@
 import { addWorkdays } from "../projects/calendar";
 import { type ProjectPlan, projectPlans } from "../projects/plan";
 import { COUNTS, siteId } from "../shared/roster";
-import { createRng, DAY_MS, type Rng } from "../shared/seed";
+import { createRng, DAY_MS, perSeed, type Rng } from "../shared/seed";
 import type { InverterStatus, Site } from "./database";
 import { helioNow } from "../shared/clock";
 
@@ -115,23 +115,18 @@ export function monitoredProjects(): ProjectPlan[] {
     .slice(0, COUNTS.sites);
 }
 
-let sites: SiteSeed[] | undefined;
-
 /**
  * The 40 sites, `site-01` ... `site-40`: the solar installations Helio
  * monitors, one per finished solar project. Production follows a shared
  * autumn weather pattern, with a few degraded inverters and two sites gone
  * offline.
  */
-export function buildSites(): SiteSeed[] {
-  if (!sites) {
-    const rng = createRng(0x9e110005);
-    sites = distinctNames(
-      monitoredProjects().map((plan, at) => toSite(rng, plan, at + 1)),
-    );
-  }
-  return sites;
-}
+export const buildSites = perSeed((): SiteSeed[] => {
+  const rng = createRng(0x9e110005);
+  return distinctNames(
+    monitoredProjects().map((plan, at) => toSite(rng, plan, at + 1)),
+  );
+});
 
 /**
  * A customer with a second installation (another building, an annex) must not

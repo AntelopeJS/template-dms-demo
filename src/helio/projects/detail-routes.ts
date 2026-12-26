@@ -1,9 +1,11 @@
 import {
+  Context,
   Controller,
   Get,
   HTTPResult,
   Parameter,
   Post,
+  type RequestContext,
 } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { User } from "@antelopejs/interface-dms/auth/db";
@@ -15,6 +17,8 @@ import { logProjectStatus } from "./activity-log";
 import { projectActivity } from "./detail-activity";
 import {
   addressLine,
+  assertAccess,
+  callerAccess,
   countTasks,
   loadBundle,
   loadInvoices,
@@ -37,6 +41,7 @@ import { directionsUrl, PROJECT_DETAIL_API, PROJECTS_PAGE_URL } from "./links";
 import { PageHelioProjects } from "./list-page";
 import { PROJECTS_LOCATION, TASKS_LOCATION } from "./topics";
 import { helioNow } from "../shared/clock";
+import { WorkspaceId } from "../shared/workspace";
 
 /** The statuses a project can be closed from: work has started, and it is not done. */
 const CLOSABLE_STATUSES = new Set(["in_progress", "inspection", "on_hold"]);
@@ -52,13 +57,19 @@ const editProjects =
  * Tells the tables and blocks watching projects and tasks that rows changed
  * outside their data routes, so they read them again.
  */
-async function announceChanges(projectId: string, taskIds: string[]) {
+async function announceChanges(
+  tenantId: string,
+  projectId: string,
+  taskIds: string[],
+) {
   await PublishMessage(tableViewRowTopic(PROJECTS_LOCATION), "updated", {
     payload: { ids: [projectId] },
+    tenantId,
   });
   if (taskIds.length > 0) {
     await PublishMessage(tableViewRowTopic(TASKS_LOCATION), "updated", {
       payload: { ids: taskIds },
+      tenantId,
     });
   }
 }
@@ -76,63 +87,83 @@ function redirectPage(url: string): string {
  * The routes of the project detail page, all scoped by the project `_id`
  * the page reads from its URL (`{{params.id}}`). Each answers 404 for an
  * unknown project, which the page's Guard turns into its "not found" state.
+ * What a route shows of the customer, the quote and the invoices takes the
+ * permission to list them in their own table: a route made of them refuses the
+ * others (403), and a route that mixes them with the project leaves them out.
  */
 export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
+  @WorkspaceId()
+  declare tenantId: string;
+
   @Get(":id")
   async summary(
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const project = await loadProject(id);
+    const project = await loadProject(this.tenantId, id);
     return { _id: project._id, code: project.code, name: project.name };
   }
 
   @Get(":id/stats")
   async stats(
-    @AuthUserWithPermission(PageHelioProject) _user: User,
+    @Context() ctx: RequestContext,
+    @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return { items: projectStats(await loadBundle(id)) };
+    const access = await callerAccess(ctx, user);
+    return { items: projectStats(await loadBundle(this.tenantId, id, access)) };
   }
 
   @Get(":id/banner")
   async banner(
-    @AuthUserWithPermission(PageHelioProject) _user: User,
+    @Context() ctx: RequestContext,
+    @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return projectBanner(await loadBundle(id));
+    const access = await callerAccess(ctx, user);
+    return projectBanner(await loadBundle(this.tenantId, id, access));
   }
 
   @Get(":id/facts")
   async facts(
-    @AuthUserWithPermission(PageHelioProject) _user: User,
+    @Context() ctx: RequestContext,
+    @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return { items: projectFacts(await loadBundle(id)) };
+    const access = await callerAccess(ctx, user);
+    return { items: projectFacts(await loadBundle(this.tenantId, id, access)) };
   }
 
   @Get(":id/contact")
   async contact(
-    @AuthUserWithPermission(PageHelioProject) _user: User,
+    @Context() ctx: RequestContext,
+    @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return { items: customerContact(await loadBundle(id)) };
+    const access = await assertAccess(ctx, user, "customers");
+    return {
+      items: customerContact(await loadBundle(this.tenantId, id, access)),
+    };
   }
 
   @Get(":id/progress")
   async progress(
-    @AuthUserWithPermission(PageHelioProject) _user: User,
+    @Context() ctx: RequestContext,
+    @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return taskMeter(await loadBundle(id));
+    const access = await callerAccess(ctx, user);
+    return taskMeter(await loadBundle(this.tenantId, id, access));
   }
 
   @Get(":id/invoicing")
   async invoicing(
-    @AuthUserWithPermission(PageHelioProject) _user: User,
+    @Context() ctx: RequestContext,
+    @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return invoicingMeter(await loadBundle(id));
+    const access = await assertAccess(ctx, user, "invoices");
+    return invoicingMeter(await loadBundle(this.tenantId, id, access));
   }
 
   /**
@@ -141,11 +172,13 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
    */
   @Get(":id/badges")
   async badges(
-    @AuthUserWithPermission(PageHelioProject) _user: User,
+    @Context() ctx: RequestContext,
+    @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const bundle = await loadBundle(id);
-    const activity = await projectActivity(bundle);
+    const access = await callerAccess(ctx, user);
+    const bundle = await loadBundle(this.tenantId, id, access);
+    const activity = await projectActivity(this.tenantId, bundle);
     return {
       tasks: bundle.tasks.length,
       activity: activity.count,
@@ -156,29 +189,38 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
 
   @Get(":id/activity")
   async activity(
-    @AuthUserWithPermission(PageHelioProject) _user: User,
+    @Context() ctx: RequestContext,
+    @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return projectActivity(await loadBundle(id));
+    const access = await callerAccess(ctx, user);
+    return projectActivity(
+      this.tenantId,
+      await loadBundle(this.tenantId, id, access),
+    );
   }
 
   @Get(":id/quote")
   async quote(
-    @AuthUserWithPermission(PageHelioProject) _user: User,
+    @Context() ctx: RequestContext,
+    @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const project = await loadProject(id);
-    return { items: quoteFacts(await loadQuote(project.quote)) };
+    await assertAccess(ctx, user, "quotes");
+    const project = await loadProject(this.tenantId, id);
+    return { items: quoteFacts(await loadQuote(this.tenantId, project.quote)) };
   }
 
   /** The lines of the project's quote, for a read-only source table. */
   @Get(":id/quote-lines")
   async quoteLines(
-    @AuthUserWithPermission(PageHelioProject) _user: User,
+    @Context() ctx: RequestContext,
+    @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const project = await loadProject(id);
-    const results = quoteLines(await loadQuote(project.quote));
+    await assertAccess(ctx, user, "quotes");
+    const project = await loadProject(this.tenantId, id);
+    const results = quoteLines(await loadQuote(this.tenantId, project.quote));
     return { results, total: results.length };
   }
 
@@ -195,7 +237,7 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const project = await GetModel(ProjectModel).get(id);
+    const project = await GetModel(ProjectModel, this.tenantId).get(id);
     const target = project
       ? directionsUrl(addressLine(project))
       : PROJECTS_PAGE_URL;
@@ -213,10 +255,11 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
    */
   @Get(":id/done-confirm")
   async doneConfirm(
-    @AuthUserWithPermission(editProjects) _user: User,
+    @Context() ctx: RequestContext,
+    @AuthUserWithPermission(editProjects) user: User,
     @Parameter("id", "param") id: string,
   ): Promise<ConfirmDialog> {
-    const project = await GetModel(ProjectModel).get(id);
+    const project = await GetModel(ProjectModel, this.tenantId).get(id);
     if (!project) {
       return {
         title: "$helio.projects.detail.notFoundTitle",
@@ -244,10 +287,13 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
         blocked: true,
       };
     }
-    const counts = countTasks(await loadTasks(id));
-    const unpaid = (await loadInvoices(id)).filter(
-      (invoice) => invoice.amountDue > 0,
-    ).length;
+    const counts = countTasks(await loadTasks(this.tenantId, id));
+    const access = await callerAccess(ctx, user);
+    const unpaid = access.invoices
+      ? (await loadInvoices(this.tenantId, id)).filter(
+          (invoice) => invoice.amountDue > 0,
+        ).length
+      : undefined;
     return {
       title: "$helio.projects.detail.done.title",
       description: "$helio.projects.detail.done.description",
@@ -265,11 +311,15 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
           icon: "i-ph-calendar-check",
           label: "$helio.projects.detail.done.impactEnd",
         },
-        {
-          icon: "i-ph-receipt",
-          label: "$helio.projects.detail.done.impactInvoices",
-          count: unpaid,
-        },
+        ...(unpaid === undefined
+          ? []
+          : [
+              {
+                icon: "i-ph-receipt",
+                label: "$helio.projects.detail.done.impactInvoices",
+                count: unpaid,
+              },
+            ]),
       ],
     };
   }
@@ -285,14 +335,16 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(editProjects) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const project = await loadProject(id);
+    const project = await loadProject(this.tenantId, id);
     if (!CLOSABLE_STATUSES.has(project.status)) {
       throw new HTTPResult(409, {
         message: "$helio.projects.detail.done.refused",
       });
     }
-    const open = (await loadTasks(id)).filter((task) => task.status !== "done");
-    const tasks = GetModel(ProjectTaskModel);
+    const open = (await loadTasks(this.tenantId, id)).filter(
+      (task) => task.status !== "done",
+    );
+    const tasks = GetModel(ProjectTaskModel, this.tenantId);
     await Promise.all(
       open.map((task) => tasks.update(task._id, { status: "done" })),
     );
@@ -301,12 +353,13 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     if (new Date(project.plannedStart).getTime() > now.getTime()) {
       changes.plannedStart = now;
     }
-    await GetModel(ProjectModel).update(id, changes);
+    await GetModel(ProjectModel, this.tenantId).update(id, changes);
     await announceChanges(
+      this.tenantId,
       id,
       open.map((task) => task._id),
     );
-    await logProjectStatus(id, "done");
+    await logProjectStatus(this.tenantId, id, "done");
     return { ok: true };
   }
 }

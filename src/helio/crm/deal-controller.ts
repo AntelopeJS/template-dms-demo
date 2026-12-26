@@ -12,7 +12,6 @@ import {
   Optional,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import { Model } from "@antelopejs/interface-database-decorators";
 import { IfAuthUser } from "@antelopejs/interface-dms/auth";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
@@ -31,6 +30,7 @@ import { Deal, type DealStage, DealModel } from "./database";
 import { isKickoffNextStep, kickoffNextStep } from "./kickoff-step";
 import { salesRepController } from "./sales-rep-controller";
 import { helioNow } from "../shared/clock";
+import { WorkspaceModel } from "../shared/workspace";
 
 /** The pipeline stages, in order: the kanban columns, tabs and views read them. */
 export const DEAL_STAGES = [
@@ -152,7 +152,7 @@ class dealDataAPI extends DataController(
   Controller("/api/helio/deals"),
 ) {
   @ModelReference()
-  @Model(DealModel)
+  @WorkspaceModel(DealModel)
   declare model: DealModel;
 
   /** The signed-in reader, whose profile language words the kick-off next step. */

@@ -12,11 +12,12 @@ const blank = (value: string | null | undefined): boolean =>
  * only narrows what is offered, so the data routes enforce it with this check.
  */
 export async function assertSiteOfCustomer(
+  tenantId: string,
   customer: string | null | undefined,
   site: string | null | undefined,
 ): Promise<void> {
   if (blank(customer) || blank(site) || !isText(site)) return;
-  const row = await GetModel(SiteModel).get(site);
+  const row = await GetModel(SiteModel, tenantId).get(site);
   if (row && row.customer !== customer) {
     throw new HTTPResult(400, {
       message: "$helio.service.rules.siteOfOtherCustomer",

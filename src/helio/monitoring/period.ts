@@ -1,14 +1,17 @@
+import { lastDays, type TimeRange } from "../shared/period";
 import { DAY_MS } from "../shared/seed";
 
 const HOUR_MS = 60 * 60 * 1000;
 const QUARTER_MS = 15 * 60 * 1000;
+/**
+ * The longest period the page covers, two years: the last ones of a longer
+ * period. Every reading of the period is computed for each site.
+ */
+const MAX_DAYS = 731;
 /** Calendar labels follow the company's time zone, Liège being in Europe/Brussels. */
 const TIME_ZONE = "Europe/Brussels";
 
-export interface TimeRange {
-  from: number;
-  to: number;
-}
+export type { TimeRange } from "../shared/period";
 
 export interface Period extends TimeRange {
   /** The comparison range, when the selector compares. */
@@ -31,12 +34,15 @@ export function readPeriod(query: URLSearchParams, now: number): Period {
   const to = instant(query.get("to"));
   const range =
     from !== undefined && to !== undefined && to > from
-      ? { from, to }
+      ? lastDays({ from, to }, MAX_DAYS)
       : { from: now - DAY_MS, to: now };
   const compareFrom = instant(query.get("compareFrom"));
   const compareTo = instant(query.get("compareTo"));
   if (compareFrom === undefined || compareTo === undefined) return range;
-  return { ...range, compare: { from: compareFrom, to: compareTo } };
+  return {
+    ...range,
+    compare: lastDays({ from: compareFrom, to: compareTo }, MAX_DAYS),
+  };
 }
 
 /** The bucket of the production chart: 15 min, 1 h or 1 day. */

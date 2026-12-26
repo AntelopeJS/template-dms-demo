@@ -18,6 +18,7 @@ import { categoryTableOptions } from "./category-table";
 import { ProductCategoryModel, ProductModel } from "./database";
 import { productTableOptions } from "./product-table";
 import { catalogStats } from "./stats";
+import { WorkspaceId } from "../shared/workspace";
 
 const PAGE_SLUG = "/helio/sales/catalog";
 
@@ -53,15 +54,18 @@ export class PageHelioCatalog extends PageController(
     categoryTableOptions,
   );
 
+  @WorkspaceId()
+  declare tenantId: string;
+
   /** Read again on every visit: the figures follow the edits made below. */
   @Get("/stats")
   async catalogStats() {
     const [products, categories] = await Promise.all([
-      GetModel(ProductModel).getAll(),
-      GetModel(ProductCategoryModel).getAll(),
+      GetModel(ProductModel, this.tenantId).getAll(),
+      GetModel(ProductCategoryModel, this.tenantId).getAll(),
     ]);
     return {
-      items: catalogStats(products, categories, {
+      items: catalogStats(this.tenantId, products, categories, {
         active: tableViewLink(PageHelioCatalog, "table", { view: "active" }),
         toReorder: tableViewLink(PageHelioCatalog, "table", {
           view: "to-reorder",

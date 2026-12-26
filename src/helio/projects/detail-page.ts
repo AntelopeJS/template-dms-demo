@@ -8,6 +8,7 @@ import {
   TabVariant,
 } from "@antelopejs/interface-dms/base";
 import { helioOperationsCategory } from "../category";
+import { projectAccess } from "./detail-data";
 import {
   activityPanel,
   detailsPanel,
@@ -82,7 +83,8 @@ const HEADER_ACTIONS = [
  * opened from the projects list, the dashboard or a link, its `_id` in the
  * URL, and the breadcrumb leads back to that list (Operations / Projects /
  * project). Every tab panel stays mounted, because the details form names the
- * project in the breadcrumb from the first visit, whatever tab is open.
+ * project in the breadcrumb from the first visit, whatever tab is open. A tab
+ * whose rows the caller may not list is left out.
  */
 @RegisterPage()
 export class PageHelioProject extends PageController(
@@ -182,6 +184,17 @@ export class PageHelioProject extends PageController(
         badgesUrl: projectDetailRoute("badges"),
         realtimeTopic: HELIO_PROJECT_TOPICS,
       })
+        .onFilter(async (permissions, options) => {
+          const { quotes, invoices } = await projectAccess(permissions);
+          const hidden = new Set([
+            ...(quotes ? [] : ["quote"]),
+            ...(invoices ? [] : ["invoices"]),
+          ]);
+          return {
+            ...options,
+            items: options.items.filter(({ slot }) => !hidden.has(slot)),
+          };
+        })
         .child("overview", overviewPanel(), { slot: "overview" })
         .child("tasks", tasksPanel(), { slot: "tasks" })
         .child("activity", activityPanel(), { slot: "activity" })

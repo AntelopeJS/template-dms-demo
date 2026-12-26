@@ -83,6 +83,9 @@ void describe("a seed writes a decimal euro amount", () => {
   });
 
   void it("in the default recovery fee", () => {
-    assert.strictEqual(buildDefaultSettings().recoveryFee, fromEuros(40));
+    assert.strictEqual(
+      buildDefaultSettings("default").recoveryFee,
+      fromEuros(40),
+    );
   });
 });

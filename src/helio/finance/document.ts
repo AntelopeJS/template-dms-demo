@@ -68,13 +68,18 @@ export function structuredReference(number: string): string {
 
 /** Reads what the document names besides the invoice: customer, project, quote. */
 export async function loadDocumentData(
+  tenantId: string,
   invoice: Invoice,
 ): Promise<DocumentData> {
   const [settings, customer, project, quote] = await Promise.all([
-    currentSettings(),
-    GetModel(CustomerModel).get(invoice.customer),
-    invoice.project ? GetModel(ProjectModel).get(invoice.project) : undefined,
-    invoice.quote ? GetModel(QuoteModel).get(invoice.quote) : undefined,
+    currentSettings(tenantId),
+    GetModel(CustomerModel, tenantId).get(invoice.customer),
+    invoice.project
+      ? GetModel(ProjectModel, tenantId).get(invoice.project)
+      : undefined,
+    invoice.quote
+      ? GetModel(QuoteModel, tenantId).get(invoice.quote)
+      : undefined,
   ]);
   return {
     invoice,
@@ -245,21 +250,25 @@ footer { margin-top: 36px; font-size: 11px; color: #6b7685; border-top: 1px soli
 @media print { body { background: #fff; } .sheet { margin: 0; padding: 0; box-shadow: none; min-height: auto; } }
 `;
 
-/**
- * The footer is the rich text of the Settings page: only these formatting
- * tags are kept, without attributes, so the document never runs a script.
- */
 const FOOTER_TAGS = new Set(["p", "br", "strong", "b", "em", "i", "u", "s"]);
 
+/**
+ * The footer is the rich text of the Settings page. Only `FOOTER_TAGS` stay
+ * tags, without attributes; the text of any other tag stays, and every other
+ * angle bracket is escaped. One pass writes each tag of the result, so what it
+ * removes never joins into a new one.
+ */
 function footerHtml(html: string | undefined): string {
   return (html ?? "")
-    .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<\/?([a-z][a-z0-9]*)\b[^>]*>/gi, (tag, name: string) => {
-      const lower = name.toLowerCase();
-      if (!FOOTER_TAGS.has(lower)) return "";
-      return tag.startsWith("</") ? `</${lower}>` : `<${lower}>`;
-    })
+    .replace(
+      /<\/?([a-z][a-z0-9]*)\b[^<>]*>|[<>]/gi,
+      (match, name: string | undefined) => {
+        if (name === undefined) return escapeHtml(match);
+        const lower = name.toLowerCase();
+        if (!FOOTER_TAGS.has(lower)) return "";
+        return match.startsWith("</") ? `</${lower}>` : `<${lower}>`;
+      },
+    )
     .trim();
 }
 

@@ -19,6 +19,7 @@ import {
 import { afterDealEdit, afterDealNew } from "./deal-derived";
 import { CUSTOMER_QUICK_VIEW_URL } from "./links";
 import { PIPELINE_VIEWS } from "./pipeline-views";
+import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /**
  * Deals still in play, for the footer figures: a summary rule reads stored
@@ -208,8 +209,9 @@ export class PageHelioPipeline extends PageController(
       edit: watchProbability,
     },
     guards: {
-      new: (_ctx, { body }) => afterDealNew(body),
-      edit: (_ctx, { id, body, current }) => afterDealEdit(id, body, current),
+      new: (ctx, { body }) => afterDealNew(getRequestTenantId(ctx), body),
+      edit: (ctx, { id, body, current }) =>
+        afterDealEdit(getRequestTenantId(ctx), id, body, current),
     },
   });
 }

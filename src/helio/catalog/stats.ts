@@ -1,6 +1,7 @@
 import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
 import type { Product, ProductCategory } from "./database";
 import { SERVICES_FAMILY } from "./options";
+import { rowId } from "../shared/row-id";
 
 /** Views of the catalog table the figures lead to, built by the page. */
 export interface CatalogStatLinks {
@@ -33,11 +34,12 @@ function familyOf(
 function onSaleItem(
   products: Product[],
   parents: ReadonlyMap<string, string | undefined>,
+  servicesFamily: string,
   links: CatalogStatLinks,
 ) {
   const onSale = products.filter((product) => product.isActive);
   const services = onSale.filter(
-    (product) => familyOf(product, parents) === SERVICES_FAMILY,
+    (product) => familyOf(product, parents) === servicesFamily,
   ).length;
   return {
     id: "on-sale",
@@ -128,6 +130,7 @@ function marginItem(products: Product[]) {
  * must be reordered and the margin hardware leaves.
  */
 export function catalogStats(
+  tenantId: string,
   products: Product[],
   categories: ProductCategory[],
   links: CatalogStatLinks,
@@ -136,7 +139,7 @@ export function catalogStats(
     categories.map((category) => [category._id, category.parent]),
   );
   return [
-    onSaleItem(products, parents, links),
+    onSaleItem(products, parents, rowId(tenantId, SERVICES_FAMILY), links),
     stockValueItem(products),
     toReorderItem(products, links),
     marginItem(products),

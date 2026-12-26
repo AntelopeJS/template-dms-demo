@@ -5,6 +5,7 @@ import {
   createRng,
   DAY_MS,
   daysFromNow,
+  perSeed,
   type Rng,
   roundRatio,
 } from "../shared/seed";
@@ -258,24 +259,21 @@ function businessCustomer(
   };
 }
 
-let customerCache: CustomerSeed[] | undefined;
-
 /**
  * The 60 generated customers: every third one is a business. They are
  * deterministic (a seeded PRNG) with dates relative to now, so other domains
  * read them through this function, {@link buildDeals} and {@link wonDeals} to
  * stay coherent.
  */
-export function buildCustomers(): CustomerSeed[] {
-  customerCache ??= Array.from({ length: COUNTS.customers }, (_, offset) => {
+export const buildCustomers = perSeed((): CustomerSeed[] =>
+  Array.from({ length: COUNTS.customers }, (_, offset) => {
     const index = offset + 1;
     const rng = createRng(1000 + index);
     const business = index % 3 === 0 ? BUSINESSES[index / 3 - 1] : undefined;
     if (business) return businessCustomer(index, business, rng);
     return residentialCustomer(index, offset - Math.floor(index / 3), rng);
-  });
-  return customerCache;
-}
+  }),
+);
 
 const OPEN_STAGE_COUNTS: ReadonlyArray<readonly [DealStage, number]> = [
   ["lead", 14],
@@ -427,16 +425,13 @@ function openDeal(draft: DealDraft): DealSeed {
   };
 }
 
-let dealCache: DealSeed[] | undefined;
-
 /**
  * The 120 generated deals: deal-001 … deal-040 won, in the order they were
  * closed, and the rest spread over the pipeline. A lost deal may belong to a
  * customer archived since. The weighted amount is computed once the
  * probability is final, since open deals nudge theirs.
  */
-export function buildDeals(): DealSeed[] {
-  if (dealCache) return dealCache;
+export const buildDeals = perSeed((): DealSeed[] => {
   const customers = buildCustomers();
   const active = customers.filter((customer) => !customer.isArchived);
   const at = (list: CustomerSeed[], position: number): CustomerSeed => {
@@ -476,12 +471,11 @@ export function buildDeals(): DealSeed[] {
       rng,
     });
   });
-  dealCache = drafts.map((deal) => ({
+  return drafts.map((deal) => ({
     ...deal,
     weightedAmount: Math.round(deal.amount * deal.probability),
   }));
-  return dealCache;
-}
+});
 
 export interface WonDealFact {
   dealId: string;

@@ -26,6 +26,7 @@ import {
 } from "./sales-metrics";
 import { snapshot, shortcuts } from "./snapshot";
 import { topReps } from "./team-metrics";
+import { WorkspaceId } from "../shared/workspace";
 
 /**
  * The data routes of the dashboard. A plain controller wrapped by no page,
@@ -40,78 +41,93 @@ export class HelioDashboardApi extends Controller("/api/helio/dashboard") {
   @Parameter("compareFrom", "query") declare compareFrom: QueryValue;
   @Parameter("compareTo", "query") declare compareTo: QueryValue;
 
+  @WorkspaceId()
+  declare tenantId: string;
+
   private get period() {
     return readPeriod(this);
   }
 
   @Get("kpi/revenue")
   revenue() {
-    return revenueKpi(this.period);
+    return revenueKpi(this.tenantId, this.period);
   }
 
   @Get("kpi/signed")
   signed() {
-    return signedQuotesKpi(this.period);
+    return signedQuotesKpi(this.tenantId, this.period);
   }
 
   @Get("kpi/conversion")
   conversion() {
-    return conversionKpi(this.period);
+    return conversionKpi(this.tenantId, this.period);
   }
 
   @Get("kpi/tickets")
   tickets() {
-    return newTicketsKpi(this.period);
+    return newTicketsKpi(this.tenantId, this.period);
   }
 
   @Get("revenue-trend")
   revenueTrend() {
-    return revenueTrend(this.period);
+    return revenueTrend(this.tenantId, this.period);
   }
 
   @Get("product-mix")
   productMix(@AuthUser() user: User) {
-    return productMix(this.period, readerLanguage(user.language));
+    return productMix(
+      this.tenantId,
+      this.period,
+      readerLanguage(user.language),
+    );
   }
 
   @Get("installations")
   installations(@AuthUser() user: User) {
-    return installations(this.period, readerLanguage(user.language));
+    return installations(
+      this.tenantId,
+      this.period,
+      readerLanguage(user.language),
+    );
   }
 
   @Get("top-reps")
   topReps() {
-    return topReps(this.period);
+    return topReps(this.tenantId, this.period);
   }
 
   @Get("ticket-heatmap")
   ticketHeatmap(@AuthUser() user: User) {
-    return ticketHeatmap(this.period, readerLanguage(user.language));
+    return ticketHeatmap(
+      this.tenantId,
+      this.period,
+      readerLanguage(user.language),
+    );
   }
 
   @Get("activity")
   activity() {
-    return activityFeed(this.period);
+    return activityFeed(this.tenantId, this.period);
   }
 
   @Get("offline-sites")
   offlineSites() {
-    return offlineSitesBanner();
+    return offlineSitesBanner(this.tenantId);
   }
 
   /** Same readers as the snapshot, which already counts the overdue invoices. */
   @Get("overdue-invoices")
   overdueInvoices() {
-    return overdueInvoicesBanner();
+    return overdueInvoicesBanner(this.tenantId);
   }
 
   @Get("snapshot")
   snapshot() {
-    return snapshot();
+    return snapshot(this.tenantId);
   }
 
   @Get("shortcuts")
   shortcuts() {
-    return shortcuts();
+    return shortcuts(this.tenantId);
   }
 }

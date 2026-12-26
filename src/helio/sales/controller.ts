@@ -13,7 +13,6 @@ import {
   Optional,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import { Model } from "@antelopejs/interface-database-decorators";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
 import {
@@ -33,13 +32,20 @@ import { customerController, dealController } from "../crm/controller";
 import { currentSettings } from "../settings/current";
 import { isBlank, textOf, withBodyDefaults } from "../shared/body-defaults";
 import { DAY_MS } from "../shared/seed";
+import { REASON_LENGTH } from "../shared/text-limits";
 import { Quote, type QuoteLine, QuoteModel } from "./database";
 import { quoteTotals, VAT_RESIDENTIAL } from "./lines";
 import { takeQuoteNumber } from "./numbering";
 import { defaultVatRate } from "./vat-rate";
-import { EXPIRING_WITHIN_MS, QUOTE_STATUSES, VALIDITY_DAYS } from "./options";
+import {
+  EXPIRING_WITHIN_MS,
+  MAX_LINES,
+  QUOTE_STATUSES,
+  VALIDITY_DAYS,
+} from "./options";
 import { lineText, otherLinesText } from "./summary";
 import { helioNow } from "../shared/clock";
+import { WorkspaceId, WorkspaceModel } from "../shared/workspace";
 
 export { QUOTE_STATUSES } from "./options";
 
@@ -78,19 +84,23 @@ class quoteDataAPI extends DataController(
   Quote,
   {
     ...TableViewRoutes.All,
-    new: withBodyDefaults(TableViewRoutes.New, async (body) => {
+    new: withBodyDefaults(TableViewRoutes.New, async (body, tenantId) => {
       if (isBlank(body.vatRate))
         body.vatRate = await defaultVatRate(
+          tenantId,
           textOf(body.customer),
-          await currentSettings(),
+          await currentSettings(tenantId),
         );
     }),
   },
   Controller("/api/helio/quotes"),
 ) {
   @ModelReference()
-  @Model(QuoteModel)
+  @WorkspaceModel(QuoteModel)
   declare model: QuoteModel;
+
+  @WorkspaceId()
+  declare tenantId: string;
 
   @Select()
   @Listable()
@@ -235,6 +245,7 @@ class quoteDataAPI extends DataController(
       },
       sortable: true,
       min: 1,
+      max: MAX_LINES,
       addLabel: "$helio.sales.quotes.lines.add",
     }),
     isVisible: false,
@@ -380,7 +391,10 @@ class quoteDataAPI extends DataController(
   @Listable()
   @Column({
     name: "$helio.sales.quotes.columns.rejectionReason",
-    type: new DefaultDataTypes.StringType({ maxLength: 200, fallback: "—" }),
+    type: new DefaultDataTypes.StringType({
+      maxLength: REASON_LENGTH,
+      fallback: "—",
+    }),
     readonlyBehavior: {
       new: ReadonlyBehaviorType.hidden,
       edit: ReadonlyBehaviorType.hidden,
@@ -498,7 +512,7 @@ class quoteDataAPI extends DataController(
       issuedAt.getTime() + VALIDITY_DAYS * DAY_MS,
     );
     this.table.status = "draft";
-    this.table.number = takeQuoteNumber(issuedAt);
+    this.table.number = takeQuoteNumber(this.tenantId, issuedAt);
     this.table.portalToken = randomBytes(12).toString("hex");
   }
 

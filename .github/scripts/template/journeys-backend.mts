@@ -1,17 +1,20 @@
 import {
   equal,
   interrupted,
+  sleep,
   type Journey,
   type JourneyContext,
 } from "./harness.mts";
 import { homeJourneys } from "./journeys-home.mts";
+import { ruleJourneys } from "./journeys-rules.mts";
+import { execute, workspaceJourneys } from "./journeys-workspaces.mts";
 import { items, keys, pick, text, type Json } from "./json.mts";
 import { provisioned } from "./provisioning.mts";
 import {
   call,
   createOwner,
-  DEMO_SCHEMA,
-  demoTable,
+  TENANT_SCHEMA,
+  helioTable,
   literal,
   query,
   scaffolded,
@@ -20,7 +23,7 @@ import {
   type Owner,
 } from "./project.mts";
 
-const CUSTOMERS = demoTable("helio_customers");
+const CUSTOMERS = helioTable("helio_customers");
 const SIMULATORS_OFF = { HELIO_SIMULATORS: "off" };
 const NEW_CUSTOMER = {
   name: "Verify Solar SRL",
@@ -40,7 +43,15 @@ const NEW_CUSTOMER = {
   isVip: false,
 };
 
-/** The tables of the template's schema, as a running project already holds them. */
+/** What a quote's PDF prints of its customer, each far longer than a document has room for. */
+const LONG_TEXTS: [field: string, value: Json][] = [
+  ["name", "W".repeat(5000)],
+  ["contactName", "W".repeat(5000)],
+  ["email", `verify@${"w".repeat(5000)}.example`],
+  ["address", { ...NEW_CUSTOMER.address, city: "W".repeat(5000) }],
+];
+
+/** The Helio tables, as a running project already holds them. */
 const STORED_TABLES = [
   "helio_activity",
   "helio_customers",
@@ -111,8 +122,8 @@ function customerIds(value: Json | undefined): Json[] {
 async function checkStoredSchema(context: JourneyContext): Promise<void> {
   const tables = await query(
     context,
-    "psql lists the tables of the template's schema",
-    `(select coalesce(json_agg(table_name order by table_name collate "C"), '[]') from information_schema.tables where table_schema = ${literal(DEMO_SCHEMA)})`,
+    "psql lists the Helio tables",
+    `(select coalesce(json_agg(table_name order by table_name collate "C"), '[]') from information_schema.tables where table_schema = ${literal(TENANT_SCHEMA)} and table_name like 'helio\\_%')`,
   );
   const fields = await query(
     context,
@@ -121,7 +132,7 @@ async function checkStoredSchema(context: JourneyContext): Promise<void> {
   );
   context.expect(fields.step, [
     equal(
-      "PostgreSQL holds the tables of the template's schema, under their names",
+      "PostgreSQL holds the Helio tables in the tenant schema, under their names",
       tables.value,
       STORED_TABLES,
     ),
@@ -169,7 +180,11 @@ async function checkStoredCustomers(
       [...ids].map((id) => text(id)).sort(),
       items(stored.value).map((id) => text(id)),
     ),
-    equal("the fixtures wrote customers", items(stored.value).length > 0, true),
+    equal(
+      "the sample data holds customers",
+      items(stored.value).length > 0,
+      true,
+    ),
   ]);
   return text(items(stored.value)[0]);
 }
@@ -256,6 +271,17 @@ async function checkCustomerWrites(
       body: { ...NEW_CUSTOMER, vatNumber: "BE0123.456.789" },
     },
   );
+  const endless: [string, number][] = [];
+  for (const [field, value] of LONG_TEXTS) {
+    const refused = await call(
+      context,
+      backend,
+      `a customer with a very long ${field}`,
+      "/api/helio/customers/new",
+      { token: owner.token, body: { ...NEW_CUSTOMER, [field]: value } },
+    );
+    endless.push([field, refused.status]);
+  }
   const created = await call(
     context,
     backend,
@@ -279,6 +305,11 @@ async function checkCustomerWrites(
         "a VAT number with wrong check digits is a 400",
         invalid.status,
         400,
+      ),
+      equal(
+        "a text too long for a quote's PDF is a 400",
+        endless.filter(([, status]) => status !== 400),
+        [],
       ),
       equal(
         "a valid VAT number creates the customer",
@@ -336,7 +367,7 @@ async function checkCustomerWrites(
 
 const helioData: Journey = {
   title:
-    "Helio's tables live in the `template-dms-demo` schema's `helio_*` tables the template names, and its customers hold the fields `Customer` declares: the list answers every stored row, the Projects page's first 25 projects answer within 2 s, the guarded routes refuse a request without a token, a business needs a valid VAT number, and only an archived customer can be deleted",
+    "Helio's tables live in the DMS's tenant schema, as the `helio_*` tables the template names, and its customers hold the fields `Customer` declares: the list answers every stored row, the Projects page's first 25 projects answer within 2 s, the guarded routes refuse a request without a token, a business needs a valid VAT number, and only an archived customer can be deleted",
   entryPoint:
     "`/api/helio/customers/list`, `new`, `archive` and `delete`, `/api/helio/projects/list`, and the guarded `/api/helio/crm`, `/api/helio/project-detail` and `/api/helio/dashboard` routes, which the pages of the dashboard call",
   async run(context) {
@@ -358,11 +389,54 @@ const helioData: Journey = {
   },
 };
 
-const COUNTS = `(select coalesce(json_object_agg(table_schema || '.' || table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text::int order by table_schema collate "C", table_name collate "C"), '{}') from information_schema.tables where table_schema = ${literal(DEMO_SCHEMA)} or (table_schema, table_name) in (('dms-core', 'tenants'), ('dms-tenant', 'mailing_templates'), ('dms-tenant', 'media_folders'), ('dms-core', 'plans')))`;
+const COUNTS = `(select coalesce(json_object_agg(table_schema || '.' || table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text::int order by table_schema collate "C", table_name collate "C"), '{}') from information_schema.tables where (table_schema = ${literal(TENANT_SCHEMA)} and table_name like 'helio\\_%') or (table_schema, table_name) in (('dms-core', 'tenants'), ('dms-tenant', 'mailing_templates'), ('dms-tenant', 'media_folders'), ('dms-tenant', 'seeded_plan_offers'), ('dms-core', 'plans')))`;
+
+/** A page an operator takes off the Starter plan, and one the plan was never offered, as if a new version had just registered it. */
+const REMOVED_PAGE = "helio.invoices";
+const NEW_PAGE = "helio.dashboard";
+const STARTER = `_id = 'helio-plan-starter'`;
+const GRANT_POLLS = 60;
+const GRANT_POLL_MS = 500;
+
+async function editStarterPlan(context: JourneyContext): Promise<void> {
+  await execute(
+    context,
+    "psql takes a page off the Starter plan, and another one off all it was offered",
+    `update "dms-core".plans set permissions = permissions - ${literal(REMOVED_PAGE)} - ${literal(NEW_PAGE)} where ${STARTER}; update ${helioTable("seeded_plan_offers")} set permissions = permissions - ${literal(NEW_PAGE)} where ${STARTER}`,
+  );
+}
+
+/** Checks the edited plan once the start has gone through the plans, which it does in the background. */
+async function checkStarterPlan(context: JourneyContext): Promise<void> {
+  const holds = (page: string) =>
+    `(select permissions ? ${literal(page)} from "dms-core".plans where ${STARTER})`;
+  const readPlan = () =>
+    query(
+      context,
+      "psql reads the Starter plan",
+      `json_build_array(${holds(NEW_PAGE)}, ${holds(REMOVED_PAGE)})`,
+    );
+  let plan = await readPlan();
+  for (
+    let poll = 0;
+    poll < GRANT_POLLS && items(plan.value)[0] !== true;
+    poll++
+  ) {
+    await sleep(GRANT_POLL_MS);
+    plan = await readPlan();
+  }
+  context.expect(plan.step, [
+    equal(
+      "the second start gives the plan the page it was never offered, and not the one an operator removed",
+      plan.value,
+      [true, false],
+    ),
+  ]);
+}
 
 const restart: Journey = {
   title:
-    "the first start provisions the default tenant with every Helio step, and a second start on the same database writes no Helio data twice: every demo collection and the tenants, plans, e-mail templates and media folders Helio provisions keep their counts, and the setup token the second start prints creates the owner",
+    "the first start provisions the default tenant with every Helio step, and a second start on the same database writes no Helio data twice: every demo collection and the tenants, plans, e-mail templates and media folders Helio provisions keep their counts, a plan gets a page registered since but not one an operator removed, and the setup token the second start prints creates the owner",
   entryPoint:
     "Ctrl+C on `pnpm dev` with `HELIO_SIMULATORS=off`, then `pnpm dev` again before the onboarding",
   async run(context) {
@@ -387,6 +461,7 @@ const restart: Journey = {
         true,
       ),
     ]);
+    await editStarterPlan(context);
     const second = await startBackend(context, project, {
       env: SIMULATORS_OFF,
     });
@@ -403,12 +478,15 @@ const restart: Journey = {
     context.expect(after.step, [
       equal("the second start changed no count", after.value, before.value),
     ]);
+    await checkStarterPlan(context);
     await createOwner(context, second);
   },
 };
 
 export const backendJourneys = {
   ...homeJourneys,
+  ...ruleJourneys,
+  ...workspaceJourneys,
   "helio-data": helioData,
   restart,
 };

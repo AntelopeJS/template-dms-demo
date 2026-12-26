@@ -1,14 +1,9 @@
 import type { RequestContext } from "@antelopejs/interface-api";
 import { HTTPResult } from "@antelopejs/interface-api";
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import type { Action } from "@antelopejs/interface-dms/component";
-import { RoleModel, TenantMemberModel } from "@antelopejs/interface-dms/db";
-import {
-  GetEffectiveUserPermissions,
-  HasPermission,
-} from "@antelopejs/interface-dms/permissions";
-import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
+import { HasPermission } from "@antelopejs/interface-dms/permissions";
+import { callerPermissions } from "../shared/table-access";
 
 /**
  * The desk table's `edit` action, which the bulk ticket routes require. It only
@@ -43,16 +38,7 @@ export async function assertCanRun(
 ): Promise<void> {
   const permissionId = action?.permissionId;
   if (!permissionId) throw new HTTPResult(503, "Service desk not ready");
-  const tenantId = getRequestTenantId(ctx);
-  const member = await GetModel(TenantMemberModel, tenantId).getByUser(
-    user._id,
-  );
-  const permissions = await GetEffectiveUserPermissions(
-    user,
-    tenantId,
-    member?.roleIds ?? [],
-    GetModel(RoleModel, tenantId),
-  );
+  const permissions = await callerPermissions(ctx, user);
   if (!(await HasPermission(permissions, permissionId))) {
     throw new HTTPResult(403, { message: "$helio.service.errors.forbidden" });
   }

@@ -18,8 +18,8 @@ import { journeyProcesses, running, withDescendants } from "./processes.mts";
 export const DATABASE = "template_dms_demo";
 /** The databases PostgreSQL holds before anything writes to it. */
 const SYSTEM_DATABASES = ["postgres", "template0", "template1"];
-/** The PostgreSQL schema the template's own tables live in. */
-export const DEMO_SCHEMA = "template-dms-demo";
+/** The DMS schema with one instance per workspace, which the template's own tables live in. */
+export const TENANT_SCHEMA = "dms-tenant";
 /** A password the README's policy accepts. */
 export const PASSWORD = "Verify1!pass";
 const API_ATTEMPTS = 120;
@@ -27,9 +27,9 @@ const POLL_MS = 500;
 const STOP_MS = 30_000;
 const SIGNAL_MS = 5000;
 
-/** The SQL name of a table of the template's own schema. */
-export function demoTable(table: string): string {
-  return `"${DEMO_SCHEMA}"."${table}"`;
+/** The SQL name of a Helio table. */
+export function helioTable(table: string): string {
+  return `"${TENANT_SCHEMA}"."${table}"`;
 }
 
 /** An SQL string literal holding `value`. */
@@ -151,6 +151,8 @@ export interface Send {
   method?: string;
   token?: string;
   body?: Json;
+  /** A body sent as it is, such as a CSV file. */
+  raw?: string;
   language?: string;
   /** How long to wait for the answer; a request still open then has status 0. */
   maxSeconds?: number;
@@ -183,6 +185,7 @@ export async function call(
     args.push("-H", `x-content-language: ${send.language}`);
   if (send.body !== undefined)
     args.push("--data-binary", JSON.stringify(send.body));
+  if (send.raw !== undefined) args.push("--data-binary", send.raw);
   if (send.maxSeconds !== undefined)
     args.push("--max-time", String(send.maxSeconds));
   args.push(`${backend.api}${path}`);

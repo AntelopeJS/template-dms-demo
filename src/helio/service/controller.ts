@@ -20,7 +20,6 @@ import {
   Optional,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import { Model } from "@antelopejs/interface-database-decorators";
 import { AuthUser } from "@antelopejs/interface-dms/auth";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
@@ -48,7 +47,7 @@ import {
   type TicketStatus,
 } from "./database";
 import { withTicketNumber } from "./numbering";
-import { slaDueAt } from "./sla";
+import { BUILT_IN_LEVELS, type ServiceLevels, slaDueAt } from "./sla";
 import {
   SERVICE_TOPIC,
   TICKET_CATEGORIES,
@@ -57,6 +56,7 @@ import {
   TICKET_STATUSES,
 } from "./options";
 import { helioNow } from "../shared/clock";
+import { WorkspaceId, WorkspaceModel } from "../shared/workspace";
 
 export * from "./options";
 
@@ -80,8 +80,17 @@ class ticketDataAPI extends DataController(
   Controller("/api/helio/tickets"),
 ) {
   @ModelReference()
-  @Model(TicketModel)
+  @WorkspaceModel(TicketModel)
   declare model: TicketModel;
+
+  @WorkspaceId()
+  declare tenantId: string;
+
+  /**
+   * The workspace's service levels, set by the desk's write guards (page.ts):
+   * the priority setter below computes the due date synchronously.
+   */
+  declare serviceLevels?: ServiceLevels;
 
   @Select()
   @Listable()
@@ -215,7 +224,11 @@ class ticketDataAPI extends DataController(
   set priority(value: TicketPriority) {
     this.table.priority = value;
     this.table.createdAt ??= new Date(helioNow());
-    this.table.slaDueAt = slaDueAt(value, new Date(this.table.createdAt));
+    this.table.slaDueAt = slaDueAt(
+      this.serviceLevels ?? BUILT_IN_LEVELS,
+      value,
+      new Date(this.table.createdAt),
+    );
   }
 
   /**
@@ -421,7 +434,7 @@ class ticketDataAPI extends DataController(
   ): Promise<{ count: number }> {
     await assertCanWriteTickets(ctx, user);
     const assignee = body?.assignee;
-    if (!assignee || !(await isTicketHolder(assignee))) {
+    if (!assignee || !(await isTicketHolder(this.tenantId, assignee))) {
       throw new HTTPResult(400, {
         message: "$helio.service.bulk.assign.invalid",
         field: "assignee",
@@ -461,8 +474,11 @@ class ticketDataAPI extends DataController(
         this.model.update(_id, { status: "resolved", resolvedAt }),
       ),
     );
-    void mailTicketsResolved(open.map(({ _id }) => _id));
-    await logTicketsResolved(open);
+    void mailTicketsResolved(
+      this.tenantId,
+      open.map(({ _id }) => _id),
+    );
+    await logTicketsResolved(this.tenantId, open);
     return this.published(open.map(({ _id }) => _id));
   }
 
@@ -489,7 +505,7 @@ class ticketDataAPI extends DataController(
     await Promise.all(
       closed.map(({ _id }) => this.model.update(_id, reopened)),
     );
-    await logTicketsReopened(closed);
+    await logTicketsReopened(this.tenantId, closed);
     return this.published(closed.map(({ _id }) => _id));
   }
 
@@ -513,6 +529,7 @@ class ticketDataAPI extends DataController(
     if (ids.length > 0) {
       await PublishMessage(SERVICE_TOPIC, "tickets.updated", {
         payload: { ids },
+        tenantId: this.tenantId,
       });
     }
     return { count: ids.length };

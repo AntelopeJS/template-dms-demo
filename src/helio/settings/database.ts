@@ -1,13 +1,11 @@
 import {
   BasicDataModel,
   Field,
-  Fixture,
   RegisterTable,
   Table,
 } from "@antelopejs/interface-database-decorators";
 import type { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
-import { DEMO_SCHEMA_NAME } from "../../schema";
-import { buildDefaultSettings } from "./defaults";
+import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 import type {
   DateRange,
   ReminderStep,
@@ -18,13 +16,12 @@ import type {
 const TABLE_NAME = "helio_settings";
 
 /**
- * The company settings of Helio: one document, keyed `HELIO_SETTINGS_ID`.
+ * The company settings of Helio: one document, keyed `settingsId`.
  * Every value the settings form edits is a top-level field; the structured
  * ones (address, repeaters, key-value pairs, localized texts) are stored as
  * they are submitted.
  */
-@RegisterTable(TABLE_NAME, DEMO_SCHEMA_NAME)
-@Fixture(() => [buildDefaultSettings()])
+@RegisterTable(TABLE_NAME, TENANT_SCHEMA_NAME)
 export class HelioSettings extends Table {
   @Field("string") declare _id: string;
 

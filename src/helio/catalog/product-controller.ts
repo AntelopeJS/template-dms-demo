@@ -18,10 +18,7 @@ import {
   Optional,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import {
-  LocalizationModifier,
-  Model,
-} from "@antelopejs/interface-database-decorators";
+import { LocalizationModifier } from "@antelopejs/interface-database-decorators";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
 import {
@@ -44,6 +41,8 @@ import {
   STOCK_LEVELS,
   type StockLevel,
 } from "./options";
+import { ROW_ID_SEPARATOR } from "../shared/row-id";
+import { WorkspaceModel } from "../shared/workspace";
 
 /**
  * The data API of the products, behind every table, picker and form that
@@ -58,7 +57,7 @@ class productDataAPI extends DataController(
   Controller("/api/helio/products"),
 ) {
   @ModelReference()
-  @Model(ProductModel)
+  @WorkspaceModel(ProductModel)
   declare model: ProductModel;
 
   /**
@@ -146,8 +145,10 @@ class productDataAPI extends DataController(
    * The family is the parent of the product's range, read in the database
    * from helio_product_categories: the views and the quick filter narrow on
    * the families instead of every range, without a stored copy that could
-   * drift when a range moves. Hidden by default: the list route answers it
-   * whenever the Columns menu shows it (Query.ListPage, interface-data-api#43).
+   * drift when a range moves. It answers the family's row name (`rowId`), the
+   * same in every workspace, which `PRODUCT_FAMILIES` lists. Hidden by default:
+   * the list route answers it whenever the Columns menu shows it
+   * (Query.ListPage, interface-data-api#43).
    */
   @Listable()
   @Sortable()
@@ -156,7 +157,10 @@ class productDataAPI extends DataController(
       db
         .table(CATEGORIES_TABLE)
         .get(row.key("category").cast<string>())
-        .key("parent"),
+        .key("parent")
+        .do((parent) =>
+          parent.cast<string>().split(ROW_ID_SEPARATOR).index(-1),
+        ),
     { default: null },
   )
   @Column({

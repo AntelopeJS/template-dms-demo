@@ -12,7 +12,6 @@ import {
   Optional,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import { Model } from "@antelopejs/interface-database-decorators";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
 import { ReadonlyBehaviorType } from "@antelopejs/interface-dms/base/types";
@@ -30,6 +29,7 @@ import { teamController } from "../team/controller";
 import { Project, ProjectModel } from "./database";
 import { withoutCodeOnDuplicate, withProjectCode } from "./project-rules";
 import { projectTaskCounts } from "./task-counts";
+import { WorkspaceId, WorkspaceModel } from "../shared/workspace";
 
 /** What Helio installs. Exported for the tabs, filters and charts. */
 export const PROJECT_TYPES = [
@@ -126,7 +126,7 @@ class projectDataAPI extends DataController(
   Controller("/api/helio/projects"),
 ) {
   @ModelReference()
-  @Model(ProjectModel)
+  @WorkspaceModel(ProjectModel)
   declare model: ProjectModel;
 
   @Select()
@@ -275,18 +275,25 @@ class projectDataAPI extends DataController(
   @Access(AccessMode.ReadOnly)
   declare tasksDone: number;
 
+  @WorkspaceId()
+  declare tenantId: string;
+
   /** The tasks done, from the task counts of the row, read once for both getters. */
   @Listable(["_id"])
   @Access(AccessMode.ReadOnly)
   get progressDone(): Promise<number> {
-    return projectTaskCounts(this.table).then((counts) => counts.done);
+    return projectTaskCounts(this.tenantId, this.table).then(
+      (counts) => counts.done,
+    );
   }
 
   /** The tasks of the project, from the same read as `progressDone`. */
   @Listable(["_id"])
   @Access(AccessMode.ReadOnly)
   get progressTotal(): Promise<number> {
-    return projectTaskCounts(this.table).then((counts) => counts.total);
+    return projectTaskCounts(this.tenantId, this.table).then(
+      (counts) => counts.total,
+    );
   }
 
   @Listable()

@@ -52,8 +52,8 @@ export async function provisionSaasShowcase(): Promise<void> {
 
 /**
  * The demo clock: moves the installer workspaces' dates on, and adds to the
- * plans the pages a Helio domain registered since. A failure is logged, never
- * thrown: the showcase must not keep the DMS from serving.
+ * plans the pages a Helio domain registered since the last boot. A failure is
+ * logged, never thrown: the showcase must not keep the DMS from serving.
  */
 async function upkeepShowcase(): Promise<void> {
   try {

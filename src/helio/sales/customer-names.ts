@@ -1,5 +1,4 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
-import type { AfterWrite } from "@antelopejs/interface-dms/base/types/guards";
 import { CustomerModel } from "../crm/database";
 import { onCustomerRenamed } from "../crm/customer-names";
 import { QuoteModel } from "./database";
@@ -10,11 +9,11 @@ import { QuoteModel } from "./database";
  * by customer (a search reads stored fields, not the joined customer). Runs
  * after each quote write and each customer rename.
  */
-async function syncQuoteCustomerNames(): Promise<void> {
-  const model = GetModel(QuoteModel);
+export async function syncQuoteCustomerNames(tenantId: string): Promise<void> {
+  const model = GetModel(QuoteModel, tenantId);
   const [quotes, customers] = await Promise.all([
     model.getAll(),
-    GetModel(CustomerModel).getAll(),
+    GetModel(CustomerModel, tenantId).getAll(),
   ]);
   const names = new Map(customers.map(({ _id, name }) => [_id, name]));
   const stale = quotes
@@ -28,6 +27,3 @@ async function syncQuoteCustomerNames(): Promise<void> {
 }
 
 onCustomerRenamed(syncQuoteCustomerNames);
-
-/** The quotes table's new and edit guard result. */
-export const afterQuoteWrite: AfterWrite = syncQuoteCustomerNames;

@@ -14,13 +14,16 @@ export interface ProjectTaskTally {
 const tallies = new WeakMap<object, Promise<ProjectTaskTally>>();
 
 /** How many tasks a project has, and how many are done. */
-export function projectTaskCounts(row: {
-  _id: string;
-}): Promise<ProjectTaskTally> {
+export function projectTaskCounts(
+  tenantId: string,
+  row: {
+    _id: string;
+  },
+): Promise<ProjectTaskTally> {
   let tally = tallies.get(row);
   if (!tally) {
     tally = Promise.resolve(
-      GetModel(ProjectTaskModel).getBy("project", row._id),
+      GetModel(ProjectTaskModel, tenantId).getBy("project", row._id),
     ).then((tasks) => ({
       done: tasks.filter((task) => task.status === "done").length,
       total: tasks.length,

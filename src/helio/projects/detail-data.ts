@@ -1,9 +1,13 @@
-import { HTTPResult } from "@antelopejs/interface-api";
+import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
+import type { User } from "@antelopejs/interface-dms/auth/db";
+import { customerController } from "../crm/controller";
 import { CustomerModel } from "../crm/database";
 import type { Customer } from "../crm/database";
+import { invoiceController } from "../finance/controller";
 import { InvoiceModel } from "../finance/database";
 import type { Invoice } from "../finance/database";
+import { quoteController } from "../sales/controller";
 import { QuoteModel } from "../sales/database";
 import type { Quote } from "../sales/database";
 import { TeamMemberModel } from "../team/database";
@@ -11,13 +15,23 @@ import type { TeamMember } from "../team/database";
 import { ProjectModel, ProjectTaskModel } from "./database";
 import type { Project, ProjectTask } from "./database";
 import { helioNow } from "../shared/clock";
+import { callerPermissions, mayRun } from "../shared/table-access";
+
+/** The rows of other tables the caller may read, on the page as in their table. */
+export interface ProjectAccess {
+  customers: boolean;
+  quotes: boolean;
+  invoices: boolean;
+}
 
 /**
  * Everything the detail page of one project shows, read in one go: the
  * project, its tasks, its customer, its quote, its invoices and the team
- * members. The routes of the page build their answers from it.
+ * members. The routes of the page build their answers from it. The quote and
+ * the invoices are read only for a caller whose `access` covers them.
  */
 export interface ProjectBundle {
+  access: ProjectAccess;
   project: Project;
   tasks: ProjectTask[];
   customer?: Customer;
@@ -34,51 +48,102 @@ export interface TaskCounts {
   total: number;
 }
 
+/** What `permissions` lets a caller read of the rows a project points at. */
+export async function projectAccess(
+  permissions: Set<string>,
+): Promise<ProjectAccess> {
+  const [customers, quotes, invoices] = await Promise.all([
+    mayRun(permissions, customerController, "list"),
+    mayRun(permissions, quoteController, "list"),
+    mayRun(permissions, invoiceController, "list"),
+  ]);
+  return { customers, quotes, invoices };
+}
+
+export async function callerAccess(
+  ctx: RequestContext,
+  user: User,
+): Promise<ProjectAccess> {
+  return projectAccess(await callerPermissions(ctx, user));
+}
+
+/** Refuses (403) a caller who may not list the `rows` a route answers. */
+export async function assertAccess(
+  ctx: RequestContext,
+  user: User,
+  rows: keyof ProjectAccess,
+): Promise<ProjectAccess> {
+  const access = await callerAccess(ctx, user);
+  if (!access[rows])
+    throw new HTTPResult(403, { message: "$helio.projects.detail.noAccess" });
+  return access;
+}
+
 /**
  * The project of the page URL, or a 404 the page's Guard turns into its
  * "project not found" state.
  */
-export async function loadProject(id: string): Promise<Project> {
-  const project = await GetModel(ProjectModel).get(id);
+export async function loadProject(
+  tenantId: string,
+  id: string,
+): Promise<Project> {
+  const project = await GetModel(ProjectModel, tenantId).get(id);
   if (!project) {
     throw new HTTPResult(404, { message: "$helio.projects.detail.notFound" });
   }
   return project;
 }
 
-export async function loadTasks(projectId: string): Promise<ProjectTask[]> {
-  const tasks = await GetModel(ProjectTaskModel).getBy("project", projectId);
+export async function loadTasks(
+  tenantId: string,
+  projectId: string,
+): Promise<ProjectTask[]> {
+  const tasks = await GetModel(ProjectTaskModel, tenantId).getBy(
+    "project",
+    projectId,
+  );
   return tasks.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
 }
 
-export async function loadInvoices(projectId: string): Promise<Invoice[]> {
-  const invoices = await GetModel(InvoiceModel).getBy("project", projectId);
+export async function loadInvoices(
+  tenantId: string,
+  projectId: string,
+): Promise<Invoice[]> {
+  const invoices = await GetModel(InvoiceModel, tenantId).getBy(
+    "project",
+    projectId,
+  );
   return invoices
     .filter((invoice) => !invoice.isArchived)
     .sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime());
 }
 
-async function loadTeam(): Promise<Map<string, TeamMember>> {
-  const members = await GetModel(TeamMemberModel).getAll();
+async function loadTeam(tenantId: string): Promise<Map<string, TeamMember>> {
+  const members = await GetModel(TeamMemberModel, tenantId).getAll();
   return new Map(members.map((member) => [member._id, member]));
 }
 
 export async function loadQuote(
+  tenantId: string,
   quoteId: string | undefined,
 ): Promise<Quote | undefined> {
-  return quoteId ? GetModel(QuoteModel).get(quoteId) : undefined;
+  return quoteId ? GetModel(QuoteModel, tenantId).get(quoteId) : undefined;
 }
 
-export async function loadBundle(id: string): Promise<ProjectBundle> {
-  const project = await loadProject(id);
+export async function loadBundle(
+  tenantId: string,
+  id: string,
+  access: ProjectAccess,
+): Promise<ProjectBundle> {
+  const project = await loadProject(tenantId, id);
   const [tasks, customer, quote, invoices, team] = await Promise.all([
-    loadTasks(id),
-    GetModel(CustomerModel).get(project.customer),
-    loadQuote(project.quote),
-    loadInvoices(id),
-    loadTeam(),
+    loadTasks(tenantId, id),
+    GetModel(CustomerModel, tenantId).get(project.customer),
+    access.quotes ? loadQuote(tenantId, project.quote) : undefined,
+    access.invoices ? loadInvoices(tenantId, id) : [],
+    loadTeam(tenantId),
   ]);
-  return { project, tasks, customer, quote, invoices, team };
+  return { access, project, tasks, customer, quote, invoices, team };
 }
 
 export function countTasks(tasks: ProjectTask[]): TaskCounts {

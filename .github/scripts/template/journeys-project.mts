@@ -13,7 +13,7 @@ import {
   createOwner,
   databases,
   DATABASE,
-  DEMO_SCHEMA,
+  TENANT_SCHEMA,
   PASSWORD,
   query,
   scaffolded,
@@ -269,7 +269,7 @@ const databaseMapping: Journey = {
       ),
       equal(
         "the DMS users and Helio customers are in the configured database",
-        ["dms-core.users", `${DEMO_SCHEMA}.helio_customers`].filter(
+        ["dms-core.users", `${TENANT_SCHEMA}.helio_customers`].filter(
           (name) => !names.includes(name),
         ),
         [],

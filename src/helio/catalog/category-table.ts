@@ -1,6 +1,7 @@
 import type { ProductCategoryRow } from "./category-controller";
 import type { TableViewOptions } from "@antelopejs/interface-dms/base/table-view";
 import { refuseUsedCategories } from "./category-usage";
+import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /**
  * The ranges products are filed under, managed on the catalog page below the
@@ -50,6 +51,7 @@ export const categoryTableOptions: TableViewOptions<ProductCategoryRow> = {
     },
   },
   guards: {
-    delete: (_context, { ids }) => refuseUsedCategories(ids),
+    delete: (ctx, { ids }) =>
+      refuseUsedCategories(getRequestTenantId(ctx), ids),
   },
 };

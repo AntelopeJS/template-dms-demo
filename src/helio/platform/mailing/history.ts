@@ -5,7 +5,6 @@ import {
   RecordEmailEvent,
 } from "@antelopejs/interface-dms-mailing";
 import { GetModel } from "@antelopejs/interface-database-decorators";
-import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import { type Customer, CustomerModel } from "../../crm/database";
 import { InvoiceModel } from "../../finance/database";
 import { ProjectModel } from "../../projects/database";
@@ -84,12 +83,15 @@ function toImportedSend(entry: HistoryEntry): ImportedSend {
  *
  * @returns How many events were recorded
  */
-async function reportProblems(sends: ImportedSend[]): Promise<number> {
+async function reportProblems(
+  tenantId: string,
+  sends: ImportedSend[],
+): Promise<number> {
   let recorded = 0;
   for (const send of sends) {
     for (const event of send.events ?? []) {
       if (!REPORTED_EVENTS.has(event.type) || !send.providerMessageId) continue;
-      const isRecorded = await RecordEmailEvent(DEFAULT_TENANT_ID, {
+      const isRecorded = await RecordEmailEvent(tenantId, {
         provider: PROVIDER,
         messageId: send.providerMessageId,
         type: event.type,
@@ -112,12 +114,13 @@ const later = (date: Date, minutes: number) =>
 
 /** The quote e-mails: each quote sent and each quote signed within the window. */
 async function salesHistory(
+  tenantId: string,
   customers: Map<string, Customer>,
   now: number,
 ): Promise<HistoryEntry[]> {
   const [quotes, team] = await Promise.all([
-    GetModel(QuoteModel).getAll(),
-    GetModel(TeamMemberModel).getAll(),
+    GetModel(QuoteModel, tenantId).getAll(),
+    GetModel(TeamMemberModel, tenantId).getAll(),
   ]);
   const members = new Map(team.map((member) => [member._id, member]));
   return quotes.flatMap((quote) => {
@@ -150,12 +153,13 @@ async function salesHistory(
  * before each start that is far enough in the past.
  */
 async function installationHistory(
+  tenantId: string,
   customers: Map<string, Customer>,
   now: number,
 ): Promise<Array<HistoryEntry & { projectId: string }>> {
   const [projects, team] = await Promise.all([
-    GetModel(ProjectModel).getAll(),
-    GetModel(TeamMemberModel).getAll(),
+    GetModel(ProjectModel, tenantId).getAll(),
+    GetModel(TeamMemberModel, tenantId).getAll(),
   ]);
   const members = new Map(team.map((member) => [member._id, member]));
   return projects.flatMap((project) => {
@@ -191,10 +195,11 @@ async function installationHistory(
  * the due date for those paid later than that or still unpaid.
  */
 async function billingHistory(
+  tenantId: string,
   customers: Map<string, Customer>,
   now: number,
 ): Promise<HistoryEntry[]> {
-  const invoices = await GetModel(InvoiceModel).getAll();
+  const invoices = await GetModel(InvoiceModel, tenantId).getAll();
   return invoices.flatMap((invoice) => {
     const customer = customers.get(invoice.customer);
     if (!customer || invoice.status === "draft") return [];
@@ -231,10 +236,11 @@ async function billingHistory(
  * so both stay out of the history.
  */
 async function serviceHistory(
+  tenantId: string,
   customers: Map<string, Customer>,
   now: number,
 ): Promise<HistoryEntry[]> {
-  const tickets = await GetModel(TicketModel).getAll();
+  const tickets = await GetModel(TicketModel, tenantId).getAll();
   return tickets.flatMap((ticket) => {
     const customer = customers.get(ticket.customer);
     if (!customer || ticket._id.startsWith(SIMULATED_TICKET)) return [];
@@ -287,21 +293,26 @@ export interface HistoryImport {
  * suppresses the hard-bounced and complaining addresses itself, and later
  * sends to them are held back.
  */
-export async function importMailHistory(): Promise<HistoryImport> {
+export async function importMailHistory(
+  tenantId: string,
+): Promise<HistoryImport> {
   const now = helioNow();
   const customers = new Map(
-    (await GetModel(CustomerModel).getAll()).map((row) => [row._id, row]),
+    (await GetModel(CustomerModel, tenantId).getAll()).map((row) => [
+      row._id,
+      row,
+    ]),
   );
-  const installations = await installationHistory(customers, now);
+  const installations = await installationHistory(tenantId, customers, now);
   const entries = [
-    ...(await salesHistory(customers, now)),
+    ...(await salesHistory(tenantId, customers, now)),
     ...installations,
-    ...(await billingHistory(customers, now)),
-    ...(await serviceHistory(customers, now)),
+    ...(await billingHistory(tenantId, customers, now)),
+    ...(await serviceHistory(tenantId, customers, now)),
   ].sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime());
   const sends = entries.map(toImportedSend);
   const result = await ImportSends({
-    tenantId: DEFAULT_TENANT_ID,
+    tenantId,
     sends: sends.map((send) => ({
       ...send,
       events: send.events?.filter(({ type }) => !REPORTED_EVENTS.has(type)),
@@ -310,7 +321,7 @@ export async function importMailHistory(): Promise<HistoryImport> {
   return {
     imported: result.imported,
     skipped: result.skipped,
-    reported: await reportProblems(sends),
+    reported: await reportProblems(tenantId, sends),
     confirmedProjects: installations.map(({ projectId, sentAt }) => ({
       projectId,
       sentAt,

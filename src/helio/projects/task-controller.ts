@@ -12,7 +12,6 @@ import {
   Optional,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import { Model } from "@antelopejs/interface-database-decorators";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
 import {
@@ -27,6 +26,7 @@ import { DAY_MS } from "../shared/seed";
 import { teamController } from "../team/controller";
 import { ProjectTask, ProjectTaskModel } from "./database";
 import { projectController } from "./project-controller";
+import { WorkspaceModel } from "../shared/workspace";
 
 /** A task's state on the project board. Exported for tabs and kanban columns. */
 export const PROJECT_TASK_STATUSES = [
@@ -72,7 +72,7 @@ class projectTaskDataAPI extends DataController(
   Controller("/api/helio/project-tasks"),
 ) {
   @ModelReference()
-  @Model(ProjectTaskModel)
+  @WorkspaceModel(ProjectTaskModel)
   declare model: ProjectTaskModel;
 
   @Select()

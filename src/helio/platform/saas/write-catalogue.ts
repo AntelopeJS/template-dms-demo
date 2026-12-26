@@ -5,6 +5,8 @@ import {
   type Plan,
   PlanModel,
 } from "@antelopejs/interface-dms-saas/db";
+import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
+import { PlanOfferModel } from "./database";
 import { FEATURES, type LocalizedText, type SeedFeature } from "./features";
 import { permissionsOf } from "./permissions";
 import { PLANS, type SeedPlan } from "./plans";
@@ -66,8 +68,9 @@ function toPlanRow(
 }
 
 /**
- * Writes the features and plans that are not stored yet. The payment provider
- * references stay dms-saas's to write.
+ * Writes the features and plans that are not stored yet, each plan after what
+ * it is offered (see `grantNewPermissions`). The payment provider references
+ * stay dms-saas's to write.
  */
 export async function writeCatalogue(
   grantable: string[],
@@ -80,6 +83,14 @@ export async function writeCatalogue(
     localizeAll,
   );
   await insertMissing(
+    PlanOfferModel,
+    PLANS.map(({ id, grant }) => ({
+      _id: id,
+      permissions: permissionsOf(grant, grantable),
+    })),
+    DEFAULT_TENANT_ID,
+  );
+  await insertMissing(
     PlanModel,
     PLANS.map((plan) => toPlanRow(plan, grantable, createdAt)),
     undefined,
@@ -88,21 +99,30 @@ export async function writeCatalogue(
 }
 
 /**
- * Adds to each seeded plan the ids its grant covers and it lacks, so a page
- * registered since the plan was written is not hidden from every workspace
- * owner by a stale catalogue. Permissions are only ever added, never removed,
- * so an operator's own grants survive.
+ * Adds to each seeded plan the ids its grant covers since the last boot, so a
+ * page registered since the plan was written is not hidden from every
+ * workspace owner by a stale catalogue. An id already offered is never added
+ * again, so what an operator adds to a plan or removes from it stays. A plan
+ * without a record, written before the records existed, is left as it is.
  */
 export async function grantNewPermissions(grantable: string[]): Promise<void> {
-  const model = GetModel(PlanModel);
-  for (const seeded of PLANS) {
-    const plan = await model.get(seeded.id);
+  const plans = GetModel(PlanModel);
+  const offers = GetModel(PlanOfferModel, DEFAULT_TENANT_ID);
+  for (const { id, grant } of PLANS) {
+    const plan = await plans.get(id);
     if (!plan || plan.isDeleted) continue;
-    const held = new Set(plan.permissions ?? []);
-    const missing = permissionsOf(seeded.grant, grantable).filter(
-      (id) => !held.has(id),
-    );
-    if (missing.length === 0) continue;
-    await model.update(plan._id, { permissions: [...held, ...missing] });
+    const covered = permissionsOf(grant, grantable);
+    const offer = await offers.get(id);
+    if (!offer) {
+      const first = [{ _id: id, permissions: covered }];
+      await insertMissing(PlanOfferModel, first, DEFAULT_TENANT_ID);
+      continue;
+    }
+    const offered = new Set(offer.permissions);
+    const added = covered.filter((permission) => !offered.has(permission));
+    if (added.length === 0) continue;
+    const held = new Set([...(plan.permissions ?? []), ...added]);
+    await plans.update(id, { permissions: [...held] });
+    await offers.update(id, { permissions: [...offered, ...added] });
   }
 }

@@ -1,20 +1,17 @@
 import {
   BasicDataModel,
   Field,
-  Fixture,
   Index,
   RegisterTable,
   Table,
 } from "@antelopejs/interface-database-decorators";
-import { DEMO_SCHEMA_NAME } from "../../schema";
+import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 import type { TeamRole } from "../shared/roster";
-import { buildTeamMembers } from "./fixtures";
 
 const TABLE_NAME = "helio_team";
 
 /** The staff of the installer: sales reps, technicians, office and the manager. */
-@RegisterTable(TABLE_NAME, DEMO_SCHEMA_NAME)
-@Fixture(() => buildTeamMembers())
+@RegisterTable(TABLE_NAME, TENANT_SCHEMA_NAME)
 export class TeamMember extends Table {
   @Field("string") declare _id: string;
 

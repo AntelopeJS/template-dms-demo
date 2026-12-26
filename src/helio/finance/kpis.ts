@@ -149,8 +149,11 @@ function dsoCell(invoices: Invoice[]): StatGroupItem {
  * open hides them (archive mode), so a card counting one would announce a row
  * the list never shows.
  */
-export async function invoiceKpis(links: KpiLinks): Promise<StatGroupItem[]> {
-  const invoices = (await GetModel(InvoiceModel).getAll()).filter(
+export async function invoiceKpis(
+  tenantId: string,
+  links: KpiLinks,
+): Promise<StatGroupItem[]> {
+  const invoices = (await GetModel(InvoiceModel, tenantId).getAll()).filter(
     (invoice) => !invoice.isArchived,
   );
   return [

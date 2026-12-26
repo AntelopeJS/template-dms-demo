@@ -13,6 +13,7 @@ import {
   assertQuoteOfCustomer,
   assertUniqueCode,
 } from "./project-rules";
+import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /**
  * The filter for projects not finished yet, those still ahead of the crew: the
@@ -228,24 +229,28 @@ export class PageHelioProjects extends PageController(
       ],
     },
     guards: {
-      new: async (_ctx, { body }) => {
+      new: async (ctx, { body }) => {
+        const tenantId = getRequestTenantId(ctx);
         assertEndAfterStart(body.plannedStart, body.plannedEnd);
-        await assertUniqueCode(body.code);
-        await assertQuoteOfCustomer(body.customer, body.quote);
+        await assertUniqueCode(tenantId, body.code);
+        await assertQuoteOfCustomer(tenantId, body.customer, body.quote);
       },
-      edit: async (_ctx, { id, body, current }) => {
+      edit: async (ctx, { id, body, current }) => {
+        const tenantId = getRequestTenantId(ctx);
         assertEndAfterStart(
           body.plannedStart ?? current.plannedStart,
           body.plannedEnd ?? current.plannedEnd,
         );
-        if (body.code !== undefined) await assertUniqueCode(body.code, id);
+        if (body.code !== undefined)
+          await assertUniqueCode(tenantId, body.code, id);
         if (body.customer !== undefined || body.quote !== undefined) {
           await assertQuoteOfCustomer(
+            tenantId,
             body.customer ?? current.customer,
             body.quote === undefined ? current.quote : body.quote,
           );
         }
-        return afterProjectEdit(id, body.status, current.status);
+        return afterProjectEdit(tenantId, id, body.status, current.status);
       },
     },
   });

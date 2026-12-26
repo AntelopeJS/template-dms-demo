@@ -28,9 +28,12 @@ import { PORTAL_BASE_URL, QUOTE_ACTIONS_API } from "./links";
 import { VALIDITY_DAYS } from "./options";
 import { PageHelioQuotes } from "./page";
 import { helioNow } from "../shared/clock";
+import { isText, type JsonValue } from "../shared/json";
+import { REASON_LENGTH } from "../shared/text-limits";
+import { WorkspaceId } from "../shared/workspace";
 
 interface RejectBody {
-  reason?: string;
+  reason?: JsonValue;
 }
 
 /**
@@ -50,11 +53,11 @@ function refuse(status: number, message: string): HTTPResult {
   return new HTTPResult(status, { message });
 }
 
-async function findQuote(id: QueryValue): Promise<Quote> {
+async function findQuote(tenantId: string, id: QueryValue): Promise<Quote> {
   if (id === undefined || id === true) {
     throw refuse(404, "$helio.sales.quotes.errors.notFound");
   }
-  const quote = await GetModel(QuoteModel).get(id);
+  const quote = await GetModel(QuoteModel, tenantId).get(id);
   if (!quote) throw refuse(404, "$helio.sales.quotes.errors.notFound");
   return quote;
 }
@@ -68,19 +71,65 @@ const NOT_IN_STATUS = new Map<QuoteStatus, string>([
   ["sent", "$helio.sales.quotes.errors.notSent"],
 ]);
 
-async function quoteIn(id: QueryValue, status: QuoteStatus): Promise<Quote> {
-  const quote = await findQuote(id);
-  if (quote.status !== status) {
-    throw refuse(
-      409,
-      NOT_IN_STATUS.get(status) ?? "$helio.sales.quotes.errors.notSent",
-    );
-  }
+const notInStatus = (status: QuoteStatus): HTTPResult =>
+  refuse(
+    409,
+    NOT_IN_STATUS.get(status) ?? "$helio.sales.quotes.errors.notSent",
+  );
+
+async function quoteIn(
+  tenantId: string,
+  id: QueryValue,
+  status: QuoteStatus,
+): Promise<Quote> {
+  const quote = await findQuote(tenantId, id);
+  if (quote.status !== status) throw notInStatus(status);
   return quote;
+}
+
+/**
+ * Moves a quote on from the status it was read in, with `patch`. Two requests
+ * may have read it in that status: the database lets the first one through, and
+ * the other gets the answer of `quoteIn`.
+ */
+async function moveQuote(
+  tenantId: string,
+  quote: Quote,
+  status: QuoteStatus,
+  patch: Partial<Quote>,
+): Promise<void> {
+  const outcome = await GetModel(QuoteModel, tenantId)
+    .table.atomicMutation(quote._id, {
+      type: "update",
+      revisionField: "status",
+      expectedRevision: quote.status,
+      nextRevision: status,
+      patch,
+    })
+    .run();
+  if (outcome === "unknown")
+    throw new Error(`Quote ${quote._id}: write outcome unknown`);
+  if (outcome !== "applied") throw notInStatus(quote.status);
+}
+
+/** The reason typed when rejecting a quote, refused (400) when the quote could not keep it. */
+function rejectionReason(value: JsonValue | undefined): string {
+  const reason = isText(value) ? value.trim() : value;
+  if (reason === undefined || reason === null) return "";
+  if (!isText(reason) || reason.length > REASON_LENGTH) {
+    throw new HTTPResult(400, {
+      message: "$helio.sales.quotes.errors.reasonTooLong",
+      field: "reason",
+    });
+  }
+  return reason;
 }
 
 /** The row actions of the quotes table that no data route covers. */
 export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
+  @WorkspaceId()
+  declare tenantId: string;
+
   /**
    * The "Send to customer" dialog, worded for the quote: who receives it,
    * where, and what changes once it is sent. A quote that is no longer a draft
@@ -91,7 +140,7 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
     @Parameter("id", "query") id: QueryValue,
     @AuthUserWithPermission(canEdit) _user: User,
   ): Promise<ConfirmDialogSerialized> {
-    const quote = await findQuote(id);
+    const quote = await findQuote(this.tenantId, id);
     if (quote.status !== "draft") {
       return serializeConfirmDialog({
         title: "$helio.sales.quotes.send.blockedTitle",
@@ -102,7 +151,9 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
         blocked: true,
       });
     }
-    const customer = await GetModel(CustomerModel).get(quote.customer);
+    const customer = await GetModel(CustomerModel, this.tenantId).get(
+      quote.customer,
+    );
     return serializeConfirmDialog({
       title: "$helio.sales.quotes.send.title",
       description: "$helio.sales.quotes.send.description",
@@ -147,19 +198,15 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
     @Parameter("id", "query") id: QueryValue,
     @AuthUserWithPermission(canEdit) _user: User,
   ): Promise<{ ok: true }> {
-    const quote = await quoteIn(id, "draft");
+    const quote = await quoteIn(this.tenantId, id, "draft");
     const now = new Date(helioNow());
     const validUntil =
       quote.validUntil && quote.validUntil > now
         ? quote.validUntil
         : new Date(now.getTime() + VALIDITY_DAYS * DAY_MS);
-    await GetModel(QuoteModel).update(quote._id, {
-      status: "sent",
-      sentAt: now,
-      validUntil,
-    });
-    void mailQuoteSent(quote._id);
-    await quoteSent(quote);
+    await moveQuote(this.tenantId, quote, "sent", { sentAt: now, validUntil });
+    void mailQuoteSent(this.tenantId, quote._id);
+    await quoteSent(this.tenantId, quote);
     return { ok: true };
   }
 
@@ -174,14 +221,13 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
     @Parameter("id", "query") id: QueryValue,
     @AuthUserWithPermission(canEdit) _user: User,
   ): Promise<{ ok: true }> {
-    const quote = await quoteIn(id, "sent");
-    await GetModel(QuoteModel).update(quote._id, {
-      status: "accepted",
+    const quote = await quoteIn(this.tenantId, id, "sent");
+    await moveQuote(this.tenantId, quote, "accepted", {
       signedAt: new Date(helioNow()),
     });
-    await quoteAccepted(quote);
-    void mailQuoteAccepted(quote._id);
-    fireQuoteAccepted(quote);
+    await quoteAccepted(this.tenantId, quote);
+    void mailQuoteAccepted(this.tenantId, quote._id);
+    fireQuoteAccepted(this.tenantId, quote);
     return { ok: true };
   }
 
@@ -196,11 +242,14 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
     @JSONBody() body: RejectBody | undefined,
     @AuthUserWithPermission(canEdit) _user: User,
   ): Promise<{ ok: true }> {
-    const quote = await quoteIn(id, "sent");
-    const reason = body?.reason?.trim();
-    const update: Partial<Quote> = { status: "rejected" };
-    if (reason) update.rejectionReason = reason;
-    await GetModel(QuoteModel).update(quote._id, update);
+    const quote = await quoteIn(this.tenantId, id, "sent");
+    const reason = rejectionReason(body?.reason);
+    await moveQuote(
+      this.tenantId,
+      quote,
+      "rejected",
+      reason ? { rejectionReason: reason } : {},
+    );
     return { ok: true };
   }
 
@@ -213,7 +262,7 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
     @Parameter("id", "query") id: QueryValue,
     @AuthUserWithPermission(canRead) _user: User,
   ): Promise<{ url: string }> {
-    const quote = await findQuote(id);
+    const quote = await findQuote(this.tenantId, id);
     if (quote.status === "draft" || !quote.portalToken) {
       throw refuse(409, "$helio.sales.quotes.errors.noPortalLink");
     }
@@ -229,13 +278,16 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
     @Parameter("accept-language", "header") acceptLanguage: string | undefined,
     @AuthUserWithPermission(canRead) _user: User,
   ): Promise<HTTPResult> {
-    const quote = await findQuote(id);
+    const quote = await findQuote(this.tenantId, id);
     const [customer, deal] = await Promise.all([
-      GetModel(CustomerModel).get(quote.customer),
-      quote.deal ? GetModel(DealModel).get(quote.deal) : undefined,
+      GetModel(CustomerModel, this.tenantId).get(quote.customer),
+      quote.deal
+        ? GetModel(DealModel, this.tenantId).get(quote.deal)
+        : undefined,
     ]);
     const pdf = renderQuoteDocument({
-      company: await readCompanyIdentity(),
+      tenantId: this.tenantId,
+      company: await readCompanyIdentity(this.tenantId),
       quote,
       customer,
       dealTitle: deal?.title,

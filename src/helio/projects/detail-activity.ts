@@ -207,9 +207,13 @@ function toItem(
  * helio_activity rows, which name who acted, lend their actor and date.
  */
 export async function projectActivity(
+  tenantId: string,
   bundle: ProjectBundle,
 ): Promise<{ items: ActivityFeedItem[]; count: number }> {
-  const logged = loggedEvents(bundle, await GetModel(ActivityModel).getAll());
+  const logged = loggedEvents(
+    bundle,
+    await GetModel(ActivityModel, tenantId).getAll(),
+  );
   const now = helioNow();
   const items = [
     ...quoteMilestones(bundle),

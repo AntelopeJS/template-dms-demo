@@ -136,6 +136,7 @@
           "description": "Une installation : ses informations, ses tâches, son historique et ses factures."
         },
         "notFound": "Ce chantier n'existe pas ou a été supprimé.",
+        "noAccess": "Non inclus dans votre rôle",
         "notFoundTitle": "Chantier introuvable",
         "notFoundDescription": "Ce chantier n'existe pas ou a été supprimé. Le lien utilisé est peut-être ancien.",
         "backToProjects": "Retour aux chantiers",

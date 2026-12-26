@@ -11,7 +11,6 @@ import {
   Listable,
   ModelReference,
 } from "@antelopejs/interface-data-api/metadata";
-import { Model } from "@antelopejs/interface-database-decorators";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
 import {
@@ -20,6 +19,7 @@ import {
   TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
 import { Product, ProductModel } from "./database";
+import { WorkspaceModel } from "../shared/workspace";
 
 /**
  * The route filter of the products on sale: it is mandatory, so the select
@@ -47,7 +47,7 @@ class onSaleProductDataAPI extends DataController(
   Controller("/api/helio/catalog/products-on-sale"),
 ) {
   @ModelReference()
-  @Model(ProductModel)
+  @WorkspaceModel(ProductModel)
   declare model: ProductModel;
 
   @Select()

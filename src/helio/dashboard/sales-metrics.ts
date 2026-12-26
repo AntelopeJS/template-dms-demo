@@ -2,6 +2,7 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { type Invoice, InvoiceModel } from "../finance/database";
 import { type Quote, QuoteModel } from "../sales/database";
 import { roundToWholeEuros } from "../shared/money";
+import { rowName } from "../shared/row-id";
 import { PRODUCT_CATEGORY_ROSTER, PRODUCT_ROSTER } from "../shared/roster";
 import type { ReaderLanguage } from "./locale";
 import {
@@ -59,8 +60,8 @@ const DECIDED_STATUSES: ReadonlySet<Quote["status"]> = new Set([
  * The invoices that count as revenue, read from the real collection the
  * Invoices page lists so the dashboard figures match it.
  */
-export async function billedInvoices(): Promise<Invoice[]> {
-  const invoices = await GetModel(InvoiceModel).getAll();
+export async function billedInvoices(tenantId: string): Promise<Invoice[]> {
+  const invoices = await GetModel(InvoiceModel, tenantId).getAll();
   return invoices.filter((invoice) => BILLED_STATUSES.has(invoice.status));
 }
 
@@ -68,8 +69,8 @@ export async function billedInvoices(): Promise<Invoice[]> {
  * The signed quotes (order intake), read from the real collection the Quotes
  * page lists so the dashboard figures match it.
  */
-export async function acceptedQuotes(): Promise<Quote[]> {
-  const quotes = await GetModel(QuoteModel).getAll();
+export async function acceptedQuotes(tenantId: string): Promise<Quote[]> {
+  const quotes = await GetModel(QuoteModel, tenantId).getAll();
   return quotes.filter((quote) => quote.status === "accepted");
 }
 
@@ -97,18 +98,24 @@ function summedKpi<T>(
   };
 }
 
-export async function revenueKpi(period: Period): Promise<KpiPayload> {
+export async function revenueKpi(
+  tenantId: string,
+  period: Period,
+): Promise<KpiPayload> {
   return summedKpi(
-    await billedInvoices(),
+    await billedInvoices(tenantId),
     period,
     (invoice) => invoice.issuedAt,
     (invoice) => invoice.amountExcl,
   );
 }
 
-export async function signedQuotesKpi(period: Period): Promise<KpiPayload> {
+export async function signedQuotesKpi(
+  tenantId: string,
+  period: Period,
+): Promise<KpiPayload> {
   return summedKpi(
-    await acceptedQuotes(),
+    await acceptedQuotes(tenantId),
     period,
     (quote) => quote.signedAt,
     (quote) => quote.subtotal,
@@ -126,8 +133,11 @@ function conversionIn(quotes: readonly Quote[], range: TimeRange): number {
   return Math.round((accepted.length / decided.length) * 1000) / 10;
 }
 
-export async function conversionKpi(period: Period): Promise<KpiPayload> {
-  const quotes = await GetModel(QuoteModel).getAll();
+export async function conversionKpi(
+  tenantId: string,
+  period: Period,
+): Promise<KpiPayload> {
+  const quotes = await GetModel(QuoteModel, tenantId).getAll();
   const value = conversionIn(quotes, period.range);
   const previous = period.compare
     ? conversionIn(quotes, period.compare)
@@ -160,8 +170,11 @@ function cumulative(values: readonly number[]): number[] {
  * comparison covers the whole comparison range, so its total is the one
  * "Revenue invoiced" compares with, even when the two ranges differ in length.
  */
-export async function revenueTrend(period: Period): Promise<ChartCardPayload> {
-  const invoices = await billedInvoices();
+export async function revenueTrend(
+  tenantId: string,
+  period: Period,
+): Promise<ChartCardPayload> {
+  const invoices = await billedInvoices(tenantId);
   const buckets = chartBuckets(period.range);
   const labels = buckets.map(bucketLabel);
   const dateOf = (invoice: Invoice) => invoice.issuedAt;
@@ -221,6 +234,7 @@ function familyName(familyId: string, language: ReaderLanguage): string {
 }
 
 function mixOf(
+  tenantId: string,
   quotes: readonly Quote[],
   range: TimeRange,
 ): Map<string, number> {
@@ -228,7 +242,8 @@ function mixOf(
   for (const quote of quotes) {
     if (!within(quote.signedAt, range)) continue;
     for (const line of quote.lines ?? []) {
-      const family = PRODUCT_FAMILY.get(line.product) ?? "cat-services";
+      const family =
+        PRODUCT_FAMILY.get(rowName(tenantId, line.product)) ?? "cat-services";
       totals.set(family, (totals.get(family) ?? 0) + line.qty * line.unitPrice);
     }
   }
@@ -241,14 +256,15 @@ function sumOf(totals: Map<string, number>): number {
 
 /** What the signed quotes of the period sold, by product family. */
 export async function productMix(
+  tenantId: string,
   period: Period,
   language: ReaderLanguage,
 ): Promise<ChartCardPayload> {
-  const quotes = await acceptedQuotes();
-  const totals = mixOf(quotes, period.range);
+  const quotes = await acceptedQuotes(tenantId);
+  const totals = mixOf(tenantId, quotes, period.range);
   const value = roundToWholeEuros(sumOf(totals));
   const previous = period.compare
-    ? roundToWholeEuros(sumOf(mixOf(quotes, period.compare)))
+    ? roundToWholeEuros(sumOf(mixOf(tenantId, quotes, period.compare)))
     : undefined;
   const data = [...totals.entries()]
     .sort(([, a], [, b]) => b - a)

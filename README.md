@@ -58,19 +58,37 @@ The local module lives in [`src/`](./src):
 - `src/helio/` is **Helio**, its own sidebar section, with one folder per domain
   (`crm`, `sales`, `catalog`, `projects`, `service`, `team`, `finance`,
   `monitoring`, `settings`, `dashboard`), each holding its tables and
-  fixtures, its data controllers under `/api/helio/*` and its pages. Every
+  sample rows, its data controllers under `/api/helio/*` and its pages. Every
   page is a `PageController` of generic blocks (`TableView` with kanban,
   cards and grouped displays, `Form`, `Tab`, `KpiCard`, `ChartCard`,
-  `StatGroup`, `NavCardGrid`, `Meter`, …). The fixtures generate coherent data
-  relative to the current date. The service desk and fleet monitoring are live
-  pages fed by small simulators. Set `HELIO_SIMULATORS=off` in the
-  environment (or `.env`) before `pnpm dev` to stop them.
+  `StatGroup`, `NavCardGrid`, `Meter`, …). The service desk and fleet
+  monitoring are live pages fed by small simulators, which serve the
+  publisher's workspace and the 20 others used last, in the past ten minutes.
+  Set `HELIO_SIMULATORS=off` in the environment (or `.env`) before `pnpm dev`
+  to stop them.
+- Every Helio table lives in the DMS's tenant schema, so each workspace has its
+  own data. A data controller binds its model with `WorkspaceModel`, a page or
+  route gets its workspace's id from `WorkspaceId`
+  (`src/helio/shared/workspace.ts`) and reads through
+  `GetModel(Model, tenantId)`. The first request of a workspace writes its own
+  sample data, about 1,600 rows with dates relative to now
+  (`src/helio/platform/workspace-data.ts`). Deleting a workspace deletes them,
+  and the workspace export holds them.
+- No two workspaces share the `_id` of a Helio row, because a database such as
+  MongoDB may keep all their rows in one collection. Build an id the code
+  chooses with `rowId` (`src/helio/shared/row-id.ts`): the publisher's workspace
+  has `cust-001`, any other one `<workspace>_cust-001`.
 - `src/helio/platform/` holds Helio's data in the other modules, namely the
   SaaS sample, e-mails, media library and public website. It is written once,
   when the DMS creates its `default` tenant on an empty database
   (`Hook.TENANT_BEING_PROVISIONED`, see `provisioning.ts`), and belongs to the
   tenant from then on. A later start writes none of it again. To get the demo
-  data back, start against an empty database.
+  data back, start against an empty database. The automation procedures and
+  the monitoring webhook work on that workspace only.
+- A database written before each workspace had its own data keeps the old shared
+  rows in the PostgreSQL schema `template-dms-demo`. Nothing reads them, and
+  every workspace starts again from the sample data. Drop that schema once you
+  have taken what you need from it.
 
 ## Prerequisites
 

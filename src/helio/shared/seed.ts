@@ -1,6 +1,32 @@
 import { helioNow } from "./clock";
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** How long one build of the sample rows serves the workspaces opened. */
+const SEED_KEPT_MS = 60 * 60 * 1000;
+
+let seedRun = { at: helioNow() };
+
+/**
+ * Builds the sample rows again when the kept ones are older than
+ * `SEED_KEPT_MS`: their dates are relative to now. Call it before reading
+ * them for a new workspace, so one workspace never mixes two builds.
+ */
+export function renewSeed(): void {
+  if (helioNow() - seedRun.at >= SEED_KEPT_MS) seedRun = { at: helioNow() };
+}
+
+/**
+ * A builder of sample rows that answers the same ones until `renewSeed`, so
+ * the fixtures that read each other agree and are built once.
+ */
+export function perSeed<T>(build: () => T): () => T {
+  let kept: { run: typeof seedRun; rows: T } | undefined;
+  return () => {
+    if (kept?.run !== seedRun) kept = { run: seedRun, rows: build() };
+    return kept.rows;
+  };
+}
+
 export interface Rng {
   /** A float in [0, 1). */
   next(): number;

@@ -9,6 +9,7 @@ import {
   statusFactor,
 } from "./solar";
 import { helioNow } from "../shared/clock";
+import { rowName } from "../shared/row-id";
 
 const MINUTE_MS = 60 * 1000;
 
@@ -29,8 +30,8 @@ export interface FleetSite extends SiteProfile {
 }
 
 /** `"site-07"` gives 7: the roster index seeds the site's own randomness. */
-function rosterIndex(id: string): number {
-  const digits = Number(id.replace(/\D/g, ""));
+function rosterIndex(name: string): number {
+  const digits = Number(name.replace(/\D/g, ""));
   return Number.isFinite(digits) ? digits : 0;
 }
 
@@ -41,15 +42,15 @@ function time(value: Date | string | undefined, fallback: number): number {
 }
 
 /** Every monitored site, by name. */
-export async function loadFleet(): Promise<FleetSite[]> {
+export async function loadFleet(tenantId: string): Promise<FleetSite[]> {
   const [sites, customers] = await Promise.all([
-    GetModel(SiteModel).getAll(),
-    GetModel(CustomerModel).getAll(),
+    GetModel(SiteModel, tenantId).getAll(),
+    GetModel(CustomerModel, tenantId).getAll(),
   ]);
   const names = new Map(customers.map((row) => [row._id, row.name]));
   return sites
     .map((site): FleetSite => {
-      const index = rosterIndex(site._id);
+      const index = rosterIndex(rowName(tenantId, site._id));
       const lastSeen = time(site.lastSeenAt, helioNow());
       return {
         id: site._id,

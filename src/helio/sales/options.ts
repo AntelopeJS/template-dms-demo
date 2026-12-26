@@ -47,3 +47,6 @@ export const VALIDITY_DAYS = 30;
 
 /** A sent quote this close to its end of validity is flagged. */
 export const EXPIRING_WITHIN_MS = 7 * DAY_MS;
+
+/** The most lines a quote holds: its PDF then runs to seven pages. */
+export const MAX_LINES = 200;

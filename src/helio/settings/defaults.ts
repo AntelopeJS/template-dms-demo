@@ -1,15 +1,16 @@
 import { createHash, randomBytes } from "node:crypto";
 import { SLA_HOURS } from "../service/options";
+import { rowId } from "../shared/row-id";
 import { daysFromNow } from "../shared/seed";
 import {
   type CompanySettings,
   type DateRange,
-  HELIO_SETTINGS_ID,
   type HelioSettingsValues,
   type IntegrationSettings,
   type InvoicingSettings,
   type NotificationSettings,
   type OperationsSettings,
+  settingsId,
 } from "./types";
 import { helioNow } from "../shared/clock";
 
@@ -138,7 +139,7 @@ function invoicingDefaults(): InvoicingSettings {
  * computes its SLAs with, and the bridge days (jours de pont) are days the crews
  * take off, spread over the season.
  */
-function operationsDefaults(): OperationsSettings {
+function operationsDefaults(tenantId: string): OperationsSettings {
   return {
     workdayStart: 7 * HOUR_MS + 30 * MINUTE_MS,
     workdayEnd: 17 * HOUR_MS,
@@ -149,7 +150,7 @@ function operationsDefaults(): OperationsSettings {
     slaLowHours: SLA_HOURS.low,
     winterClosure: nextWinterClosure(),
     bridgeDays: [23, 60, 97].map((days) => pickerDay(daysFromNow(days))),
-    defaultTechnician: "team-05",
+    defaultTechnician: rowId(tenantId, "team-05"),
     interventionZones: ["Liège", "Namur", "Bruxelles", "Hainaut", "Luxembourg"],
     travelRadiusKm: 80,
   };
@@ -204,13 +205,13 @@ function notificationDefaults(): NotificationSettings {
   };
 }
 
-/** The settings document Helio starts with, and the one a reset restores. */
-export function buildDefaultSettings(): HelioSettingsValues {
+/** The settings document a workspace starts with, and the one a reset restores. */
+export function buildDefaultSettings(tenantId: string): HelioSettingsValues {
   return {
-    _id: HELIO_SETTINGS_ID,
+    _id: settingsId(tenantId),
     ...companyDefaults(),
     ...invoicingDefaults(),
-    ...operationsDefaults(),
+    ...operationsDefaults(tenantId),
     ...integrationDefaults(),
     ...notificationDefaults(),
   };

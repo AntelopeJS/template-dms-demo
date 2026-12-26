@@ -39,6 +39,9 @@ import {
 } from "./stats";
 import { fleetTable } from "./table";
 import { helioNow } from "../shared/clock";
+import { openWorkspace } from "../platform/workspace-data";
+import { WorkspaceId } from "../shared/workspace";
+import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /** The instant a held table froze its rows at, else now. */
 function heldAt(query: URLSearchParams): number {
@@ -46,8 +49,8 @@ function heldAt(query: URLSearchParams): number {
   return Number.isFinite(held) ? held : helioNow();
 }
 
-async function findSite(id: string): Promise<FleetSite> {
-  const site = (await loadFleet()).find((entry) => entry.id === id);
+async function findSite(tenantId: string, id: string): Promise<FleetSite> {
+  const site = (await loadFleet(tenantId)).find((entry) => entry.id === id);
   if (!site) {
     throw new HTTPResult(404, {
       message: "$helio.monitoring.errors.siteNotFound",
@@ -117,8 +120,9 @@ export class PageHelioMonitoring extends PageController(
     fetchUrl: monitoringRoute("/stats"),
     realtimeTopic: TELEMETRY_TOPIC,
   }).navBadge({
-    count: async () => {
-      const offline = await GetModel(SiteModel).getBy(
+    count: async (ctx) => {
+      const tenantId = await openWorkspace(getRequestTenantId(ctx));
+      const offline = await GetModel(SiteModel, tenantId).getBy(
         "inverterStatus",
         "offline",
       );
@@ -230,16 +234,19 @@ export class PageHelioMonitoring extends PageController(
 
   static table = fleetTable;
 
+  @WorkspaceId()
+  declare tenantId: string;
+
   @Get("stats")
   async stats() {
-    return fleetStats(await loadFleet(), helioNow());
+    return fleetStats(await loadFleet(this.tenantId), helioNow());
   }
 
   @Get("production")
   async production(@Context() ctx: RequestContext) {
     const now = helioNow();
     return productionCard(
-      await loadFleet(),
+      await loadFleet(this.tenantId),
       readPeriod(ctx.url.searchParams, now),
       now,
     );
@@ -247,24 +254,24 @@ export class PageHelioMonitoring extends PageController(
 
   @Get("meters/output")
   async outputMeter() {
-    return capacityMeter(await loadFleet(), helioNow());
+    return capacityMeter(await loadFleet(this.tenantId), helioNow());
   }
 
   @Get("meters/lost")
   async lostCapacity() {
-    return lostCapacityMeter(await loadFleet());
+    return lostCapacityMeter(await loadFleet(this.tenantId));
   }
 
   @Get("heatmap")
   async heatmap() {
-    return heatmapSeries(await loadFleet(), helioNow());
+    return heatmapSeries(await loadFleet(this.tenantId), helioNow());
   }
 
   @Get("top")
   async top(@Context() ctx: RequestContext) {
     const now = helioNow();
     return topProducers(
-      await loadFleet(),
+      await loadFleet(this.tenantId),
       readPeriod(ctx.url.searchParams, now),
       now,
     );
@@ -274,14 +281,19 @@ export class PageHelioMonitoring extends PageController(
   async sites(@Context() ctx: RequestContext) {
     const query = ctx.url.searchParams;
     const now = heldAt(query);
-    return siteRows(await loadFleet(), query, readPeriod(query, now), now);
+    return siteRows(
+      await loadFleet(this.tenantId),
+      query,
+      readPeriod(query, now),
+      now,
+    );
   }
 
   @Get("sites/:id")
   async site(@Parameter("id", "param") id: string) {
     const now = helioNow();
     return siteRow(
-      await findSite(id),
+      await findSite(this.tenantId, id),
       readPeriod(new URLSearchParams(), now),
       now,
     );
@@ -289,9 +301,9 @@ export class PageHelioMonitoring extends PageController(
 
   @Get("sites/:id/facts")
   async facts(@Parameter("id", "param") id: string) {
-    const site = await findSite(id);
+    const site = await findSite(this.tenantId, id);
     const project = site.project
-      ? await GetModel(ProjectModel).get(site.project)
+      ? await GetModel(ProjectModel, this.tenantId).get(site.project)
       : undefined;
     return siteRecord(site, helioNow(), project?.code ?? null);
   }

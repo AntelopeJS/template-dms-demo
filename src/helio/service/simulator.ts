@@ -3,6 +3,7 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import { SiteModel, type Site } from "../monitoring/database";
 import { fireTicketOpened } from "../platform/automation/events";
+import { rowId, rowName } from "../shared/row-id";
 import { createRng, type Rng } from "../shared/seed";
 import { type Ticket, type TicketChannel, TicketModel } from "./database";
 import {
@@ -17,8 +18,9 @@ import type { TicketSeed } from "./fixtures";
 import { notifyUrgentTicket } from "./notifications";
 import { nextTicketNumber } from "./numbering";
 import { SERVICE_TOPIC } from "./options";
-import { refreshSlaHours, slaDueAt } from "./sla";
+import { readServiceLevels, type ServiceLevels, slaDueAt } from "./sla";
 import { SUBJECTS } from "./subjects";
+import { liveWorkspaces } from "../shared/live-workspaces";
 
 const SIMULATED_PREFIX = "ticket-sim-";
 const MINUTE_MS = 60_000;
@@ -40,20 +42,21 @@ const MAX_SIMULATED = 12;
 const URGENT_SPACING_MS = 3 * HOUR_MS;
 
 const isOpen = (ticket: Ticket): boolean => !ticket.resolvedAt;
-const isSimulated = (ticket: Ticket): boolean =>
-  ticket._id.startsWith(SIMULATED_PREFIX);
+const isSimulated = (tenantId: string, ticket: Ticket): boolean =>
+  rowName(tenantId, ticket._id).startsWith(SIMULATED_PREFIX);
 /**
  * Whether the ticket notified the owners (notifications.ts): the notification
  * links to it, so it is never cleared.
  */
 const isNotified = (ticket: Ticket): boolean => ticket.priority === "urgent";
 
-/** Open tickets held, by assignee: the dispatcher evens the load out. */
-function loadOf(tickets: Ticket[]): Map<string, number> {
+/** Open tickets held, by name of the assignee's row: the dispatcher evens the load out. */
+function loadOf(tenantId: string, tickets: Ticket[]): Map<string, number> {
   const load = new Map<string, number>();
   for (const ticket of tickets.filter(isOpen)) {
-    if (ticket.assignee)
-      load.set(ticket.assignee, (load.get(ticket.assignee) ?? 0) + 1);
+    if (!ticket.assignee) continue;
+    const holder = rowName(tenantId, ticket.assignee);
+    load.set(holder, (load.get(holder) ?? 0) + 1);
   }
   return load;
 }
@@ -65,12 +68,17 @@ function loadOf(tickets: Ticket[]): Map<string, number> {
  * without `urgentAllowed` an urgent draw becomes high.
  */
 function draftTicket(
+  tenantId: string,
   rng: Rng,
   site: Site,
   number: string,
-  options: { alertOnly: boolean; urgentAllowed: boolean },
+  options: {
+    alertOnly: boolean;
+    urgentAllowed: boolean;
+    levels: ServiceLevels;
+  },
 ): TicketSeed {
-  const { alertOnly, urgentAllowed } = options;
+  const { alertOnly, urgentAllowed, levels } = options;
   const category = alertOnly
     ? rng.pick(["inverter_error", "no_production"] as const)
     : pickCategory(rng);
@@ -83,7 +91,10 @@ function draftTicket(
   const text = rng.pick(SUBJECTS[category]);
   const createdAt = new Date();
   return {
-    _id: `${SIMULATED_PREFIX}${createdAt.getTime().toString(36)}`,
+    _id: rowId(
+      tenantId,
+      `${SIMULATED_PREFIX}${createdAt.getTime().toString(36)}`,
+    ),
     number,
     subject: text.subject,
     customer: site.customer,
@@ -92,7 +103,7 @@ function draftTicket(
     priority,
     status: "new",
     channel,
-    slaDueAt: slaDueAt(priority, createdAt),
+    slaDueAt: slaDueAt(levels, priority, createdAt),
     createdAt,
     resolvedAt: undefined,
     assignee: undefined,
@@ -112,15 +123,18 @@ interface Changes {
  * resolved by hand) follow the same clock from where they stand.
  */
 async function advanceSimulated(
+  tenantId: string,
   rng: Rng,
   model: TicketModel,
   tickets: Ticket[],
 ): Promise<Changes> {
   const now = Date.now();
-  const load = loadOf(tickets);
+  const load = loadOf(tenantId, tickets);
+  const holderOf = ({ category, customer }: Ticket): string =>
+    assigneeFor(rng, category, rowName(tenantId, customer), load);
   const changes: Changes = { updated: [], deleted: [] };
   const simulated = tickets
-    .filter(isSimulated)
+    .filter((ticket) => isSimulated(tenantId, ticket))
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   let clearable = 0;
   for (const ticket of simulated) {
@@ -137,9 +151,7 @@ async function advanceSimulated(
       await model.update(ticket._id, {
         status: "resolved",
         resolvedAt: new Date(),
-        assignee:
-          ticket.assignee ??
-          assigneeFor(rng, ticket.category, ticket.customer, load),
+        assignee: ticket.assignee ?? rowId(tenantId, holderOf(ticket)),
       });
       changes.updated.push(ticket._id);
     } else if (
@@ -147,10 +159,10 @@ async function advanceSimulated(
       !ticket.resolvedAt &&
       age > ASSIGN_AFTER_MS
     ) {
-      const assignee = assigneeFor(rng, ticket.category, ticket.customer, load);
-      load.set(assignee, (load.get(assignee) ?? 0) + 1);
+      const holder = holderOf(ticket);
+      load.set(holder, (load.get(holder) ?? 0) + 1);
       await model.update(ticket._id, {
-        assignee,
+        assignee: rowId(tenantId, holder),
         status: ticket.status === "new" ? "open" : ticket.status,
       });
       changes.updated.push(ticket._id);
@@ -160,50 +172,78 @@ async function advanceSimulated(
 }
 
 /** Tells the open desks, through the realtime topic, which tickets `event` happened to. */
-async function announce(event: string, ids: readonly string[]): Promise<void> {
+async function announce(
+  tenantId: string,
+  event: string,
+  ids: readonly string[],
+): Promise<void> {
   if (ids.length === 0) return;
-  await PublishMessage(SERVICE_TOPIC, event, { payload: { ids: [...ids] } });
+  await PublishMessage(SERVICE_TOPIC, event, {
+    payload: { ids: [...ids] },
+    tenantId,
+  });
 }
 
 /**
- * One tick: the desk's simulated tickets move on, and one may arrive. A new
- * ticket warns the owners when urgent, and fires the automation module's
- * "Ticket opened" trigger, so its procedures may start.
+ * One tick of a workspace: its desk's simulated tickets move on, and one may
+ * arrive. A new ticket warns the owners when urgent, and fires the automation
+ * module's "Ticket opened" trigger, so its procedures may start.
  */
-export async function simulateTicket(): Promise<void> {
+async function simulateTicket(tenantId: string): Promise<void> {
   const rng = createRng(Date.now() >>> 0);
-  const model = GetModel(TicketModel);
+  const model = GetModel(TicketModel, tenantId);
   const tickets = await model.getAll();
-  const changes = await advanceSimulated(rng, model, tickets);
-  await announce("tickets.updated", changes.updated);
-  await announce("tickets.deleted", changes.deleted);
-  await openSimulatedTicket(rng, tickets);
+  const changes = await advanceSimulated(tenantId, rng, model, tickets);
+  await announce(tenantId, "tickets.updated", changes.updated);
+  await announce(tenantId, "tickets.deleted", changes.deleted);
+  await openSimulatedTicket(tenantId, rng, tickets);
 }
 
 /**
  * Opens a new ticket under a fresh time-based id, during office hours or as
  * a rare night alert. `tickets` only spaces urgent ones out.
  */
-async function openSimulatedTicket(rng: Rng, tickets: Ticket[]): Promise<void> {
+async function openSimulatedTicket(
+  tenantId: string,
+  rng: Rng,
+  tickets: Ticket[],
+): Promise<void> {
   const officeHours = isBusinessHours(new Date());
-  await refreshSlaHours();
   if (!officeHours && !rng.chance(NIGHT_ALERT_CHANCE)) return;
-  const sites = await GetModel(SiteModel).getAll();
+  const sites = await GetModel(SiteModel, tenantId).getAll();
   if (sites.length === 0) return;
   const lastUrgent = tickets
-    .filter((ticket) => isSimulated(ticket) && isNotified(ticket))
+    .filter((ticket) => isSimulated(tenantId, ticket) && isNotified(ticket))
     .reduce(
       (latest, ticket) => Math.max(latest, ticket.createdAt.getTime()),
       0,
     );
-  const ticket = draftTicket(rng, rng.pick(sites), await nextTicketNumber(), {
-    alertOnly: !officeHours,
-    urgentAllowed: Date.now() - lastUrgent >= URGENT_SPACING_MS,
-  });
-  await GetModel(TicketModel).insert(ticket);
-  await announce("tickets.created", [ticket._id]);
-  if (ticket.priority === "urgent") await notifyUrgentTicket(ticket);
-  fireTicketOpened(ticket);
+  const ticket = draftTicket(
+    tenantId,
+    rng,
+    rng.pick(sites),
+    await nextTicketNumber(tenantId),
+    {
+      alertOnly: !officeHours,
+      urgentAllowed: Date.now() - lastUrgent >= URGENT_SPACING_MS,
+      levels: await readServiceLevels(tenantId),
+    },
+  );
+  await GetModel(TicketModel, tenantId).insert(ticket);
+  await announce(tenantId, "tickets.created", [ticket._id]);
+  if (ticket.priority === "urgent") await notifyUrgentTicket(tenantId, ticket);
+  fireTicketOpened(tenantId, ticket);
+}
+
+/** One tick of every live workspace, one after the other: a failing one is logged and the next still runs. */
+async function simulateDesks(): Promise<void> {
+  for (const tenantId of liveWorkspaces()) {
+    try {
+      await simulateTicket(tenantId);
+    } catch (error) {
+      Logging.Error(`[helio] ticket simulator: ${String(error)}`);
+    }
+  }
 }
 
 /**
@@ -226,13 +266,9 @@ function schedule(token: symbol, delay: number): void {
   const state = globalThis.helioServiceSimulator;
   if (state?.token !== token) return;
   state.timer = setTimeout(() => {
-    simulateTicket()
-      .catch((error: unknown) =>
-        Logging.Error(`[helio] ticket simulator: ${String(error)}`),
-      )
-      .finally(() =>
-        schedule(token, INTERVAL_MS + (Math.random() * 2 - 1) * JITTER_MS),
-      );
+    void simulateDesks().finally(() =>
+      schedule(token, INTERVAL_MS + (Math.random() * 2 - 1) * JITTER_MS),
+    );
   }, delay);
   state.timer.unref?.();
 }
@@ -244,8 +280,9 @@ export function isServiceSimulatorEnabled(): boolean {
 
 /**
  * Starts the simulator (idempotent); does nothing when switched off with
- * `HELIO_SIMULATORS=off`. `src/index.ts` calls it once the template schema is
- * registered, and stops it with the module.
+ * `HELIO_SIMULATORS=off`. `src/index.ts` calls it once the publisher's workspace
+ * holds its data, and stops it with the module. It serves the live workspaces
+ * only (shared/live-workspaces.ts).
  *
  * A demo needs a desk that moves, at the pace of a real one: during office
  * hours a customer of one of the monitored installations writes in every few

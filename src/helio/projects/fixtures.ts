@@ -1,5 +1,5 @@
 import { teamIdsByRole } from "../shared/roster";
-import { createRng, DAY_MS, padId, type Rng } from "../shared/seed";
+import { createRng, DAY_MS, padId, perSeed, type Rng } from "../shared/seed";
 import type {
   Project,
   ProjectStatus,
@@ -107,17 +107,11 @@ function toProject(rng: Rng, plan: ProjectPlan): ProjectSeed {
   };
 }
 
-/** The projects seed, built on first use. */
-let projects: ProjectSeed[] | undefined;
-
 /** The 80 projects, `proj-001` … `proj-080`. */
-export function buildProjects(): ProjectSeed[] {
-  if (!projects) {
-    const rng = createRng(0x9e110003);
-    projects = projectPlans().map((plan) => toProject(rng, plan));
-  }
-  return projects;
-}
+export const buildProjects = perSeed((): ProjectSeed[] => {
+  const rng = createRng(0x9e110003);
+  return projectPlans().map((plan) => toProject(rng, plan));
+});
 
 /**
  * A step of a project: who does it (office or site crew), how long it takes,
@@ -285,17 +279,11 @@ function tasksOf(
   }));
 }
 
-/** The tasks seed, built on first use. */
-let tasks: ProjectTaskSeed[] | undefined;
-
 /** Between 4 and 7 tasks per project, `task-0001` …, ordered by `position`. */
-export function buildProjectTasks(): ProjectTaskSeed[] {
-  if (!tasks) {
-    const rng = createRng(0x9e110004);
-    const all: ProjectTaskSeed[] = [];
-    for (const plan of projectPlans())
-      all.push(...tasksOf(rng, plan, all.length + 1));
-    tasks = all;
-  }
-  return tasks;
-}
+export const buildProjectTasks = perSeed((): ProjectTaskSeed[] => {
+  const rng = createRng(0x9e110004);
+  const all: ProjectTaskSeed[] = [];
+  for (const plan of projectPlans())
+    all.push(...tasksOf(rng, plan, all.length + 1));
+  return all;
+});

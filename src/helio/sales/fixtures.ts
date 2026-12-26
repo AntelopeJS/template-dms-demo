@@ -8,7 +8,13 @@ import {
 } from "../projects/crm-facts";
 import { projectPlans } from "../projects/plan";
 import { COUNTS, dealId, quoteId } from "../shared/roster";
-import { createRng, DAY_MS, daysFromNow, type Rng } from "../shared/seed";
+import {
+  createRng,
+  DAY_MS,
+  daysFromNow,
+  perSeed,
+  type Rng,
+} from "../shared/seed";
 import type { Quote, QuoteLine, QuoteStatus } from "./database";
 import {
   buildLines,
@@ -229,21 +235,17 @@ function numberQuotes(seeds: QuoteSeed[]): void {
   }
 }
 
-let quotes: QuoteSeed[] | undefined;
-
 /**
  * The 150 quotes, `quote-001` … `quote-150`. Quotes 1–80 are the signed quotes
  * behind the 80 projects (see projects/plan.ts); the other 70 follow the open
  * and lost deals of the pipeline, or are standalone requests, spread over the
  * year.
  */
-export function buildQuotes(): QuoteSeed[] {
-  if (!quotes) {
-    const rng = createRng(0x9e110002);
-    const accepted = acceptedQuotes(rng);
-    const drafts = [...accepted, ...otherQuotes(rng, accepted.length + 1)];
-    quotes = drafts.map((draft) => toSeed(rng, draft));
-    numberQuotes(quotes);
-  }
+export const buildQuotes = perSeed((): QuoteSeed[] => {
+  const rng = createRng(0x9e110002);
+  const accepted = acceptedQuotes(rng);
+  const drafts = [...accepted, ...otherQuotes(rng, accepted.length + 1)];
+  const quotes = drafts.map((draft) => toSeed(rng, draft));
+  numberQuotes(quotes);
   return quotes;
-}
+});

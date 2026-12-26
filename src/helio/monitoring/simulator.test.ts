@@ -2,6 +2,8 @@ import assert from "node:assert";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { Events, RunWithResponsibleModule } from "@antelopejs/interface-core";
 import { Logging } from "@antelopejs/interface-core/logging";
+import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
+import { touchWorkspace } from "../shared/live-workspaces";
 import { REPORT_INTERVAL_MS } from "./solar";
 
 const MODULE_ID = "template-dms-demo";
@@ -38,7 +40,8 @@ void describe("monitoring simulator", () => {
     assert.deepStrictEqual(await roundErrorsAfterOneInterval(), []);
   });
 
-  void it("runs a round one interval after it is started", async () => {
+  void it("runs a round one interval after it is started, once the publisher's workspace is open", async () => {
+    touchWorkspace(DEFAULT_TENANT_ID);
     (await simulator).startMonitoringSimulator();
     const errors = await roundErrorsAfterOneInterval();
     assert.match(errors.join("\n"), /Site is not bound to a schema/);

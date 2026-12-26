@@ -30,7 +30,7 @@ import { ticketController } from "./controller";
 import { TicketModel } from "./database";
 import { SERVICE_DESK_PATH, SERVICE_TOPIC } from "./options";
 import { assertSiteOfCustomer } from "./site-rule";
-import { refreshSlaHours, slaHours } from "./sla";
+import { readServiceLevels } from "./sla";
 import { serviceStats } from "./stats";
 import {
   assignDialog,
@@ -39,6 +39,9 @@ import {
   ticketTabs,
   ticketViews,
 } from "./table-options";
+import { openWorkspace } from "../platform/workspace-data";
+import { WorkspaceId } from "../shared/workspace";
+import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 const route = (path: string) => pageRoutePath(SERVICE_DESK_PATH, path);
 
@@ -167,27 +170,33 @@ export class PageHelioService extends PageController(
     },
     rowActions: ticketRowActions,
     guards: {
-      new: async (_ctx, { body }) => {
-        await refreshSlaHours();
-        await assertSiteOfCustomer(body.customer, body.site);
+      new: async function (ctx, { body }) {
+        const tenantId = getRequestTenantId(ctx);
+        this.serviceLevels = await readServiceLevels(tenantId);
+        await assertSiteOfCustomer(tenantId, body.customer, body.site);
       },
-      edit: async (_ctx, { id, body, current }) => {
-        await refreshSlaHours();
+      edit: async function (ctx, { id, body, current }) {
+        const tenantId = getRequestTenantId(ctx);
+        this.serviceLevels = await readServiceLevels(tenantId);
         if (body.customer !== undefined || body.site !== undefined) {
           await assertSiteOfCustomer(
+            tenantId,
             body.customer ?? current.customer,
             body.site === undefined ? current.site : body.site,
           );
         }
         if (body.status === undefined) return undefined;
         if (isClosing(body.status) && !isClosing(current.status))
-          return () => logTicketResolved(id);
+          return () => logTicketResolved(tenantId, id);
         if (!isClosing(body.status) && isClosing(current.status))
-          return () => logTicketReopened(id);
+          return () => logTicketReopened(tenantId, id);
         return undefined;
       },
     },
   });
+
+  @WorkspaceId()
+  declare tenantId: string;
 
   /**
    * The four figures above the desk. The "resolved" link opens the "all" tab,
@@ -196,8 +205,8 @@ export class PageHelioService extends PageController(
    */
   @Get("stats")
   async stats() {
-    const tickets = await GetModel(TicketModel).getAll();
-    await refreshSlaHours();
+    const tickets = await GetModel(TicketModel, this.tenantId).getAll();
+    const { hours } = await readServiceLevels(this.tenantId);
     const link = (view: string) =>
       tableViewLink(PageHelioService, "table", { view });
     return {
@@ -212,7 +221,7 @@ export class PageHelioService extends PageController(
             view: "resolved-recently",
           }),
         },
-        slaHours("urgent"),
+        hours.urgent,
       ),
     };
   }
@@ -227,7 +236,9 @@ export class PageHelioService extends PageController(
     @AuthUser() user: User,
   ): Promise<ConfirmDialogSerialized> {
     await assertCanWriteTickets(ctx, user);
-    return serializeConfirmDialog(assignDialog(await ticketHolders()));
+    return serializeConfirmDialog(
+      assignDialog(await ticketHolders(this.tenantId)),
+    );
   }
 }
 
@@ -238,7 +249,8 @@ const listTickets = PageHelioService.table.getAction("list");
 PageHelioService.table.navBadge({
   count: async (ctx, user) => {
     await assertCanRun(listTickets, ctx, user);
-    const open = (await GetModel(TicketModel).getAll()).filter(
+    const tenantId = await openWorkspace(getRequestTenantId(ctx));
+    const open = (await GetModel(TicketModel, tenantId).getAll()).filter(
       (ticket) => !ticket.resolvedAt,
     );
     const fresh = open.some((ticket) => ticket.status === "new");

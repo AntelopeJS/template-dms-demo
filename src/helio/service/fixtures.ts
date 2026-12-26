@@ -1,7 +1,7 @@
 import { buildSites, type SiteSeed } from "../monitoring/fixtures";
 import { activeCustomers } from "../projects/crm-facts";
 import { COUNTS, ticketId } from "../shared/roster";
-import { createRng, DAY_MS, type Rng } from "../shared/seed";
+import { createRng, DAY_MS, perSeed, type Rng } from "../shared/seed";
 import type {
   Ticket,
   TicketCategory,
@@ -273,8 +273,6 @@ function finish(seeds: TicketSeed[], sites: SiteSeed[]): void {
   }
 }
 
-let tickets: TicketSeed[] | undefined;
-
 /**
  * The 300 tickets, `ticket-001` … `ticket-300`: six months of after-sales
  * requests, as a desk that keeps its promises holds them. Nearly every past
@@ -285,20 +283,17 @@ let tickets: TicketSeed[] | undefined;
  * a technician of the customer's region; billing and general questions go to
  * the office.
  */
-export function buildTickets(): TicketSeed[] {
-  if (!tickets) {
-    const rng = createRng(0x9e110006);
-    const sites = buildSites();
-    const drafts = [
-      ...alertDrafts(rng, sites),
-      ...urgentDrafts(rng, sites),
-      ...Array.from({ length: SLIPPED }, () => openDraft(rng, sites, true)),
-      ...Array.from({ length: BACKLOG }, () => openDraft(rng, sites, false)),
-    ];
-    while (drafts.length < COUNTS.tickets)
-      drafts.push(historyDraft(rng, sites));
-    tickets = drafts.map((draft, at) => toSeed(rng, draft, at + 1));
-    finish(tickets, sites);
-  }
+export const buildTickets = perSeed((): TicketSeed[] => {
+  const rng = createRng(0x9e110006);
+  const sites = buildSites();
+  const drafts = [
+    ...alertDrafts(rng, sites),
+    ...urgentDrafts(rng, sites),
+    ...Array.from({ length: SLIPPED }, () => openDraft(rng, sites, true)),
+    ...Array.from({ length: BACKLOG }, () => openDraft(rng, sites, false)),
+  ];
+  while (drafts.length < COUNTS.tickets) drafts.push(historyDraft(rng, sites));
+  const tickets = drafts.map((draft, at) => toSeed(rng, draft, at + 1));
+  finish(tickets, sites);
   return tickets;
-}
+});

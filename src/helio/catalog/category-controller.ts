@@ -21,10 +21,7 @@ import {
   Optional,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import {
-  LocalizationModifier,
-  Model,
-} from "@antelopejs/interface-database-decorators";
+import { LocalizationModifier } from "@antelopejs/interface-database-decorators";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { ReadonlyBehaviorType } from "@antelopejs/interface-dms/base/types";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
@@ -36,6 +33,7 @@ import {
 } from "@antelopejs/interface-dms/base/table-view";
 import { countCategoryProducts } from "./category-usage";
 import { ProductCategory, ProductCategoryModel } from "./database";
+import { WorkspaceId, WorkspaceModel } from "../shared/workspace";
 
 /**
  * A request without a language (a call made on the server) reads and
@@ -57,7 +55,7 @@ class productFamilyDataAPI extends DataController(
   Controller("/api/helio/product-families"),
 ) {
   @ModelReference()
-  @Model(ProductCategoryModel)
+  @WorkspaceModel(ProductCategoryModel)
   declare model: ProductCategoryModel;
 
   @Parameter("x-content-language", "header")
@@ -136,7 +134,7 @@ class productCategoryDataAPI extends DataController(
   Controller("/api/helio/product-categories"),
 ) {
   @ModelReference()
-  @Model(ProductCategoryModel)
+  @WorkspaceModel(ProductCategoryModel)
   declare model: ProductCategoryModel;
 
   /**
@@ -145,6 +143,9 @@ class productCategoryDataAPI extends DataController(
    */
   @Parameter("x-content-language", "header")
   declare contentLanguage: string | undefined;
+
+  @WorkspaceId()
+  declare tenantId: string;
 
   @ModifierKey(LocalizationModifier)
   get language(): string {
@@ -213,7 +214,11 @@ class productCategoryDataAPI extends DataController(
   })
   @Access(AccessMode.ReadOnly)
   get productCount(): Promise<number> {
-    return countCategoryProducts(this.table._id, !this.table.parent);
+    return countCategoryProducts(
+      this.tenantId,
+      this.table._id,
+      !this.table.parent,
+    );
   }
 }
 

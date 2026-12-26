@@ -136,6 +136,7 @@
           "description": "One installation: its facts, its tasks, its history and its invoices."
         },
         "notFound": "This project does not exist or was deleted.",
+        "noAccess": "Not included in your role",
         "notFoundTitle": "Project not found",
         "notFoundDescription": "This project does not exist or was deleted. It may have been opened from an old link.",
         "backToProjects": "Back to the projects",

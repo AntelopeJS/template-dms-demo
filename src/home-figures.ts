@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { getRegisteredRoutes } from "@antelopejs/interface-api";
 import { getTablesForSchema } from "@antelopejs/interface-database-decorators";
+import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 import { GetFrontendModules } from "@antelopejs/interface-dms/page";
-import { DEMO_SCHEMA_NAME } from "./schema";
 
 /** What the home page's figures show. */
 export interface HomeFigures {
@@ -55,7 +55,7 @@ function dataControllers(): number {
 }
 
 function collections(): number {
-  return Object.keys(getTablesForSchema(DEMO_SCHEMA_NAME) ?? {}).filter(
+  return Object.keys(getTablesForSchema(TENANT_SCHEMA_NAME) ?? {}).filter(
     (name) => name.startsWith("helio_"),
   ).length;
 }
@@ -72,6 +72,9 @@ function customBlocks(dir = path.join(__dirname, "helio")): number {
   return count;
 }
 
+/** The count of `customBlocks`, kept because the compiled code does not change while it runs. */
+let countedBlocks: number | undefined;
+
 async function featureModules(): Promise<number> {
   const layers = await GetFrontendModules();
   const features = new Set<string>();
@@ -85,7 +88,7 @@ async function featureModules(): Promise<number> {
 /**
  * The home page's figures, counted at runtime from what this module really
  * registered rather than typed by hand: the Helio pages (their layout routes),
- * the collections of the demo schema, the data controllers (their generated list
+ * the `helio_` collections of the tenant schema, the data controllers (their generated list
  * routes), the custom Vue blocks in the compiled Helio code, and the frontend
  * layers of the installed DMS modules.
  */
@@ -96,7 +99,7 @@ export async function homeFigures(): Promise<HomeFigures> {
     detailPages: pages.detail,
     collections: collections(),
     dataControllers: dataControllers(),
-    customBlocks: customBlocks(),
+    customBlocks: (countedBlocks ??= customBlocks()),
     modules: await featureModules(),
   };
 }
