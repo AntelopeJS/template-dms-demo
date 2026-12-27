@@ -166,14 +166,15 @@ async function cancelAfterPublishing(workspace: SeedWorkspace): Promise<void> {
  * Creates an installer workspace once: its tenant instance, member role,
  * billing identity and subscription. Rows go straight to the tables, as the
  * dms-saas playground does, because dms-saas has no API to create a workspace
- * without Stripe. A workspace already seeded (its subscription exists) is left
- * to dms-saas and to the upkeep.
+ * without Stripe. A workspace already seeded (its tenant row exists) is left to
+ * dms-saas and to the upkeep.
  *
  * No account and no membership is written here: the workspace is owned by the
  * platform owner, linked through the DMS membership API once the onboarding
  * created that account (owner.ts). The tenant row is written last, so dms-saas
  * never sees a workspace without its subscription when it attaches its default
- * plan to plan-less workspaces.
+ * plan to plan-less workspaces, and a run stopped halfway is finished by the
+ * next one, from the creation date it stored.
  *
  * @returns Whether the workspace was created by this call
  */
@@ -183,10 +184,11 @@ export async function writeWorkspace(
   now: Date,
 ): Promise<boolean> {
   const { id } = workspace;
-  if (await GetModel(TenantSubscriptionModel, id).table.get(id).run()) {
-    return false;
-  }
-  const createdAt = workspaceCreatedAt(workspace, now);
+  if (await GetModel(TenantModel).get(id)) return false;
+  const started = await GetModel(TenantSubscriptionModel, id).get(id);
+  const createdAt = started
+    ? new Date(started.createdAt)
+    : workspaceCreatedAt(workspace, now);
   await Schema.get(TENANT_SCHEMA_NAME)?.createInstance(id).run();
   await insertMissing<Role>(
     RoleModel,
@@ -203,9 +205,10 @@ export async function writeWorkspace(
     [toSubscriptionRow(workspace, createdAt, now)],
     id,
   );
+  if (workspace.status === "cancelled" && started?.status !== "cancelled")
+    await cancelAfterPublishing(workspace);
   await insertMissing<Tenant>(TenantModel, [
     { _id: id, name: workspace.name, createdAt, updatedAt: createdAt },
   ]);
-  if (workspace.status === "cancelled") await cancelAfterPublishing(workspace);
   return true;
 }

@@ -10,6 +10,7 @@ import type { Invoice } from "../../finance/database";
 import type { Project } from "../../projects/database";
 import { QuoteModel } from "../../sales/database";
 import { type Ticket, TicketModel } from "../../service/database";
+import { currentSettings } from "../../settings/current";
 import { TeamMemberModel } from "../../team/database";
 import {
   type HelioMail,
@@ -137,7 +138,12 @@ export async function mailInvoiceReminder(
   try {
     const customer = await customerOf(tenantId, invoice.customer);
     if (!customer) return undefined;
-    const mail = invoiceReminderMail(invoice, customer, reminderNumber);
+    const mail = invoiceReminderMail(
+      invoice,
+      customer,
+      await currentSettings(tenantId),
+      reminderNumber,
+    );
     return await sendHelioMail(tenantId, mail, source);
   } catch (error) {
     Logging.Warn(`[helio] reminder for ${invoice.number}: ${String(error)}`);

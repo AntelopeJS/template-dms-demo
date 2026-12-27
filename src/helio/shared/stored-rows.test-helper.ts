@@ -1,9 +1,17 @@
+import assert from "node:assert";
 import { mock } from "node:test";
 import { RegisterSchema } from "@antelopejs/interface-database-decorators";
 import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 
 interface Row {
   _id: string;
+}
+
+/** A change of `status`, as the page actions write it. */
+interface Transition {
+  expectedRevision: string;
+  nextRevision: string;
+  patch?: object;
 }
 
 interface StoredModel<T extends Row> {
@@ -13,12 +21,13 @@ interface StoredModel<T extends Row> {
     getBy(...args: never[]): Promise<T[]>;
     insert(...args: never[]): object;
     update(...args: never[]): object;
+    delete(id: string): object;
   };
 }
 
 /**
  * Makes `model` answer from `rows` instead of a database, until
- * `mock.restoreAll()`. The rows are the store: an update changes them in place.
+ * `mock.restoreAll()`. The rows are the store: a write changes them in place.
  */
 export function storeRows<T extends Row>(model: StoredModel<T>, rows: T[]) {
   void RegisterSchema(TENANT_SCHEMA_NAME);
@@ -33,7 +42,52 @@ export function storeRows<T extends Row>(model: StoredModel<T>, rows: T[]) {
       rows.filter((row) => values.includes(row[field])),
   );
   mock.method(prototype, "insert", async (row: T) => rows.push(row));
+  mock.method(prototype, "delete", async (id: string) =>
+    rows.splice(0, rows.length, ...rows.filter((row) => row._id !== id)),
+  );
   mock.method(prototype, "update", async (id: string, changes: Partial<T>) =>
     Object.assign(find(id) ?? {}, changes),
   );
+}
+
+/**
+ * Makes the `atomicMutation` of `table` move the status of the row of `rows` it
+ * names, as a database does: only from the status it expects, and to another.
+ */
+export function storeTransitions(
+  table: { atomicMutation(...args: never[]): object },
+  rows: (Row & { status: string })[],
+) {
+  mock.method(
+    table,
+    "atomicMutation",
+    (id: string, { expectedRevision, nextRevision, patch }: Transition) => ({
+      run: async () => {
+        assert.notStrictEqual(nextRevision, expectedRevision);
+        const row = rows.find(({ _id }) => _id === id);
+        if (row?.status !== expectedRevision) return "conflict";
+        Object.assign(row, patch, { status: nextRevision });
+        return "applied";
+      },
+    }),
+  );
+}
+
+/** Makes `table` read and insert the rows of `rows`, for the code that writes stored rows itself. */
+export function storeTable(
+  table: {
+    get(...args: never[]): object;
+    insert(...args: never[]): object;
+  },
+  rows: Row[],
+) {
+  mock.method(table, "get", (id: string) => ({
+    run: async () => rows.find(({ _id }) => _id === id),
+  }));
+  mock.method(table, "insert", (row: Row) => ({
+    run: async () => {
+      rows.push(row);
+      return [row._id];
+    },
+  }));
 }

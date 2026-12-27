@@ -1,7 +1,11 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { HelioSettingsModel } from "./database";
 import { buildDefaultSettings } from "./defaults";
-import { type HelioSettingsValues, settingsId } from "./types";
+import {
+  type HelioSettingsValues,
+  type ReminderStep,
+  settingsId,
+} from "./types";
 
 /**
  * The settings as saved on the Settings page, for the code that applies them
@@ -15,4 +19,13 @@ export async function currentSettings(
     settingsId(tenantId),
   );
   return stored ?? buildDefaultSettings(tenantId);
+}
+
+/** The payment reminders of the settings in the order they go out: the first one is for reminder number 1. */
+export function reminderSteps(
+  settings: Pick<HelioSettingsValues, "reminders">,
+): ReminderStep[] {
+  return [...(settings.reminders ?? [])].sort(
+    (a, b) => a.afterDays - b.afterDays,
+  );
 }

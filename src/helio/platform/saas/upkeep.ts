@@ -68,14 +68,17 @@ export function freshnessPatch(
 
 async function refreshSubscription(
   workspace: SeedWorkspace,
+  subscription: TenantSubscription,
   anchor: Date,
   now: Date,
 ): Promise<void> {
-  const model = GetModel(TenantSubscriptionModel, workspace.id);
-  const subscription = await model.get(workspace.id);
-  if (!subscription || subscription.domainTransition) return;
+  if (subscription.domainTransition) return;
   const patch = freshnessPatch(workspace, subscription, anchor, now);
-  if (patch) await model.update(workspace.id, patch);
+  if (patch)
+    await GetModel(TenantSubscriptionModel, workspace.id).update(
+      workspace.id,
+      patch,
+    );
 }
 
 /**
@@ -85,7 +88,8 @@ async function refreshSubscription(
  * trials ended for weeks, a dunning that a cron turns into a suspension, a
  * churned workspace hard-deleted by a cron after its retention period. Each
  * boot moves those dates forward and publishes the billing state; logs instead
- * of failing the boot. A workspace not written yet is skipped.
+ * of failing the boot. A workspace not written yet is skipped, and one an
+ * operator suspended or cancelled is invoiced no more.
  */
 export async function upkeepWorkspace(
   workspace: SeedWorkspace,
@@ -95,8 +99,14 @@ export async function upkeepWorkspace(
     const tenant = await GetModel(TenantModel).get(workspace.id);
     if (!tenant) return;
     const anchor = helioInstalledAt(tenant.createdAt);
-    await writeInvoices(workspace, anchor, now);
-    await refreshSubscription(workspace, anchor, now);
+    const subscription = await GetModel(
+      TenantSubscriptionModel,
+      workspace.id,
+    ).get(workspace.id);
+    if (!subscription) return;
+    if (subscription.status === workspace.status)
+      await writeInvoices(workspace, anchor, now);
+    await refreshSubscription(workspace, subscription, anchor, now);
     await RecomputeTenantBillingState(workspace.id);
   } catch (error) {
     Logging.Warn(`${LOG_PREFIX} upkeep of ${workspace.id} failed`, error);

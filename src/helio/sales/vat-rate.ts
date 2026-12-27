@@ -6,10 +6,10 @@ import { isNumber, isText } from "../shared/json";
 import { VAT_BUSINESS } from "./lines";
 
 /**
- * Refuses a business quote at a rate below the standard one, whichever client
- * sent it. The reduced Belgian rate (6 %) only covers renovation works in a
- * private home over ten years old, so a business is invoiced at the standard
- * 21 %; a household may be quoted at either rate (a home under ten years pays
+ * Refuses a quote or an invoice to a business at a rate below the standard one,
+ * whichever client sent it. The reduced Belgian rate (6 %) only covers
+ * renovation works in a private home over ten years old, so a business pays the
+ * standard 21 %; a household may pay either rate (a home under ten years pays
  * 21 % too). Throws a 400 on the `vatRate` field.
  */
 export async function assertVatRate(

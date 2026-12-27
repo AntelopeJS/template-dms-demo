@@ -281,6 +281,7 @@
         "codeRequired": "Indiquez le code du chantier : seul un nouveau chantier peut le laisser vide.",
         "datesRequired": "Indiquez le début et la fin prévus.",
         "endBeforeStart": "La fin prévue ne peut pas précéder le début.",
+        "invoiced": "Une facture a été émise pour ce projet : il ne peut plus être supprimé.",
         "quoteOfOtherCustomer": "Ce devis est adressé à un autre client. Choisissez un devis de ce client ou laissez le champ vide."
       }
     }

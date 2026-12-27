@@ -2,8 +2,10 @@ import assert from "node:assert";
 import { describe, it } from "node:test";
 import { companyIdentity } from "../settings/company";
 import { buildDefaultSettings } from "../settings/defaults";
+import { nextNumber } from "../settings/number-pattern";
 import { Invoice } from "./database";
-import { renderInvoiceDocument } from "./document";
+import { renderInvoiceDocument, structuredReference } from "./document";
+import { daysLate } from "./due";
 
 const settings = buildDefaultSettings("default");
 const invoice = Object.assign(new Invoice(), {
@@ -18,17 +20,24 @@ const invoice = Object.assign(new Invoice(), {
   amountDue: 12_100,
 });
 
-/** The Settings page's footer as the invoice document prints it. */
-function printedFooter(invoiceFooter: string): string | undefined {
-  const html = renderInvoiceDocument(
+/** An invoice document in English, with what `changes` replaces. */
+const print = (
+  changes: Partial<Parameters<typeof renderInvoiceDocument>[0]>,
+): string =>
+  renderInvoiceDocument(
     {
       invoice,
       company: companyIdentity(settings),
-      terms: { ...settings, invoiceFooter },
+      terms: settings,
       customer: { name: "Alice Martin", kind: "residential" },
+      ...changes,
     },
     "en",
   );
+
+/** The Settings page's footer as the invoice document prints it. */
+function printedFooter(invoiceFooter: string): string | undefined {
+  const html = print({ terms: { ...settings, invoiceFooter } });
   return /<div class="custom">([\s\S]*)<\/div>\n/.exec(html)?.[1];
 }
 
@@ -85,6 +94,89 @@ void describe("the footer of an invoice document", () => {
         '<h2>Merci</h2><ul><li><p>a</p></li></ul><p><a href="https://helio.example">b</a></p>',
       ),
       "Merci<p>a</p><p>b</p>",
+    );
+  });
+});
+
+void describe("the company of an invoice document", () => {
+  void it("leaves out the phone, the website and the BIC once cleared", () => {
+    const company = companyIdentity({
+      ...settings,
+      phone: null,
+      website: null,
+      bic: null,
+    });
+    const html = print({ company });
+    assert.match(html, /to account BE71 0961 2345 6769\.</);
+    assert.match(html, /contact@helio\.example<\/p>/);
+  });
+});
+
+void describe("the account of an invoice document", () => {
+  void it("is the one of the settings alone", () => {
+    const iban = "BE68 5390 0754 7034";
+    const html = print({
+      company: companyIdentity({ ...settings, iban }),
+      terms: settings,
+    });
+    const accounts = html.match(/BE\d{2}( \d{4}){3}/g);
+    assert.deepStrictEqual(accounts, [iban]);
+  });
+});
+
+void describe("the structured reference of an invoice", () => {
+  void it("differs from one number of a pattern to the next", () => {
+    for (const [first, second] of [
+      ["F-2026-1000", "F-2026-10000"],
+      ["F-2026-1", "F-2026-10"],
+      ["F-2026-12-000001", "F-2026-12-000002"],
+      ["F-2026-00000001", "F-2026-00000002"],
+    ] as const)
+      assert.notStrictEqual(
+        structuredReference(first),
+        structuredReference(second),
+      );
+  });
+
+  void it("stays the one already given for a number of the default pattern", () => {
+    assert.strictEqual(
+      structuredReference("F-2026-1000"),
+      "+++202/6100/00084+++",
+    );
+  });
+});
+
+void describe("the totals of an invoice document", () => {
+  const totalsOf = (changes: Partial<Invoice>): string =>
+    print({ invoice: Object.assign(new Invoice(), invoice, changes) });
+
+  void it("say nothing was paid on a cancelled invoice", () => {
+    const cancelled = totalsOf({ status: "cancelled", amountDue: 0 });
+    assert.doesNotMatch(cancelled, /Already paid/);
+    assert.match(totalsOf({ amountDue: 100 }), /Already paid/);
+  });
+
+  void it("name the VAT rate as it is, decimals included", () => {
+    assert.match(totalsOf({ vatRate: 0.055 }), /VAT 5\.5 %/);
+    assert.match(totalsOf({ vatRate: 0.21 }), /VAT 21 %/);
+  });
+});
+
+void describe("the days of an invoice, on a server in any time zone", () => {
+  const NEW_YEAR = new Date("2026-12-31T23:30:00Z");
+
+  void it("are those of the office", () => {
+    const issued = Object.assign(new Invoice(), invoice, {
+      issuedAt: NEW_YEAR,
+    });
+    assert.match(print({ invoice: issued }), /1 January 2027/);
+    assert.strictEqual(
+      nextNumber("F-{YYYY}-{MM}-{SEQ:2}", NEW_YEAR, [], ""),
+      "F-2027-01-01",
+    );
+    assert.strictEqual(
+      daysLate(new Date("2026-12-31T12:00:00Z"), NEW_YEAR.getTime()),
+      1,
     );
   });
 });

@@ -30,9 +30,9 @@ export class HelioSettings extends Table {
   @Field("string") declare enterpriseNumber: string;
   @Field("string") declare vatNumber: string;
   @Field("any") declare address: DefaultDataTypes.Address;
-  @Field("string") declare phone: string;
+  @Field("string") declare phone: string | null;
   @Field("string") declare email: string;
-  @Field("string") declare website: string;
+  @Field("string") declare website: string | null;
   @Field("string") declare brandColor: string;
   @Field("string") declare logo: string | null;
   @Field("any") declare tagline: Record<string, string>;
@@ -45,7 +45,7 @@ export class HelioSettings extends Table {
   @Field("number") declare reducedVatRate: number;
   @Field("boolean") declare pricesIncludeVat: boolean;
   @Field("string") declare iban: string;
-  @Field("string") declare bic: string;
+  @Field("string") declare bic: string | null;
   @Field("string") declare invoiceNumberPattern: string;
   @Field("string") declare quoteNumberPattern: string;
   @Field("string") declare invoiceFooter: string;

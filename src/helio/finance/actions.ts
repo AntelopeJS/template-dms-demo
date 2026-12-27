@@ -6,7 +6,12 @@ import { type ActivityEntry, logActivity } from "../dashboard/log";
 import { teamIdsByRole } from "../shared/roster";
 import { rowId } from "../shared/row-id";
 import { DAY_MS } from "../shared/seed";
-import { type Invoice, InvoiceModel, type PaymentMethod } from "./database";
+import {
+  type Invoice,
+  InvoiceModel,
+  type InvoiceStatus,
+  type PaymentMethod,
+} from "./database";
 import { isPastDue } from "./due";
 import { helioNow } from "../shared/clock";
 
@@ -115,6 +120,44 @@ async function pickInvoices(
 }
 
 /**
+ * Writes `status` and `patch` on an invoice that still has the status it was
+ * read in, and answers whether it did. A payment, a cancellation and the sweep
+ * may all have read it at once: the database lets one through.
+ */
+async function moveInvoice(
+  tenantId: string,
+  invoice: Invoice,
+  status: InvoiceStatus,
+  patch: Partial<Invoice> = {},
+): Promise<boolean> {
+  const outcome = await GetModel(InvoiceModel, tenantId)
+    .table.atomicMutation(invoice._id, {
+      type: "update",
+      revisionField: "status",
+      expectedRevision: invoice.status,
+      nextRevision: status,
+      patch,
+    })
+    .run();
+  if (outcome === "unknown")
+    throw new Error(`Invoice ${invoice._id}: write outcome unknown`);
+  return outcome === "applied";
+}
+
+/** Moves each of `invoices` with `moveInvoice`, and answers those it moved. */
+async function moveInvoices(
+  tenantId: string,
+  invoices: Invoice[],
+  status: InvoiceStatus,
+  patch?: Partial<Invoice>,
+): Promise<Invoice[]> {
+  const moved = await Promise.all(
+    invoices.map((invoice) => moveInvoice(tenantId, invoice, status, patch)),
+  );
+  return invoices.filter((_, index) => moved[index]);
+}
+
+/**
  * Records the payment of the invoices still to be paid among `ids`: paid on
  * that date with that method, nothing left due. Answers how many were paid;
  * refuses when none of them could be.
@@ -126,25 +169,60 @@ export async function markInvoicesPaid(
 ): Promise<number> {
   const method = paymentMethod(input.paymentMethod);
   const paidAt = paymentDate(input.paidAt);
-  const invoices = await pickInvoices(tenantId, ids, isPayable);
+  const invoices = await moveInvoices(
+    tenantId,
+    await pickInvoices(tenantId, ids, isPayable),
+    "paid",
+    { paidAt, amountDue: 0, paymentMethod: method },
+  );
   if (invoices.length === 0) {
     throw new HTTPResult(HTTP_CONFLICT, {
       message: "$helio.finance.invoices.markPaid.nothing",
     });
   }
-  const model = GetModel(InvoiceModel, tenantId);
-  await Promise.all(
-    invoices.map((invoice) =>
-      model.update(invoice._id, {
-        status: "paid",
-        paidAt,
-        amountDue: 0,
-        paymentMethod: method,
-      }),
-    ),
-  );
   await logInvoiceEvents(tenantId, "invoice_paid", invoices);
   return invoices.length;
+}
+
+/** How long an invoice just reminded takes no other reminder. */
+const REMINDER_HOLD_MS = 60_000;
+
+/** The invoices being reminded, or reminded within the last minute. */
+const reminding = new Set<string>();
+
+/**
+ * Stamps a reminder on an overdue invoice and answers it as stamped, its
+ * `reminderCount` being the number of that reminder. Answers undefined when
+ * the invoice is not overdue any more, or when it was reminded within the last
+ * minute: a button clicked twice reminds the customer once. `deliver` runs
+ * before the stamp, and one that answers false leaves the invoice as it was.
+ */
+export async function recordReminder(
+  tenantId: string,
+  id: string,
+  deliver?: (invoice: Invoice, reminderNumber: number) => Promise<boolean>,
+): Promise<Invoice | undefined> {
+  if (reminding.has(id)) return undefined;
+  reminding.add(id);
+  let isStamped = false;
+  try {
+    const [invoice] = await pickInvoices(
+      tenantId,
+      [id],
+      ({ status }) => status === "overdue",
+    );
+    if (!invoice) return undefined;
+    const reminderCount = (invoice.reminderCount ?? 0) + 1;
+    if (deliver && !(await deliver(invoice, reminderCount))) return undefined;
+    const stamp = { remindedAt: new Date(helioNow()), reminderCount };
+    await GetModel(InvoiceModel, tenantId).update(id, stamp);
+    isStamped = true;
+    return Object.assign(invoice, stamp);
+  } finally {
+    const release = () => reminding.delete(id);
+    if (isStamped) setTimeout(release, REMINDER_HOLD_MS).unref();
+    else release();
+  }
 }
 
 /**
@@ -157,32 +235,17 @@ export async function remindInvoices(
   tenantId: string,
   ids: string[],
 ): Promise<number> {
-  const model = GetModel(InvoiceModel, tenantId);
-  const invoices = await pickInvoices(
-    tenantId,
-    ids,
-    (invoice) => invoice.status === "overdue",
+  const recorded = await Promise.all(
+    [...new Set(ids)].map((id) => recordReminder(tenantId, id)),
   );
+  const invoices = recorded.filter((invoice) => invoice !== undefined);
   if (invoices.length === 0) {
     throw new HTTPResult(HTTP_CONFLICT, {
       message: "$helio.finance.invoices.remind.nothing",
     });
   }
-  const remindedAt = new Date(helioNow());
-  await Promise.all(
-    invoices.map((invoice) =>
-      model.update(invoice._id, {
-        remindedAt,
-        reminderCount: (invoice.reminderCount ?? 0) + 1,
-      }),
-    ),
-  );
   for (const invoice of invoices) {
-    void mailInvoiceReminder(
-      tenantId,
-      invoice,
-      (invoice.reminderCount ?? 0) + 1,
-    );
+    void mailInvoiceReminder(tenantId, invoice, invoice.reminderCount ?? 1);
   }
   return invoices.length;
 }
@@ -196,18 +259,17 @@ export async function cancelInvoices(
   tenantId: string,
   ids: string[],
 ): Promise<number> {
-  const invoices = await pickInvoices(tenantId, ids, isPayable);
+  const invoices = await moveInvoices(
+    tenantId,
+    await pickInvoices(tenantId, ids, isPayable),
+    "cancelled",
+    { amountDue: 0 },
+  );
   if (invoices.length === 0) {
     throw new HTTPResult(HTTP_CONFLICT, {
       message: "$helio.finance.invoices.cancel.nothing",
     });
   }
-  const model = GetModel(InvoiceModel, tenantId);
-  await Promise.all(
-    invoices.map((invoice) =>
-      model.update(invoice._id, { status: "cancelled", amountDue: 0 }),
-    ),
-  );
   return invoices.length;
 }
 
@@ -233,11 +295,17 @@ export async function sweepOverdueInvoices(tenantId: string): Promise<void> {
     model.getBy("status", "sent"),
     model.getBy("status", "overdue"),
   ]);
-  const late = sent.filter((invoice) => isPastDue(invoice.dueAt));
-  const early = overdue.filter((invoice) => !isPastDue(invoice.dueAt));
-  await Promise.all([
-    ...late.map((invoice) => model.update(invoice._id, { status: "overdue" })),
-    ...early.map((invoice) => model.update(invoice._id, { status: "sent" })),
+  const [late] = await Promise.all([
+    moveInvoices(
+      tenantId,
+      sent.filter((invoice) => isPastDue(invoice.dueAt)),
+      "overdue",
+    ),
+    moveInvoices(
+      tenantId,
+      overdue.filter((invoice) => !isPastDue(invoice.dueAt)),
+      "sent",
+    ),
   ]);
   await logInvoiceEvents(tenantId, "invoice_overdue", late);
 }

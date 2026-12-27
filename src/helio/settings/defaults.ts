@@ -42,16 +42,14 @@ const BIC = "GEBABEBB";
 
 /**
  * The default invoice footer, written from the company defaults so it names the
- * same address, VAT number and account as the rest of the settings. It is in
- * French, the language Helio invoices its Walloon customers in. The late-payment
- * terms are not repeated: the document writes them from the collection settings.
+ * same address and VAT number as the rest of the settings. It is in French, the
+ * language Helio invoices its Walloon customers in. The account, the due date
+ * and the late-payment terms are not repeated: the document writes them from the
+ * settings, which may change after the footer was stored.
  */
 function invoiceFooter(company: CompanySettings): string {
   const { address } = company;
-  return [
-    `<p><strong>${company.companyName}</strong> · ${address.streetName} ${address.houseNumber}, ${address.postalCode} ${address.city} · TVA BE${company.enterpriseNumber}</p>`,
-    `<p>Payable à ${DEFAULT_PAYMENT_TERMS_DAYS} jours par virement sur le compte ${IBAN} (${BIC}), en mentionnant le numéro de facture.</p>`,
-  ].join("");
+  return `<p><strong>${company.companyName}</strong> · ${address.streetName} ${address.houseNumber}, ${address.postalCode} ${address.city} · TVA BE${company.enterpriseNumber}</p>`;
 }
 
 const ALERT_PAYLOAD_TEMPLATE = `{
@@ -106,6 +104,8 @@ function companyDefaults(): CompanySettings {
     website: "https://helio.example",
     brandColor: "#EA580C",
     logo: null,
+    signature: null,
+    termsDocument: null,
     tagline: {
       en: "Solar energy, installed and looked after by your neighbours.",
       fr: "L'énergie solaire, installée et suivie par vos voisins.",

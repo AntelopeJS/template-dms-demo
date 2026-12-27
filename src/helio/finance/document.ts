@@ -8,7 +8,8 @@ import { type CompanyIdentity, companyIdentity } from "../settings/company";
 import { currentSettings } from "../settings/current";
 import { DEFAULT_BRAND_COLOR } from "../settings/defaults";
 import { toEuros } from "../shared/money";
-import type { InvoicingSettings } from "../settings/types";
+import { OFFICE_TIME_ZONE } from "../shared/office-time";
+import type { HelioSettingsValues, InvoicingSettings } from "../settings/types";
 import { type DocumentTexts, documentTexts } from "./document-texts";
 
 interface DocumentParty {
@@ -55,12 +56,29 @@ const fill = (template: string, values: ReadonlyMap<string, string>): string =>
     (match, key: string) => values.get(key) ?? match,
   );
 
+/** The account customers pay on: its IBAN, with its BIC when there is one. */
+export function bankAccount({
+  iban,
+  bic,
+}: Pick<HelioSettingsValues, "iban" | "bic">): string {
+  return bic ? `${iban} (BIC ${bic})` : iban;
+}
+
+/** The digits of a number like F-2026-0001, whose reference has always ended with two zeros. */
+const DEFAULT_DIGITS = 8;
+
 /**
  * The Belgian structured reference (+++123/4567/89012+++) of an invoice
- * number: ten digits from the number, then their remainder modulo 97.
+ * number: ten digits from the number, then their remainder modulo 97. They are
+ * its last ten, which the sequence changes from one invoice to the next; a
+ * number of the default pattern keeps the reference its customers were given.
  */
 export function structuredReference(number: string): string {
-  const digits = number.replace(/\D/g, "").padEnd(10, "0").slice(0, 10);
+  const typed = number.replace(/\D/g, "");
+  const digits =
+    typed.length === DEFAULT_DIGITS
+      ? typed.padEnd(10, "0")
+      : typed.slice(-10).padStart(10, "0");
   const check = Number(BigInt(digits) % 97n) || 97;
   const all = `${digits}${String(check).padStart(2, "0")}`;
   return `+++${all.slice(0, 3)}/${all.slice(3, 7)}/${all.slice(7)}+++`;
@@ -110,10 +128,17 @@ function formatters(texts: DocumentTexts) {
     style: "currency",
     currency: "EUR",
   });
-  const date = new Intl.DateTimeFormat(texts.locale, { dateStyle: "long" });
+  const date = new Intl.DateTimeFormat(texts.locale, {
+    dateStyle: "long",
+    timeZone: OFFICE_TIME_ZONE,
+  });
+  const percent = new Intl.NumberFormat(texts.locale, {
+    maximumFractionDigits: 2,
+  });
   return {
     money: (amountInCents: number) => currency.format(toEuros(amountInCents)),
     date: (value: Date | undefined) => (value ? date.format(value) : "—"),
+    percent: (rate: number) => `${percent.format(rate * 100)} %`,
   };
 }
 
@@ -139,7 +164,7 @@ function partiesBlock(data: DocumentData, texts: DocumentTexts): string {
   ].filter((line): line is string => !!line);
   return `<section class="parties">
   <div><h2>${escapeHtml(issuer.name)}</h2>
-    <p>${[issuer.street, issuer.city, issuer.country, `${texts.vatNumber} ${issuer.vatNumber}`, issuer.email, issuer.phone].map(escapeHtml).join("<br>")}</p></div>
+    <p>${[issuer.street, issuer.city, issuer.country, `${texts.vatNumber} ${issuer.vatNumber}`, issuer.email, issuer.phone].filter(Boolean).map(escapeHtml).join("<br>")}</p></div>
   <div class="billed"><h3>${escapeHtml(texts.billedTo)}</h3>
     <p>${customerLines.map(escapeHtml).join("<br>")}</p></div>
 </section>`;
@@ -170,11 +195,13 @@ function linesBlock(data: DocumentData, texts: DocumentTexts): string {
   const label = data.projectCode
     ? fill(texts.projectLine, new Map([["code", data.projectCode]]))
     : texts.serviceLine;
-  const vatLabel = `${texts.vat} ${Math.round(invoice.vatRate * 100)} %`;
+  const vatLabel = `${texts.vat} ${format.percent(invoice.vatRate)}`;
   const paid =
     invoice.status === "paid"
       ? invoice.total
-      : invoice.total - invoice.amountDue;
+      : invoice.status === "cancelled"
+        ? 0
+        : invoice.total - invoice.amountDue;
   const totals: Array<[string, number, string?]> = [
     [texts.amountExcl, invoice.amountExcl],
     [vatLabel, invoice.vatAmount],
@@ -213,8 +240,7 @@ function paymentBlock(data: DocumentData, texts: DocumentTexts): string {
     texts.paymentLine,
     new Map([
       ["date", format.date(invoice.dueAt)],
-      ["iban", data.company.iban],
-      ["bic", data.company.bic],
+      ["bank", bankAccount(data.company)],
     ]),
   );
   return `<section class="payment"><h3>${escapeHtml(texts.paymentTitle)}</h3><p>${escapeHtml(line)}</p>

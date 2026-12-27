@@ -14,7 +14,8 @@ import {
   TableView,
 } from "@antelopejs/interface-dms/base";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
-import { invoiceController } from "../finance/controller";
+import type { RowActionRule } from "@antelopejs/interface-dms/base/types/row-action";
+import { invoiceController, type InvoiceRow } from "../finance/controller";
 import { projectAccess } from "./detail-data";
 import { projectDetailRoute } from "./links";
 import { projectController } from "./project-controller";
@@ -192,6 +193,12 @@ export function activityPanel() {
   });
 }
 
+/** The invoices the footer adds up: a draft is not issued, a cancelled one asks for nothing. */
+const BILLED: RowActionRule<InvoiceRow> = {
+  field: "status",
+  notIn: ["draft", "cancelled"],
+};
+
 /**
  * The invoices of the project, read-only: they are issued and cashed from
  * the Invoices page, which holds the one writing table of invoices.
@@ -210,11 +217,13 @@ export function invoicesPanel() {
           label: "$helio.projects.detail.invoices.total",
           field: "total",
           op: "sum",
+          where: BILLED,
         },
         {
           label: "$helio.projects.detail.invoices.due",
           field: "amountDue",
           op: "sum",
+          where: BILLED,
         },
       ],
     },

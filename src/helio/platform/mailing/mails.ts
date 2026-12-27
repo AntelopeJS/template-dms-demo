@@ -1,12 +1,14 @@
 import type { JsonObject as MailVariables } from "@antelopejs/interface-dms-mailing";
 import type { Customer } from "../../crm/database";
-import { structuredReference } from "../../finance/document";
+import { bankAccount, structuredReference } from "../../finance/document";
 import type { Invoice } from "../../finance/database";
 import { daysLate } from "../../finance/due";
 import type { Project } from "../../projects/database";
 import type { Quote } from "../../sales/database";
 import { PORTAL_BASE_URL } from "../../sales/links";
 import type { Ticket } from "../../service/database";
+import { reminderSteps } from "../../settings/current";
+import type { HelioSettingsValues } from "../../settings/types";
 import type { TeamMember } from "../../team/database";
 import {
   customerLocale,
@@ -120,6 +122,7 @@ export function installationMail(
 export function invoiceIssuedMail(
   invoice: Invoice,
   customer: Customer,
+  settings: HelioSettingsValues,
 ): HelioMail {
   return mailTo(HELIO_TEMPLATES.invoiceIssued, customer, (locale) => ({
     invoice: {
@@ -127,9 +130,22 @@ export function invoiceIssuedMail(
       total: formatMoney(invoice.total, locale),
       dueAt: formatDate(invoice.dueAt, locale),
       reference: structuredReference(invoice.number),
+      account: bankAccount(settings),
       url: portalUrl("factures", invoice.number),
     },
   }));
+}
+
+/**
+ * The letter of reminder number `reminderNumber`: the one its step of the
+ * settings names, else a friendly first reminder and firm ones after it.
+ */
+function reminderLetter(
+  settings: HelioSettingsValues,
+  reminderNumber: number,
+): string {
+  const step = reminderSteps(settings)[reminderNumber - 1];
+  return step?.template ?? (reminderNumber > 1 ? "firm" : "friendly");
 }
 
 /**
@@ -140,6 +156,7 @@ export function invoiceIssuedMail(
 export function invoiceReminderMail(
   invoice: Invoice,
   customer: Customer,
+  settings: HelioSettingsValues,
   reminderNumber: number,
   at: Date = new Date(helioNow()),
 ): HelioMail {
@@ -151,7 +168,9 @@ export function invoiceReminderMail(
       dueAt: formatDate(invoice.dueAt, locale),
       daysOverdue,
       reminderNumber,
+      letter: reminderLetter(settings, reminderNumber),
       reference: structuredReference(invoice.number),
+      account: bankAccount(settings),
       url: portalUrl("factures", invoice.number),
     },
   }));

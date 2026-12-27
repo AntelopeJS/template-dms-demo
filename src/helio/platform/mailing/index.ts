@@ -1,5 +1,7 @@
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import { Logging } from "@antelopejs/interface-core/logging";
+import { GetModel } from "@antelopejs/interface-database-decorators";
+import { InvoiceModel } from "../../finance/database";
 import { importMailHistory } from "./history";
 import { recordNotice } from "./notices";
 import { declareTemplates } from "./templates";
@@ -15,11 +17,19 @@ export {
 } from "./send";
 export { noticedRecords, recordNotice } from "./notices";
 
-/** Imports the send history and notes the installations it confirmed, so the weekly confirmation run does not write again to those customers. */
+/**
+ * Imports the send history and records what it already told the customers, the
+ * installation dates and the first payment reminders, so the automations do
+ * not write the same to them again.
+ */
 async function importHistory(): Promise<void> {
   const history = await importMailHistory(DEFAULT_TENANT_ID);
   for (const { projectId, sentAt } of history.confirmedProjects) {
     await recordNotice(DEFAULT_TENANT_ID, "installation", projectId, sentAt);
+  }
+  const invoices = GetModel(InvoiceModel, DEFAULT_TENANT_ID);
+  for (const { invoiceId, sentAt } of history.remindedInvoices) {
+    await invoices.update(invoiceId, { remindedAt: sentAt, reminderCount: 1 });
   }
   Logging.Info(
     `[helio] mail history: ${history.imported} imported, ${history.skipped} already there, ${history.reported} bounce/complaint event(s) reported`,

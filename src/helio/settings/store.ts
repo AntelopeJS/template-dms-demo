@@ -1,9 +1,15 @@
-import { HTTPResult } from "@antelopejs/interface-api";
+import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import {
   formSchema,
+  type FormBuilder,
   type FormFieldOrGroup,
 } from "@antelopejs/interface-dms/base/form";
+import { GetComponentPermissionIds } from "@antelopejs/interface-dms/page";
+import {
+  type AttachmentSaveRequest,
+  SaveComponentFiles,
+} from "@antelopejs/interface-dms/attachments";
 import { isText, type JsonObject } from "../shared/json";
 import { TeamMemberModel } from "../team/database";
 import { HelioSettingsModel } from "./database";
@@ -14,6 +20,7 @@ import {
   type ToggleableValue,
   settingsId,
 } from "./types";
+import { SETTINGS_FILES } from "./sections-company";
 import { isNumberPattern } from "./number-pattern";
 import { isValidVatNumber, normalizeVatNumber } from "./vat";
 
@@ -72,15 +79,16 @@ async function readStored(tenantId: string): Promise<HelioSettingsValues> {
 }
 
 /**
- * Writes the whole row back, so a field the body does not name keeps its stored
- * value whatever the model's update does with absent keys.
+ * Writes `changes` alone, once the row exists: a save made at the same time
+ * keeps the fields this one does not name.
  */
 async function writeStored(
   tenantId: string,
-  values: HelioSettingsValues,
+  changes: Partial<HelioSettingsValues>,
 ): Promise<void> {
-  const { _id, ...rest } = values;
-  await settingsModel(tenantId).update(_id, rest);
+  const { _id } = await readStored(tenantId);
+  if (Object.keys(changes).length > 0)
+    await settingsModel(tenantId).update(_id, changes);
 }
 
 /**
@@ -139,14 +147,14 @@ async function toFormValues(
  * like interface-api-util's assertValidation: the form reads the zod issues and
  * puts each under its field.
  */
-function parseChanges(
-  body: JsonObject,
+async function parseChanges(
+  body: AttachmentSaveRequest["submitted"],
   entries: FormFieldOrGroup[],
-): Partial<HelioSettingsValues> {
+): Promise<Partial<HelioSettingsValues>> {
   const writable = Object.fromEntries(
     Object.entries(body).filter(([key]) => !SERVER_OWNED.includes(key)),
   );
-  const result = formSchema(entries).partial().safeParse(writable);
+  const result = await formSchema(entries).partial().safeParseAsync(writable);
   if (!result.success)
     throw new HTTPResult(HTTP_BAD_REQUEST, String(result.error));
   return result.data;
@@ -202,27 +210,51 @@ export async function readSettings(
   return toFormValues(tenantId, await readStored(tenantId));
 }
 
-/**
- * Applies a save of the settings forms; answers every value, as loaded. An
- * emptied password field means "keep the current one", not "remove it".
- */
-export async function saveSettings(
+/** Writes a save of the settings form, its new files stored; answers what it changed. */
+async function applyChanges(
   tenantId: string,
-  body: JsonObject,
+  body: AttachmentSaveRequest["submitted"],
   entries: FormFieldOrGroup[],
-): Promise<SettingsFormValues> {
-  const changes = parseChanges(body, entries);
+): Promise<Partial<HelioSettingsValues>> {
+  const changes = await parseChanges(body, entries);
   if (!changes.smtpPassword) delete changes.smtpPassword;
   checkVatNumber(changes);
   checkNumberPatterns(changes);
   if (changes.webhookHeaders)
     changes.webhookHeaders = withoutBlankHeaders(changes.webhookHeaders);
-  const merged: HelioSettingsValues = {
-    ...(await readStored(tenantId)),
-    ...changes,
-  };
-  await writeStored(tenantId, merged);
-  return toFormValues(tenantId, merged);
+  await writeStored(tenantId, changes);
+  return changes;
+}
+
+/**
+ * Applies a save of the settings form `form`; answers every value, as loaded. An
+ * emptied password field means "keep the current one", not "remove it". The
+ * files it adds leave the staging area, and those it replaces are deleted.
+ */
+export async function saveSettings(
+  context: RequestContext,
+  tenantId: string,
+  body: JsonObject,
+  form: FormBuilder,
+): Promise<SettingsFormValues> {
+  const { signature, termsDocument } = await readStored(tenantId);
+  const before = { signature, termsDocument };
+  return SaveComponentFiles(
+    {
+      context,
+      componentIds: GetComponentPermissionIds(form),
+      fields: SETTINGS_FILES,
+      submitted: body,
+      before,
+    },
+    async (promoted) => {
+      const changes = await applyChanges(tenantId, promoted, form.fields);
+      return {
+        document: { ...before, ...changes },
+        result: await readSettings(tenantId),
+      };
+    },
+  );
 }
 
 /** Issues a new API key; the previous one stops working at once. */
@@ -230,10 +262,7 @@ export async function rotateApiKey(
   tenantId: string,
 ): Promise<{ value: string }> {
   const value = generateApiKey();
-  await writeStored(tenantId, {
-    ...(await readStored(tenantId)),
-    apiKey: value,
-  });
+  await writeStored(tenantId, { apiKey: value });
   return { value };
 }
 
@@ -242,12 +271,13 @@ export async function rotateApiKey(
  * key and the SMTP password keep integrations running through a reset.
  */
 export async function resetSettings(tenantId: string): Promise<{ ok: true }> {
-  const stored = await readStored(tenantId);
-  await writeStored(tenantId, {
-    ...buildDefaultSettings(tenantId),
-    apiKey: stored.apiKey,
-    smtpPassword: stored.smtpPassword,
-  });
+  const {
+    _id,
+    apiKey: _apiKey,
+    smtpPassword: _smtpPassword,
+    ...defaults
+  } = buildDefaultSettings(tenantId);
+  await writeStored(tenantId, defaults);
   return { ok: true };
 }
 

@@ -41,6 +41,7 @@ import { directionsUrl, PROJECT_DETAIL_API, PROJECTS_PAGE_URL } from "./links";
 import { PageHelioProjects } from "./list-page";
 import { assertClosable, closingRefused } from "./project-rules";
 import { PROJECTS_LOCATION, TASKS_LOCATION } from "./topics";
+import { isBilled } from "../finance/kpis";
 import { helioNow } from "../shared/clock";
 import { WorkspaceId } from "../shared/workspace";
 
@@ -189,8 +190,9 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
   }
 
   /**
-   * The tab counters: tasks, history entries, invoices and the quote, which
-   * counts as one or none, not as its line count.
+   * The tab counters: tasks, history entries, the invoices its table lists
+   * (the archived ones left out) and the quote, which counts as one or none,
+   * not as its line count.
    */
   @Get(":id/badges")
   async badges(
@@ -204,7 +206,7 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     return {
       tasks: bundle.tasks.length,
       activity: activity.count,
-      invoices: bundle.invoices.length,
+      invoices: bundle.invoices.filter(({ isArchived }) => !isArchived).length,
       quote: bundle.quote ? 1 : 0,
     };
   }
@@ -313,7 +315,7 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     const access = await callerAccess(ctx, user);
     const unpaid = access.invoices
       ? (await loadInvoices(this.tenantId, id)).filter(
-          (invoice) => invoice.amountDue > 0,
+          (invoice) => isBilled(invoice) && invoice.amountDue > 0,
         ).length
       : undefined;
     return {

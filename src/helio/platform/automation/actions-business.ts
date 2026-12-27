@@ -2,7 +2,9 @@ import type { ActionType } from "@antelopejs/interface-dms-automation";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import { CustomerModel, DealModel } from "../../crm/database";
+import { kickoffSearchText } from "../../crm/kickoff-step";
 import { type Invoice, InvoiceModel } from "../../finance/database";
+import { recordReminder, sweepOverdueInvoices } from "../../finance/actions";
 import { daysLate } from "../../finance/due";
 import { INVOICES_TOPIC } from "../../finance/table";
 import { PROJECT_PAGE_URL } from "../../projects/links";
@@ -13,7 +15,7 @@ import {
 } from "../../projects/database";
 import { QuoteModel } from "../../sales/database";
 import { QUOTES_PAGE_URL } from "../../sales/links";
-import { currentSettings } from "../../settings/current";
+import { currentSettings, reminderSteps } from "../../settings/current";
 import type { ReminderStep } from "../../settings/types";
 import { toEuros } from "../../shared/money";
 import { DAY_MS } from "../../shared/seed";
@@ -44,7 +46,7 @@ interface ReminderInput {
  * Settings page (Finance › Collections): its next step once the invoice is
  * late by that step's days, nothing once every step was sent. Without a
  * schedule, an e-mail once it is `minDaysOverdue` late. Never two reminders
- * within `minDaysBetween` days.
+ * within `minDaysBetween` calendar days.
  */
 function dueReminder(
   invoice: Invoice,
@@ -53,7 +55,7 @@ function dueReminder(
 ): Pick<ReminderStep, "channel"> | undefined {
   if (invoice.status !== "overdue") return undefined;
   const sinceLast = invoice.remindedAt
-    ? (helioNow() - invoice.remindedAt.getTime()) / DAY_MS
+    ? daysLate(invoice.remindedAt)
     : Number.POSITIVE_INFINITY;
   if (sinceLast < (input.minDaysBetween ?? 7)) return undefined;
   const late = daysLate(invoice.dueAt);
@@ -64,19 +66,6 @@ function dueReminder(
   }
   const step = schedule[invoice.reminderCount ?? 0];
   return step && late >= step.afterDays ? step : undefined;
-}
-
-/** Stamps a sent reminder on the invoice and returns its sequence number (1 for the first). */
-async function stampReminder(
-  tenantId: string,
-  invoice: Invoice,
-): Promise<number> {
-  const reminderCount = (invoice.reminderCount ?? 0) + 1;
-  await GetModel(InvoiceModel, tenantId).update(invoice._id, {
-    remindedAt: new Date(helioNow()),
-    reminderCount,
-  });
-  return reminderCount;
 }
 
 /** What the overdue-invoice reminder reports to the run. */
@@ -102,7 +91,9 @@ type ConfirmationOutput = {
 /**
  * Sends the due reminder of each overdue invoice. A step whose channel is not
  * e-mail, such as a registered letter, is posted by the office: the step is
- * recorded on the invoice but nothing is e-mailed.
+ * recorded on the invoice but nothing is e-mailed. An e-mail that failed is not
+ * recorded, so the next run sends it again; one held back by the suppression
+ * list is, so the schedule goes on to the step sent by post.
  */
 const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
   id: "helio.remind-overdue-invoices",
@@ -144,48 +135,56 @@ const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
     },
   },
   async execute(input, ctx) {
+    await sweepOverdueInvoices(DEFAULT_TENANT_ID);
     const [overdue, settings] = await Promise.all([
       GetModel(InvoiceModel, DEFAULT_TENANT_ID).getBy("status", "overdue"),
       currentSettings(DEFAULT_TENANT_ID),
     ]);
-    const schedule = [...(settings.reminders ?? [])].sort(
-      (a, b) => a.afterDays - b.afterDays,
-    );
+    const schedule = reminderSteps(settings);
     const due = overdue.flatMap((invoice) => {
       const step = dueReminder(invoice, input, schedule);
       return step ? [{ invoice, step }] : [];
     });
+    const reminded: Invoice[] = [];
     let sent = 0;
-    for (const { invoice, step } of due) {
-      const reminderNumber = await stampReminder(DEFAULT_TENANT_ID, invoice);
-      if (step.channel !== "email") {
-        ctx.log("info", `${invoice.number}: ${step.channel} to send`);
-        continue;
-      }
-      const result = await mailInvoiceReminder(
+    for (const { invoice: read, step } of due) {
+      const deliver = async (invoice: Invoice, reminderNumber: number) => {
+        if (step.channel !== "email") {
+          ctx.log("info", `${invoice.number}: ${step.channel} to send`);
+          return true;
+        }
+        const result = await mailInvoiceReminder(
+          DEFAULT_TENANT_ID,
+          invoice,
+          reminderNumber,
+          MAIL_SOURCES.overdueReminders,
+        );
+        if (result && SENT.has(result.status)) sent += 1;
+        else ctx.log("warn", `reminder for ${invoice.number} not delivered`);
+        return !!result && result.status !== "failed";
+      };
+      const invoice = await recordReminder(
         DEFAULT_TENANT_ID,
-        invoice,
-        reminderNumber,
-        MAIL_SOURCES.overdueReminders,
+        read._id,
+        deliver,
       );
-      if (result && SENT.has(result.status)) sent += 1;
-      else ctx.log("warn", `reminder for ${invoice.number} not delivered`);
+      if (invoice) reminded.push(invoice);
     }
-    if (due.length > 0) {
+    if (reminded.length > 0) {
       await PublishMessage(INVOICES_TOPIC, "reminded", {
-        payload: { count: due.length },
+        payload: { count: reminded.length },
         tenantId: DEFAULT_TENANT_ID,
       });
     }
-    const amountDue = due.reduce(
-      (sum, { invoice }) => sum + invoice.amountDue,
+    const amountDue = reminded.reduce(
+      (sum, invoice) => sum + invoice.amountDue,
       0,
     );
-    ctx.log("info", `${due.length} reminder(s), ${sent} e-mailed`);
+    ctx.log("info", `${reminded.length} reminder(s), ${sent} e-mailed`);
     return {
-      reminded: due.length,
+      reminded: reminded.length,
       amountDue,
-      summary: `${due.map(({ invoice }) => invoice.number).join(", ")} · ${money(amountDue)}`,
+      summary: `${reminded.map(({ number }) => number).join(", ")} · ${money(amountDue)}`,
     };
   },
 };
@@ -282,6 +281,7 @@ const planKickoff: ActionType<{ quoteId?: string }, KickoffOutput> = {
     }
     await GetModel(DealModel, DEFAULT_TENANT_ID).update(quote.deal, {
       kickoffQuote: quote.number,
+      nextStep: kickoffSearchText(quote.number),
       lastActivityAt: new Date(helioNow()),
     });
     ctx.log("info", "no project yet: the deal carries the kick-off");

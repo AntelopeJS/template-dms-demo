@@ -1,0 +1,151 @@
+import assert from "node:assert";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
+import { afterEach, describe, it, mock } from "node:test";
+import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
+import { GetMetadata } from "@antelopejs/interface-core";
+import { DataAPIMeta } from "@antelopejs/interface-data-api/metadata";
+import { TableViewMeta } from "@antelopejs/interface-dms/base/table-view";
+import { Customer, CustomerModel } from "../crm/database";
+import { HelioSettings, HelioSettingsModel } from "../settings/database";
+import { buildDefaultSettings } from "../settings/defaults";
+import { settingsId } from "../settings/types";
+import { isObject } from "../shared/json";
+import { storeRows } from "../shared/stored-rows.test-helper";
+import { invoiceController } from "./controller";
+import { Invoice, InvoiceModel } from "./database";
+import { invoicesTable } from "./table";
+
+const rawRequest = new IncomingMessage(new Socket());
+const request: RequestContext = {
+  rawRequest,
+  rawResponse: new ServerResponse(rawRequest),
+  url: new URL("http://localhost/api/helio/invoices/new"),
+  routeParameters: {},
+  response: new HTTPResult(),
+};
+
+assert.ok(invoicesTable);
+const { controllerGuards: guards } = GetMetadata(
+  invoiceController,
+  TableViewMeta,
+);
+
+const add = async (body: Partial<Invoice>) => guards?.new?.(request, { body });
+
+const edit = async (current: Partial<Invoice>, body: Partial<Invoice>) =>
+  guards?.edit?.(request, { id: "i1", body, current });
+
+/** The invoices already stored; their customer "c1" is a business. */
+function storeInvoices(...invoices: Partial<Invoice>[]) {
+  storeRows(HelioSettingsModel, []);
+  storeRows(CustomerModel, [
+    Object.assign(new Customer(), { _id: "c1", kind: "business" }),
+  ]);
+  storeRows(
+    InvoiceModel,
+    invoices.map((invoice, index) =>
+      Object.assign(new Invoice(), { _id: `i${index + 1}` }, invoice),
+    ),
+  );
+}
+
+afterEach(() => mock.restoreAll());
+
+void describe("a new invoice", () => {
+  void it("gets the number, due date and VAT rate its row leaves empty", async () => {
+    storeInvoices({ number: "F-2026-0041" });
+    const body = { customer: "c1", issuedAt: new Date("2026-06-01T10:00:00Z") };
+    await add(body);
+    assert.deepStrictEqual(body, {
+      customer: "c1",
+      issuedAt: new Date("2026-06-01T10:00:00Z"),
+      number: "F-2026-0042",
+      dueAt: new Date("2026-07-01T10:00:00Z"),
+      vatRate: 0.21,
+    });
+  });
+
+  void it("takes a number of its own when several are created at once", async () => {
+    storeInvoices({ number: "F-2025-0007" });
+    const bodies = Array.from({ length: 3 }, () => ({
+      number: "",
+      issuedAt: new Date("2025-06-01T10:00:00Z"),
+    }));
+    await Promise.all(bodies.map(add));
+    assert.deepStrictEqual(bodies.map(({ number }) => number).sort(), [
+      "F-2025-0008",
+      "F-2025-0009",
+      "F-2025-0010",
+    ]);
+  });
+
+  void it("compares its number without the spaces around it", async () => {
+    storeInvoices({ number: "F-2024-0001" });
+    await assert.rejects(add({ number: " F-2024-0001 " }), { status: 400 });
+    const blank = { number: "   ", issuedAt: new Date("2024-06-01T10:00:00Z") };
+    await add(blank);
+    assert.strictEqual(blank.number, "F-2024-0002");
+  });
+
+  void it("accepts the number the longest pattern of the settings writes", async () => {
+    storeInvoices();
+    const invoiceNumberPattern = `${"H".repeat(32)}{SEQ:10}`;
+    storeRows(HelioSettingsModel, [
+      Object.assign(new HelioSettings(), buildDefaultSettings("default"), {
+        _id: settingsId("default"),
+        invoiceNumberPattern,
+      }),
+    ]);
+    const body: Partial<Invoice> = {};
+    await add(body);
+    assert.strictEqual(body.number, `${"H".repeat(32)}0000000001`);
+    const { validator } = GetMetadata(invoiceController, DataAPIMeta).fields
+      .number;
+    assert.deepStrictEqual(await validator?.(body.number), {
+      success: true,
+      data: body.number,
+    });
+  });
+
+  void it("is refused to a business at the rate of a home renovation", async () => {
+    storeInvoices();
+    const reduced = { customer: "c1", vatRate: 0.06 };
+    await assert.rejects(add(reduced), { status: 400 });
+    await assert.rejects(edit({ customer: "c1" }, { vatRate: 0.06 }), {
+      status: 400,
+    });
+  });
+});
+
+void describe("an issued invoice", () => {
+  void it("never becomes a draft again", async () => {
+    storeInvoices();
+    for (const status of ["sent", "overdue"] as const)
+      await assert.rejects(edit({ status }, { status: "draft" }), {
+        status: 400,
+      });
+    await assert.doesNotReject(edit({ status: "draft" }, { status: "draft" }));
+  });
+
+  void it("is never deleted, unlike a draft once archived", () => {
+    const { controllerRowActionRules: rules } = GetMetadata(
+      invoiceController,
+      TableViewMeta,
+    );
+    const { delete: remove, archive } = rules ?? {};
+    assert.ok(isObject(remove) && isObject(archive));
+    assert.deepStrictEqual(remove.rule, {
+      and: [
+        { field: "isArchived", equals: true },
+        { field: "status", equals: "draft" },
+      ],
+    });
+    assert.deepStrictEqual(archive.rule, {
+      and: [
+        { field: "isArchived", notEquals: true },
+        { field: "status", in: ["draft", "paid", "cancelled"] },
+      ],
+    });
+  });
+});

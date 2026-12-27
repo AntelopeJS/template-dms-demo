@@ -15,6 +15,10 @@ const COLLECTED_WINDOW_DAYS = 30;
 const DSO_WINDOW_DAYS = 90;
 const NOT_BILLED: readonly string[] = ["draft", "cancelled"];
 
+/** Whether an invoice asks its customer for money: a draft does not yet, a cancelled one no longer. */
+export const isBilled = ({ status }: Pick<Invoice, "status">): boolean =>
+  !NOT_BILLED.includes(status);
+
 /** Where the cells lead: tabs and views of the invoice table. */
 export interface KpiLinks {
   overdue: string;
@@ -110,9 +114,7 @@ function collectedCell(invoices: Invoice[], to: string): StatGroupItem {
 function dsoCell(invoices: Invoice[]): StatGroupItem {
   const since = helioNow() - DSO_WINDOW_DAYS * DAY_MS;
   const billed = invoices.filter(
-    (invoice) =>
-      !NOT_BILLED.includes(invoice.status) &&
-      invoice.issuedAt.getTime() >= since,
+    (invoice) => isBilled(invoice) && invoice.issuedAt.getTime() >= since,
   );
   const receivable = sum(
     invoices.filter((invoice) => ["sent", "overdue"].includes(invoice.status)),

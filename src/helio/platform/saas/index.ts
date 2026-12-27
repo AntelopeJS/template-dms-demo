@@ -4,7 +4,7 @@ import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import { Hook, RegisterHook } from "@antelopejs/interface-dms/hooks";
 import { writeDefaultBilling } from "./default-billing";
 import { attachHqPlan, nameDefaultWorkspace } from "./default-workspace";
-import { registerOwnerLink } from "./owner";
+import { linkAllWorkspaces, registerOwnerLink } from "./owner";
 import { readGrantablePermissions } from "./permissions";
 import { upkeepWorkspace } from "./upkeep";
 import { grantNewPermissions, writeCatalogue } from "./write-catalogue";
@@ -25,8 +25,9 @@ const MS_PER_DAY = 86_400_000;
  * so Modules > SaaS reads like a live business. Run it once, when the DMS
  * provisions its default tenant.
  *
- * The installer workspaces have no owner yet: the onboarding comes after, and
- * its `MEMBER_ADDED` hands them over (owner.ts). The HQ plan is attached
+ * The installer workspaces have no owner yet on a first start: the onboarding
+ * comes after, and its `MEMBER_ADDED` hands them over (owner.ts). A provisioning
+ * tried again after the onboarding hands them over itself. The HQ plan is attached
  * before the catalogue's plans are written, so dms-saas never attaches its
  * default plan to the default workspace instead.
  */
@@ -45,21 +46,25 @@ export async function provisionSaasShowcase(): Promise<void> {
   }
   await writeDefaultBilling(now);
   await RecomputeTenantBillingState(DEFAULT_TENANT_ID);
+  await linkAllWorkspaces();
   Logging.Info(
     `${LOG_PREFIX} ${WORKSPACES.length} installer workspace(s) seeded`,
   );
 }
 
 /**
- * The demo clock: moves the installer workspaces' dates on, and adds to the
- * plans the pages a Helio domain registered since the last boot. A failure is
- * logged, never thrown: the showcase must not keep the DMS from serving.
+ * The demo clock: moves the installer workspaces' dates on, writes the invoices
+ * Helio SRL got since the last boot, and adds to the plans the pages a Helio
+ * domain registered since. A failure is logged, never thrown: the showcase must
+ * not keep the DMS from serving.
  */
 async function upkeepShowcase(): Promise<void> {
   try {
     await grantNewPermissions(await readGrantablePermissions());
     const now = new Date(helioNow());
     for (const workspace of WORKSPACES) await upkeepWorkspace(workspace, now);
+    await writeDefaultBilling(now);
+    await linkAllWorkspaces();
   } catch (error) {
     Logging.Error(`${LOG_PREFIX} upkeep failed`, error);
   }

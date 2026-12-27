@@ -101,18 +101,27 @@ function toInvoiceRow(
 }
 
 /**
- * Settles the invoices left open by an earlier boot: in dunning, only the
- * latest period's invoice stays unpaid.
+ * Brings the invoices left open by an earlier boot up to `now`: in dunning, only
+ * the latest period's invoice stays unpaid, and its card is still to be tried
+ * again.
  */
-async function settleOlderOpenInvoices(
+async function refreshOpenInvoices(
   workspace: SeedWorkspace,
   latestId: string,
+  now: Date,
 ): Promise<void> {
   const model = GetModel(InvoiceModel, workspace.id);
   const open = await model.findOpenIssuedBefore(new Date(helioNow()));
   for (const invoice of open) {
-    if (invoice._id === latestId || !invoice._id.startsWith(workspace.id))
+    if (!invoice._id.startsWith(workspace.id)) continue;
+    if (invoice._id === latestId) {
+      const retryAt = invoice.nextPaymentAttemptAt;
+      if (!retryAt || new Date(retryAt) <= now)
+        await model.update(latestId, {
+          nextPaymentAttemptAt: addDays(now, NEXT_RETRY_DAYS),
+        });
       continue;
+    }
     await model.update(invoice._id, {
       status: PAID_STATUS,
       amountPaid: invoice.total,
@@ -145,5 +154,5 @@ export async function writeInvoices(
     workspace.id,
   );
   if (isDunning)
-    await settleOlderOpenInvoices(workspace, invoiceIdOf(workspace, latest));
+    await refreshOpenInvoices(workspace, invoiceIdOf(workspace, latest), now);
 }

@@ -1,3 +1,4 @@
+import { HTTPResult } from "@antelopejs/interface-api";
 import type { Action } from "@antelopejs/interface-dms/component";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import {
@@ -8,6 +9,7 @@ import {
 } from "@antelopejs/interface-dms/base/table-view";
 import type { CustomRowAction } from "@antelopejs/interface-dms/base/types/row-action";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
+import { assertVatRate } from "../sales/vat-rate";
 import { logInvoicePaid } from "./actions";
 import {
   INVOICE_STATUSES,
@@ -15,7 +17,11 @@ import {
   type InvoiceRow,
   PAYMENT_METHODS,
 } from "./controller";
-import { assertUniqueNumber } from "./numbering";
+import {
+  assertUniqueNumber,
+  fillInvoiceDefaults,
+  trimNumber,
+} from "./numbering";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /** URL of the Invoices page, under which its own routes are served. */
@@ -120,7 +126,7 @@ const markPaidAction: CustomRowAction<InvoiceRow> = {
 
 /**
  * A credit note cancels an issued invoice: nothing left to pay, the number
- * stays used, and the invoice can then be archived or deleted.
+ * stays used, and the invoice can then be archived.
  */
 const cancelAction: CustomRowAction<InvoiceRow> = {
   id: "cancel",
@@ -254,13 +260,13 @@ const NOT_ARCHIVED = { field: "isArchived", notEquals: true } as const;
 /**
  * The invoice list of the Invoices page: status tabs, saved views, footer
  * totals, and row rules that follow accounting practice. An issued invoice is
- * never deleted (a credit note corrects it, so only a draft or a cancelled
- * invoice may go), a paid or cancelled one is never edited, and only settled
- * invoices are archived. A `?customer=<id>` query parameter, set from the
- * customers page, narrows the list and shows as a chip. A copy would carry
- * the original's number, so rows are not duplicated and a new invoice starts
- * blank; the quick view already shows an invoice, so no bottom sheet comes
- * besides it. The guards keep numbers unique, and an invoice marked paid from
+ * never deleted nor made a draft again (a credit note corrects it), a paid or
+ * cancelled one is never edited, and an invoice still to be paid is never
+ * archived. A draft goes once archived, as archive mode asks. A
+ * `?customer=<id>` query parameter, set from the customers page, narrows the
+ * list and shows as a chip. A copy would carry the original's number, so rows
+ * are not duplicated and a new invoice starts blank; the quick view already
+ * shows an invoice, so no bottom sheet comes besides it. The guards keep numbers unique, and an invoice marked paid from
  * its form reaches the activity feed, as one paid through the "Mark as paid"
  * action does.
  */
@@ -349,14 +355,12 @@ export const invoicesTable = TableView(invoiceController, {
     },
     delete: {
       isEnabled: true,
-      rule: { field: "status", in: ["draft", "cancelled"] },
+      rule: { field: "status", equals: "draft" },
       successMessage: "$helio.finance.invoices.deleted",
     },
     archive: {
       isEnabled: true,
-      rule: {
-        and: [NOT_ARCHIVED, { field: "status", in: ["paid", "cancelled"] }],
-      },
+      rule: { field: "status", in: ["draft", "paid", "cancelled"] },
     },
     restore: true,
     custom: [
@@ -369,12 +373,23 @@ export const invoicesTable = TableView(invoiceController, {
   },
   guards: {
     new: async (ctx, { body }) => {
-      await assertUniqueNumber(getRequestTenantId(ctx), body.number);
-    },
-    edit: async (ctx, { id, body }) => {
       const tenantId = getRequestTenantId(ctx);
-      if (body.number !== undefined)
-        await assertUniqueNumber(tenantId, body.number, id);
+      await fillInvoiceDefaults(tenantId, body);
+      await assertUniqueNumber(tenantId, body.number);
+      await assertVatRate(tenantId, body.customer, body.vatRate);
+    },
+    edit: async (ctx, { id, body, current }) => {
+      const tenantId = getRequestTenantId(ctx);
+      trimNumber(body);
+      await assertUniqueNumber(tenantId, body.number, id);
+      const row = { ...current, ...body };
+      if (row.status === "draft" && current.status !== "draft") {
+        throw new HTTPResult(400, {
+          message: "$helio.finance.invoices.errors.alreadyIssued",
+          field: "status",
+        });
+      }
+      await assertVatRate(tenantId, row.customer, row.vatRate);
       return body.status === "paid"
         ? () => logInvoicePaid(tenantId, id)
         : undefined;

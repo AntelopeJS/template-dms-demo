@@ -15,10 +15,11 @@ export function addDays(from: Date, days: number): Date {
   return new Date(from.getTime() + days * MS_PER_DAY);
 }
 
-/** The date `months` calendar months after `from`, same day and time. */
+/** The date `months` calendar months after `from`, same day and time, or the last day of a month too short to have that day. */
 export function addMonths(from: Date, months: number): Date {
   const date = new Date(from.getTime());
   date.setMonth(date.getMonth() + months);
+  if (date.getDate() !== from.getDate()) date.setDate(0);
   return date;
 }
 
