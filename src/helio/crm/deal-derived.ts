@@ -113,46 +113,25 @@ function stageProbability(
 }
 
 /**
- * The pipeline table's new guard result: a deal created past the first stage
- * with the form's default probability takes its stage's, and a deal created
- * without a last activity starts with its creation (it would otherwise read
- * as stalled, an empty date being older than any). A guard does not know
- * the new row's id: the row is found by what was sent, then the derived
- * fields of every deal follow (a few hundred rows at most).
+ * The pipeline table's new guard: a deal takes its stage's probability unless
+ * the form set one of its own. Once written, a deal created without a last
+ * activity starts with its creation (it would otherwise read as stalled, an
+ * empty date being older than any), and the derived fields follow.
  */
 export function afterDealNew(
   tenantId: string,
   body: Partial<DealRow>,
-): AfterWrite {
+): AfterWrite<[created: Pick<Partial<DealRow>, "_id" | "lastActivityAt">]> {
   const sent = body.probability ?? DEFAULT_PROBABILITY;
-  const probability = body.stage
+  const ofStage = body.stage
     ? stageProbability(body.stage, sent, DEFAULT_PROBABILITY)
     : undefined;
-  const newProbability =
-    probability !== undefined && probability !== sent ? probability : undefined;
-  return async () => {
-    if (newProbability !== undefined || !body.lastActivityAt) {
-      const model = GetModel(DealModel, tenantId);
-      const created = (await model.getAll()).filter(
-        (deal) =>
-          deal.title === body.title &&
-          deal.customer === body.customer &&
-          deal.stage === body.stage,
-      );
-      const now = new Date(helioNow());
-      const updates = created.map((deal) => {
-        const changes: Partial<Deal> = {};
-        if (newProbability !== undefined && deal.probability === sent) {
-          changes.probability = newProbability;
-        }
-        if (!deal.lastActivityAt) changes.lastActivityAt = now;
-        return { id: deal._id, changes };
+  body.probability = ofStage ?? sent;
+  return async ({ _id, lastActivityAt }) => {
+    if (_id && !lastActivityAt) {
+      await GetModel(DealModel, tenantId).update(_id, {
+        lastActivityAt: new Date(helioNow()),
       });
-      await Promise.all(
-        updates
-          .filter(({ changes }) => Object.keys(changes).length > 0)
-          .map(({ id, changes }) => model.update(id, changes)),
-      );
     }
     await syncDerivedFields(tenantId);
   };
