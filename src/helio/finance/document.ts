@@ -183,7 +183,9 @@ function linesBlock(data: DocumentData, texts: DocumentTexts): string {
   const paid =
     invoice.status === "paid"
       ? invoice.total
-      : invoice.total - invoice.amountDue;
+      : invoice.status === "cancelled"
+        ? 0
+        : invoice.total - invoice.amountDue;
   const totals: Array<[string, number, string?]> = [
     [texts.amountExcl, invoice.amountExcl],
     [vatLabel, invoice.vatAmount],

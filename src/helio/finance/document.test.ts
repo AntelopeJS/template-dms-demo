@@ -131,3 +131,14 @@ void describe("the structured reference of an invoice", () => {
     );
   });
 });
+
+void describe("the totals of an invoice document", () => {
+  const totalsOf = (changes: Partial<Invoice>): string =>
+    print({ invoice: Object.assign(new Invoice(), invoice, changes) });
+
+  void it("say nothing was paid on a cancelled invoice", () => {
+    const cancelled = totalsOf({ status: "cancelled", amountDue: 0 });
+    assert.doesNotMatch(cancelled, /Already paid/);
+    assert.match(totalsOf({ amountDue: 100 }), /Already paid/);
+  });
+});
