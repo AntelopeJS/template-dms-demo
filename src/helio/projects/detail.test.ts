@@ -5,7 +5,7 @@ import { Invoice, InvoiceModel, type InvoiceStatus } from "../finance/database";
 import { helioNow } from "../shared/clock";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import { Customer } from "../crm/database";
-import { projectActivity } from "./detail-activity";
+import { countActivity, projectActivity } from "./detail-activity";
 import { invoiceTotals, loadInvoices, type ProjectBundle } from "./detail-data";
 import { customerContact, invoicingMeter } from "./detail-facts";
 import { Project, type ProjectStatus } from "./database";
@@ -105,10 +105,9 @@ void describe("the history of a project page", () => {
       plannedEnd: inDays(start + 2),
     });
     moved.status = status;
-    const { items } = await projectActivity(
-      TENANT,
-      bundleOf({ project: moved }),
-    );
+    const bundle = bundleOf({ project: moved });
+    const { items } = await projectActivity(TENANT, bundle);
+    assert.strictEqual(await countActivity(TENANT, bundle), items.length);
     return items.map(({ id, date }) => [id, date]);
   };
 
