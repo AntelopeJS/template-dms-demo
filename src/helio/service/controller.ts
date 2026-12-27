@@ -46,7 +46,7 @@ import {
   type TicketPriority,
   type TicketStatus,
 } from "./database";
-import { NUMBER_MAX_LENGTH, withTicketNumber } from "./numbering";
+import { announcingTicket, NUMBER_MAX_LENGTH } from "./numbering";
 import { BUILT_IN_LEVELS, type ServiceLevels, slaDueAt } from "./sla";
 import {
   SERVICE_TOPIC,
@@ -68,7 +68,7 @@ const day = (date: Date) =>
 
 /**
  * The tickets' data controller: the generated routes of the desk table, the
- * `new` route with the ticket number filled in, and the bulk routes of the
+ * `new` route announcing the ticket it created, and the bulk routes of the
  * selection bar. It is not exported on purpose: emitting a .d.ts for this class
  * would require naming types from the nested `@antelopejs/interface-core`
  * copies (TS2742); `ticketController` is exported instead.
@@ -76,7 +76,7 @@ const day = (date: Date) =>
 @RegisterDataController()
 class ticketDataAPI extends DataController(
   Ticket,
-  { ...TableViewRoutes.All, new: withTicketNumber(TableViewRoutes.New) },
+  { ...TableViewRoutes.All, new: announcingTicket(TableViewRoutes.New) },
   Controller("/api/helio/tickets"),
 ) {
   @ModelReference()
