@@ -5,7 +5,7 @@ import { TeamMemberModel } from "../team/database";
 import { HelioSettings, HelioSettingsModel } from "./database";
 import { buildDefaultSettings } from "./defaults";
 import { PageHelioSettings } from "./page";
-import { rotateApiKey, saveSettings } from "./store";
+import { resetSettings, rotateApiKey, saveSettings } from "./store";
 
 const TENANT = "default";
 
@@ -43,5 +43,23 @@ void describe("two writes of the settings at once", () => {
       save({ smtpPort: 2525 }),
     ]);
     assert.strictEqual(row.apiKey, value);
+  });
+});
+
+void describe("a reset of the settings", () => {
+  void it("clears the two uploads and keeps the credentials", async () => {
+    const row = openSettings({
+      signature: { path: "signature.png" },
+      termsDocument: { path: "terms.pdf" },
+      apiKey: "hk_live_kept",
+      smtpPassword: "kept",
+      travelRadiusKm: 5,
+    });
+    await resetSettings(TENANT);
+    assert.deepStrictEqual(
+      [row.signature, row.termsDocument, row.apiKey, row.smtpPassword],
+      [null, null, "hk_live_kept", "kept"],
+    );
+    assert.strictEqual(row.travelRadiusKm, 80);
   });
 });

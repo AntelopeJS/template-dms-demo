@@ -106,6 +106,8 @@ function companyDefaults(): CompanySettings {
     website: "https://helio.example",
     brandColor: "#EA580C",
     logo: null,
+    signature: null,
+    termsDocument: null,
     tagline: {
       en: "Solar energy, installed and looked after by your neighbours.",
       fr: "L'énergie solaire, installée et suivie par vos voisins.",

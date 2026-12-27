@@ -44,6 +44,9 @@ export interface CompanySettings {
   website: string | null;
   brandColor: string;
   logo: string | null;
+  /** The uploads, stored as they are answered; null without one. */
+  signature?: unknown;
+  termsDocument?: unknown;
   tagline: Record<string, string>;
 }
 
