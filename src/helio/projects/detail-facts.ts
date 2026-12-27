@@ -172,10 +172,12 @@ export function customerContact(bundle: ProjectBundle): KeyValueListItem[] {
     {
       id: "phone",
       label: "$helio.projects.detail.contact.phone",
-      value: customer.phone,
-      type: "link",
-      to: `tel:${customer.phone.replace(/\s+/g, "")}`,
-      copyValue: customer.phone,
+      value: customer.phone ?? null,
+      ...(customer.phone && {
+        type: "link",
+        to: `tel:${customer.phone.replace(/\s+/g, "")}`,
+        copyValue: customer.phone,
+      }),
     },
     {
       id: "email",

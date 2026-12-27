@@ -38,7 +38,8 @@ export class Customer extends Table {
   @Field("string") declare vatNumber?: string | null;
   @Field("string") declare contactName: string;
   @Field("string") declare email: string;
-  @Field("string") declare phone: string;
+  /** Optional on the form, and null once cleared. */
+  @Field("string") declare phone?: string | null;
   @Field("any") declare address: DefaultDataTypes.Address;
   @Field(["string"]) declare segments: string[];
   @Index() @Field("string") declare source: LeadSource;

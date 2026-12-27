@@ -3,8 +3,10 @@ import { afterEach, describe, it, mock } from "node:test";
 import { Activity, ActivityModel } from "../dashboard/database";
 import { helioNow } from "../shared/clock";
 import { storeRows } from "../shared/stored-rows.test-helper";
+import { Customer } from "../crm/database";
 import { projectActivity } from "./detail-activity";
 import type { ProjectBundle } from "./detail-data";
+import { customerContact } from "./detail-facts";
 import { Project, type ProjectStatus } from "./database";
 
 const TENANT = "default";
@@ -28,6 +30,20 @@ const bundleOf = (changes: Partial<ProjectBundle>): ProjectBundle => ({
 });
 
 afterEach(() => mock.restoreAll());
+
+void describe("the contact of a project page", () => {
+  void it("shows a customer without a phone", () => {
+    const customer = Object.assign(new Customer(), {
+      contactName: "Marie",
+      email: "marie@example.com",
+      phone: null,
+    });
+    const phone = customerContact(bundleOf({ customer })).find(
+      ({ id }) => id === "phone",
+    );
+    assert.deepStrictEqual([phone?.value, phone?.to], [null, undefined]);
+  });
+});
 
 void describe("the history of a project page", () => {
   const DAY_MS = 24 * 60 * 60 * 1000;
