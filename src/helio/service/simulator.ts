@@ -251,9 +251,13 @@ async function openSimulatedTicket(
   fireTicketOpened(tenantId, ticket);
 }
 
-/** One tick of every live workspace, one after the other: a failing one is logged and the next still runs. */
-async function simulateDesks(): Promise<void> {
+/**
+ * One tick of every live workspace, one after the other: a failing one is logged
+ * and the next still runs. Once the run of `token` stops, no other one starts.
+ */
+async function simulateDesks(token: symbol): Promise<void> {
   for (const tenantId of liveWorkspaces()) {
+    if (globalThis.helioServiceSimulator?.token !== token) return;
     try {
       await simulateTicket(tenantId);
     } catch (error) {
@@ -282,7 +286,7 @@ function schedule(token: symbol, delay: number): void {
   const state = globalThis.helioServiceSimulator;
   if (state?.token !== token) return;
   state.timer = setTimeout(() => {
-    void simulateDesks().finally(() =>
+    void simulateDesks(token).finally(() =>
       schedule(token, INTERVAL_MS + (Math.random() * 2 - 1) * JITTER_MS),
     );
   }, delay);

@@ -93,14 +93,17 @@ async function runRound(tenantId: string): Promise<void> {
 /**
  * One round of every live workspace, one after the other. A failing one is
  * logged and the next still runs; a round still running skips the next tick.
+ * Once the simulator stops, no other workspace starts its round.
  */
 async function runRounds(): Promise<void> {
   if (isRunning) return;
   isRunning = true;
+  const { timer } = state;
   const live = liveWorkspaces();
   for (const tenantId of reports.keys())
     if (!live.includes(tenantId)) reports.delete(tenantId);
   for (const tenantId of live) {
+    if (state.timer !== timer) break;
     try {
       await runRound(tenantId);
     } catch (error) {
