@@ -50,7 +50,7 @@ const daysAgo = (days: number) => new Date(helioNow() - days * DAY_MS);
 const quoteOf = (_id: string, deal?: string) =>
   Object.assign(new Quote(), { _id, number: _id, customer: "cust-1", deal });
 
-afterEach(() => mock.restoreAll());
+afterEach(() => mock.reset());
 
 void describe("the kick-off of a signed quote", () => {
   void it("says it reached a deal only when the quote has one", async () => {
@@ -77,5 +77,20 @@ void describe("the reminder of the overdue invoices", () => {
     assert.strictEqual(reminded, 1);
     assert.strictEqual(invoice.status, "overdue");
     assert.strictEqual(invoice.reminderCount, 1);
+  });
+
+  void it("counts the days since the last one on the calendar", async () => {
+    mock.timers.enable({
+      apis: ["Date"],
+      now: new Date("2026-06-15T06:00:00Z"),
+    });
+    const invoice = storeInvoice({
+      status: "overdue",
+      dueAt: new Date("2026-05-20T12:00:00Z"),
+      remindedAt: new Date("2026-06-08T06:00:01Z"),
+      reminderCount: 1,
+    });
+    await remindOverdue.execute({ minDaysBetween: 7 }, run);
+    assert.strictEqual(invoice.reminderCount, 2);
   });
 });

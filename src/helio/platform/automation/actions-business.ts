@@ -46,7 +46,7 @@ interface ReminderInput {
  * Settings page (Finance › Collections): its next step once the invoice is
  * late by that step's days, nothing once every step was sent. Without a
  * schedule, an e-mail once it is `minDaysOverdue` late. Never two reminders
- * within `minDaysBetween` days.
+ * within `minDaysBetween` calendar days.
  */
 function dueReminder(
   invoice: Invoice,
@@ -55,7 +55,7 @@ function dueReminder(
 ): Pick<ReminderStep, "channel"> | undefined {
   if (invoice.status !== "overdue") return undefined;
   const sinceLast = invoice.remindedAt
-    ? (helioNow() - invoice.remindedAt.getTime()) / DAY_MS
+    ? daysLate(invoice.remindedAt)
     : Number.POSITIVE_INFINITY;
   if (sinceLast < (input.minDaysBetween ?? 7)) return undefined;
   const late = daysLate(invoice.dueAt);
