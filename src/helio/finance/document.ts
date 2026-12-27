@@ -8,6 +8,7 @@ import { type CompanyIdentity, companyIdentity } from "../settings/company";
 import { currentSettings } from "../settings/current";
 import { DEFAULT_BRAND_COLOR } from "../settings/defaults";
 import { toEuros } from "../shared/money";
+import { OFFICE_TIME_ZONE } from "../shared/office-time";
 import type { InvoicingSettings } from "../settings/types";
 import { type DocumentTexts, documentTexts } from "./document-texts";
 
@@ -119,7 +120,10 @@ function formatters(texts: DocumentTexts) {
     style: "currency",
     currency: "EUR",
   });
-  const date = new Intl.DateTimeFormat(texts.locale, { dateStyle: "long" });
+  const date = new Intl.DateTimeFormat(texts.locale, {
+    dateStyle: "long",
+    timeZone: OFFICE_TIME_ZONE,
+  });
   const percent = new Intl.NumberFormat(texts.locale, {
     maximumFractionDigits: 2,
   });

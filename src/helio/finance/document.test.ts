@@ -2,8 +2,10 @@ import assert from "node:assert";
 import { describe, it } from "node:test";
 import { companyIdentity } from "../settings/company";
 import { buildDefaultSettings } from "../settings/defaults";
+import { nextNumber } from "../settings/number-pattern";
 import { Invoice } from "./database";
 import { renderInvoiceDocument, structuredReference } from "./document";
+import { daysLate } from "./due";
 
 const settings = buildDefaultSettings("default");
 const invoice = Object.assign(new Invoice(), {
@@ -145,5 +147,24 @@ void describe("the totals of an invoice document", () => {
   void it("name the VAT rate as it is, decimals included", () => {
     assert.match(totalsOf({ vatRate: 0.055 }), /VAT 5\.5 %/);
     assert.match(totalsOf({ vatRate: 0.21 }), /VAT 21 %/);
+  });
+});
+
+void describe("the days of an invoice, on a server in any time zone", () => {
+  const NEW_YEAR = new Date("2026-12-31T23:30:00Z");
+
+  void it("are those of the office", () => {
+    const issued = Object.assign(new Invoice(), invoice, {
+      issuedAt: NEW_YEAR,
+    });
+    assert.match(print({ invoice: issued }), /1 January 2027/);
+    assert.strictEqual(
+      nextNumber("F-{YYYY}-{MM}-{SEQ:2}", NEW_YEAR, [], ""),
+      "F-2027-01-01",
+    );
+    assert.strictEqual(
+      daysLate(new Date("2026-12-31T12:00:00Z"), NEW_YEAR.getTime()),
+      1,
+    );
   });
 });

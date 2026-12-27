@@ -1,3 +1,5 @@
+import { localTime } from "../shared/office-time";
+
 const TOKEN = /\{([A-Z]+)(?::(\d+))?\}/g;
 const DEFAULT_WIDTH = 4;
 const MAX_WIDTH = 10;
@@ -52,9 +54,10 @@ export function isNumberPattern(pattern: string): boolean {
 }
 
 function dateToken(token: "YYYY" | "YY" | "MM", date: Date): string {
-  if (token === "YYYY") return String(date.getFullYear());
-  if (token === "YY") return String(date.getFullYear() % 100).padStart(2, "0");
-  return String(date.getMonth() + 1).padStart(2, "0");
+  const { year, month } = localTime(date.getTime());
+  if (token === "YYYY") return String(year);
+  if (token === "YY") return String(year % 100).padStart(2, "0");
+  return String(month).padStart(2, "0");
 }
 
 const escapeRegExp = (text: string) =>
@@ -63,9 +66,9 @@ const escapeRegExp = (text: string) =>
 /**
  * The number after the highest one of `used` that `pattern` writes for
  * `date`. A pattern of the Settings page (Invoicing › Numbering) is literal text
- * and tokens between braces: {YYYY}, {YY} and {MM} write the issue date and
- * {SEQ:n} the sequence on n digits (4 without a width). The sequence follows on
- * from the highest one already used for the same date tokens, so
+ * and tokens between braces: {YYYY}, {YY} and {MM} write the issue date in the
+ * office's calendar and {SEQ:n} the sequence on n digits (4 without a width).
+ * The sequence follows on from the highest one already used for the same date tokens, so
  * "F-{YYYY}-{SEQ:4}" starts again at F-2027-0001 on the first invoice of 2027.
  * A pattern that cannot number (see isNumberPattern) falls back to
  * `fallback`, so a document is never left without a number.
