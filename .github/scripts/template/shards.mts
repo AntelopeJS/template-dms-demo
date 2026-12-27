@@ -1,26 +1,26 @@
 /**
- * Seconds each journey took on `blacksmith-2vcpu-ubuntu-2404`, keyed `<feature> › <id>`: run 46075268041. The first
+ * Median seconds each journey took on `ubuntu-latest`, keyed `<feature> › <id>`: runs 52138211877 to 52138246232. The first
  * journey of a process also paid for the scaffold and the PostgreSQL container. A journey missing here fails to register.
  */
 export const JOURNEY_SECONDS = {
-  "deploy › frontend-image": 134,
-  "project › database-mapping": 101,
-  "backend › workspace-isolation": 72,
-  "backend › restart": 68,
-  "backend › helio-data": 56,
-  "backend › member-rules": 80,
-  "deploy › production-env": 49,
-  "tooling › lint-rejects": 49,
-  "frontend › dashboard-dev": 42,
-  "backend › home-page": 37,
-  "smoke › scaffold-checks": 35,
-  "frontend › frontend-checks": 29,
-  "deploy › locked-build": 28,
-  "frontend › frontend-verify": 23,
-  "project › onboarding": 22,
-  "smoke › scaffold-dev": 21,
-  "git › gitignore": 20,
-  "docs › docs-claims": 15,
+  "deploy › frontend-image": 214,
+  "project › database-mapping": 153,
+  "tooling › lint-rejects": 130,
+  "backend › member-rules": 126,
+  "backend › workspace-isolation": 116,
+  "backend › restart": 110,
+  "deploy › production-env": 105,
+  "backend › helio-data": 91,
+  "smoke › scaffold-checks": 88,
+  "frontend › dashboard-dev": 87,
+  "backend › home-page": 73,
+  "frontend › frontend-checks": 63,
+  "frontend › frontend-verify": 62,
+  "deploy › locked-build": 57,
+  "project › onboarding": 54,
+  "smoke › scaffold-dev": 53,
+  "git › gitignore": 48,
+  "docs › docs-claims": 5,
 } as const satisfies Readonly<Record<string, number>>;
 
 /** A CI shard, `index` of `count`, as `ANTELOPEJS_CI_SHARD` writes it: `2/4`. */

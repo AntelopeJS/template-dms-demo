@@ -52,7 +52,7 @@ The ids and their recorded seconds are the keys of `JOURNEY_SECONDS` in `.github
 Read these jobs' results on the pull request. Rerun only the scoped command of a failing one to reproduce it.
 
 - `ci / checks` (`.github/workflows/ci.yml`, shared `ci-node.yml@v2`): `pnpm run checks` (typecheck, lint, format, knip, tests, size, ratchet, suppressions, sync) on every tier, `pnpm test` in its Test job, and `pnpm build` with the harness typecheck in the Extra jobs.
-- `ci / Extra .nvmrc 1/4` to `4/4`: every template journey, split by recorded time, on the full tier, in the merge queue and nightly. A pull request whose files all sit in subfolders or are Markdown runs the fast tier, which skips the journeys. The merge queue always runs them.
+- `ci / Extra .nvmrc 1/12` to `12/12`: every template journey, split by recorded time, on the full tier, in the merge queue and nightly. A pull request whose files all sit in subfolders or are Markdown runs the fast tier, which skips the journeys. The merge queue always runs them.
 - Windows legs: the nightly run of `ci.yml`.
 - `verdict`: fails when `ci`, `renovate-sync` or `module-locks` failed.
 - `next canary` (`.github/workflows/next-canary.yml`): nightly, the demo on every `@antelopejs` `next` preview, then the smoke journeys.
