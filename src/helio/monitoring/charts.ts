@@ -54,21 +54,21 @@ function deltaPercent(current: number, previous: number): number | undefined {
 }
 
 /**
- * One point per bucket; buckets still to come stay empty so the curve stops at
- * now.
+ * One point per bucket, read `shift` later; the ones past `end` stay empty so
+ * the curve stops there: now, or the end of a shorter comparison period.
  */
 function productionPoints(
   sites: readonly FleetSite[],
   buckets: Bucket[],
   shift: number,
-  now: number,
+  end: number,
 ): Point[] {
   return buckets.map(({ at, from, to }) => ({
     x: new Date(at).toISOString(),
     y:
-      from + shift > now
+      from + shift >= end
         ? null
-        : round1(energyKwh(sites, from + shift, to + shift, now)),
+        : round1(energyKwh(sites, from + shift, to + shift, end)),
   }));
 }
 
@@ -99,8 +99,9 @@ export function productionCard(
   const { compare } = period;
   if (!compare) return payload;
   const elapsed = Math.min(period.to, now) - period.from;
+  const compareEnd = Math.min(compare.to, now);
   const previousValue = round1(
-    energyKwh(sites, compare.from, compare.from + elapsed, now),
+    energyKwh(sites, compare.from, compare.from + elapsed, compareEnd),
   );
   return {
     ...payload,
@@ -109,7 +110,12 @@ export function productionCard(
     comparisonSeries: [
       {
         name: "$helio.monitoring.production.comparisonSeries",
-        data: productionPoints(sites, buckets, compare.from - period.from, now),
+        data: productionPoints(
+          sites,
+          buckets,
+          compare.from - period.from,
+          compareEnd,
+        ),
       },
     ],
   };
@@ -202,7 +208,12 @@ export function topProducers(
     const value = round1(energyKwh([site], period.from, period.to, now));
     const { compare } = period;
     const previous = compare
-      ? energyKwh([site], compare.from, compare.from + elapsed, now)
+      ? energyKwh(
+          [site],
+          compare.from,
+          compare.from + elapsed,
+          Math.min(compare.to, now),
+        )
       : 0;
     return {
       id: site.id,
