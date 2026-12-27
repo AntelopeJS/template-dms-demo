@@ -115,9 +115,8 @@ function logoType(page: ControllerClass): DataType {
 }
 
 /**
- * The branding fields. The logo is a media-library asset, so the same logo is
- * reused by every document; its folder is named in French like the other Helio
- * media folders (platform/media).
+ * The branding fields. The logo is a media-library asset, whose folder is named
+ * in French like the other Helio media folders (platform/media).
  */
 function brandingSection(page: ControllerClass): FormSection {
   return {
