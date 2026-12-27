@@ -40,14 +40,17 @@ function isJsonObject(value: unknown): value is JsonObject {
   return true;
 }
 
-/** The JSON object a `new` or `edit` request sent, or undefined. */
+/** The JSON object a `new` or `edit` request sent, or undefined when it sent anything else: its route then refuses the body. */
 export function readBody(raw: Buffer | string): JsonObject | undefined {
-  const text = Buffer.isBuffer(raw) ? raw.toString("utf8") : raw;
-  if (!text) return undefined;
-  const parsed: unknown = JSON.parse(text);
-  return isJsonObject(parsed)
-    ? Object.fromEntries(Object.entries(parsed))
-    : undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw.toString());
+    return isJsonObject(parsed)
+      ? Object.fromEntries(Object.entries(parsed))
+      : undefined;
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
 }
 
 /** The text a body field holds, or undefined when it holds anything else. */
