@@ -10,7 +10,7 @@ importers:
     dependencies:
       '@antelopejs/core':
         specifier: ~1.27.0
-        version: 1.27.0(mocha@12.0.3)
+        version: 1.27.1(mocha@12.0.3)
       '@antelopejs/interface-api':
         specifier: ~0.4.0
         version: 0.4.0(@antelopejs/interface-core@0.5.6)
@@ -59,10 +59,10 @@ importers:
         version: 0.13.0
       '@antelopejs/dms':
         specifier: ~0.33.0
-        version: 0.33.0(@antelopejs/core@1.27.0(mocha@12.0.3))(typescript@6.0.3)
+        version: 0.33.0(@antelopejs/core@1.27.1(mocha@12.0.3))(typescript@6.0.3)
       '@antelopejs/dms-frontend':
         specifier: ~0.15.0
-        version: 0.15.0(@antelopejs/core@1.27.0(mocha@12.0.3))
+        version: 0.15.0(@antelopejs/core@1.27.1(mocha@12.0.3))
       '@antelopejs/tooling-configs':
         specifier: ~0.13.0
         version: 0.13.0(knip@6.56.2(@clack/prompts@1.9.0))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(playwright-core@1.66.1)
@@ -101,8 +101,8 @@ packages:
     engines: {node: '>=22.12.0'}
     hasBin: true
 
-  '@antelopejs/core@1.27.0':
-    resolution: {integrity: sha512-v/BCGeGVk4XDsDC5p+rIydsVxpUuUqh1nC07ap0eAWuJFGcP1z14DAH+Cx6RYAzXKNi7jzx/Guzg08z4y9HFTA==}
+  '@antelopejs/core@1.27.1':
+    resolution: {integrity: sha512-GlpgXhcWE9LWaSZ5y93DQ/qnY3kse83CpfSo7fU51PUOxQVJMQ8Wn/6Qykl/rPanvHO5svwzdx3Jf0PpXd+seA==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -1863,7 +1863,7 @@ snapshots:
 
   '@antelopejs/agent-skills@0.13.0': {}
 
-  '@antelopejs/core@1.27.0(mocha@12.0.3)':
+  '@antelopejs/core@1.27.1(mocha@12.0.3)':
     dependencies:
       '@antelopejs/interface-core': 0.5.6
       '@clack/prompts': 1.9.0
@@ -1888,9 +1888,9 @@ snapshots:
 
   '@antelopejs/dms-eslint-plugin@0.0.7': {}
 
-  '@antelopejs/dms-frontend@0.15.0(@antelopejs/core@1.27.0(mocha@12.0.3))':
+  '@antelopejs/dms-frontend@0.15.0(@antelopejs/core@1.27.1(mocha@12.0.3))':
     dependencies:
-      '@antelopejs/core': 1.27.0(mocha@12.0.3)
+      '@antelopejs/core': 1.27.1(mocha@12.0.3)
       '@intlify/message-compiler': 11.4.29
       chokidar: 4.0.3
       commander: 13.1.0
@@ -1904,7 +1904,7 @@ snapshots:
       '@oxc-parser/binding-linux-x64-gnu': 0.160.0
       '@oxc-parser/binding-win32-x64-msvc': 0.160.0
 
-  '@antelopejs/dms@0.33.0(@antelopejs/core@1.27.0(mocha@12.0.3))(typescript@6.0.3)':
+  '@antelopejs/dms@0.33.0(@antelopejs/core@1.27.1(mocha@12.0.3))(typescript@6.0.3)':
     dependencies:
       2fa: 0.1.2
       '@antelopejs/dms-design': 0.1.1
@@ -1943,7 +1943,7 @@ snapshots:
       zip-stream: 7.0.5
       zod: 4.6.7
     optionalDependencies:
-      '@antelopejs/core': 1.27.0(mocha@12.0.3)
+      '@antelopejs/core': 1.27.1(mocha@12.0.3)
       '@antelopejs/interface-database-catalog': 0.1.2(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-dms-automation': 0.7.5(@antelopejs/interface-core@0.5.6)
       '@antelopejs/interface-redis': 0.1.0(@antelopejs/interface-core@0.5.6)
