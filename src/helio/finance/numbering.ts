@@ -1,14 +1,13 @@
 import { HTTPResult } from "@antelopejs/interface-api";
-import type { DataControllerCallback } from "@antelopejs/interface-data-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { defaultVatRate } from "../sales/vat-rate";
 import { currentSettings } from "../settings/current";
 import { DEFAULT_INVOICE_PATTERN } from "../settings/defaults";
 import { nextNumber } from "../settings/number-pattern";
-import { isBlank, textOf, withBodyDefaults } from "../shared/body-defaults";
-import { isText, type JsonValue } from "../shared/json";
+import { isBlank } from "../shared/body-defaults";
+import { isText } from "../shared/json";
 import { DAY_MS } from "../shared/seed";
-import { InvoiceModel } from "./database";
+import { type Invoice, InvoiceModel } from "./database";
 import { helioNow } from "../shared/clock";
 
 const HTTP_BAD_REQUEST = 400;
@@ -33,38 +32,35 @@ export async function nextInvoiceNumber(
   );
 }
 
-function issueDate(value: JsonValue | undefined): Date {
-  const date = isText(value) ? new Date(value) : new Date(helioNow());
+/** The issue date a request body holds, as text until the route parses it; today when it holds none. */
+function issueDate(value: Date | string | null | undefined): Date {
+  const date = new Date(value ?? helioNow());
   return Number.isNaN(date.getTime()) ? new Date(helioNow()) : date;
 }
 
+/** The fields of a new invoice that `fillInvoiceDefaults` reads or fills. */
+type InvoiceBody = Partial<
+  Pick<Invoice, "number" | "customer" | "issuedAt" | "dueAt" | "vatRate">
+>;
+
 /**
- * The `new` route with what the body leaves empty filled in: the number,
- * the due date (the issue date plus the payment terms) and the VAT rate.
- * Two invoices created in the same instant could draw the same number: the
- * second is then refused by the unique-number check, a real ledger would
- * use an atomic counter.
+ * Fills in what the body of a new invoice leaves empty: the number, the due
+ * date (the issue date plus the payment terms) and the VAT rate. The table's
+ * `new` guard runs it, for an invoice typed in as for each row of an imported
+ * file.
  */
-export function withInvoiceDefaults(
-  route: DataControllerCallback,
-): DataControllerCallback {
-  return withBodyDefaults(route, async (body, tenantId) => {
-    const settings = await currentSettings(tenantId);
-    const issuedAt = issueDate(body.issuedAt);
-    if (isBlank(body.number))
-      body.number = await nextInvoiceNumber(tenantId, issuedAt);
-    if (isBlank(body.dueAt)) {
-      body.dueAt = new Date(
-        issuedAt.getTime() + settings.paymentTermsDays * DAY_MS,
-      ).toISOString();
-    }
-    if (isBlank(body.vatRate))
-      body.vatRate = await defaultVatRate(
-        tenantId,
-        textOf(body.customer),
-        settings,
-      );
-  });
+export async function fillInvoiceDefaults(
+  tenantId: string,
+  body: InvoiceBody,
+): Promise<void> {
+  const settings = await currentSettings(tenantId);
+  const issuedAt = issueDate(body.issuedAt);
+  body.number ||= await nextInvoiceNumber(tenantId, issuedAt);
+  body.dueAt ||= new Date(
+    issuedAt.getTime() + settings.paymentTermsDays * DAY_MS,
+  );
+  if (isBlank(body.vatRate))
+    body.vatRate = await defaultVatRate(tenantId, body.customer, settings);
 }
 
 /**

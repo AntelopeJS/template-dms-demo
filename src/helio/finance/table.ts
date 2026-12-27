@@ -15,7 +15,7 @@ import {
   type InvoiceRow,
   PAYMENT_METHODS,
 } from "./controller";
-import { assertUniqueNumber } from "./numbering";
+import { assertUniqueNumber, fillInvoiceDefaults } from "./numbering";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /** URL of the Invoices page, under which its own routes are served. */
@@ -369,7 +369,9 @@ export const invoicesTable = TableView(invoiceController, {
   },
   guards: {
     new: async (ctx, { body }) => {
-      await assertUniqueNumber(getRequestTenantId(ctx), body.number);
+      const tenantId = getRequestTenantId(ctx);
+      await fillInvoiceDefaults(tenantId, body);
+      await assertUniqueNumber(tenantId, body.number);
     },
     edit: async (ctx, { id, body }) => {
       const tenantId = getRequestTenantId(ctx);
