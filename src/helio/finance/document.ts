@@ -9,7 +9,7 @@ import { currentSettings } from "../settings/current";
 import { DEFAULT_BRAND_COLOR } from "../settings/defaults";
 import { toEuros } from "../shared/money";
 import { OFFICE_TIME_ZONE } from "../shared/office-time";
-import type { InvoicingSettings } from "../settings/types";
+import type { HelioSettingsValues, InvoicingSettings } from "../settings/types";
 import { type DocumentTexts, documentTexts } from "./document-texts";
 
 interface DocumentParty {
@@ -55,6 +55,14 @@ const fill = (template: string, values: ReadonlyMap<string, string>): string =>
     /\{(\w+)\}/g,
     (match, key: string) => values.get(key) ?? match,
   );
+
+/** The account customers pay on: its IBAN, with its BIC when there is one. */
+export function bankAccount({
+  iban,
+  bic,
+}: Pick<HelioSettingsValues, "iban" | "bic">): string {
+  return bic ? `${iban} (BIC ${bic})` : iban;
+}
 
 /** The digits of a number like F-2026-0001, whose reference has always ended with two zeros. */
 const DEFAULT_DIGITS = 8;
@@ -228,12 +236,11 @@ function paymentBlock(data: DocumentData, texts: DocumentTexts): string {
     )}</p></section>`;
   }
   if (invoice.status === "cancelled") return "";
-  const { iban, bic } = data.company;
   const line = fill(
     texts.paymentLine,
     new Map([
       ["date", format.date(invoice.dueAt)],
-      ["bank", bic ? `${iban} (BIC ${bic})` : iban],
+      ["bank", bankAccount(data.company)],
     ]),
   );
   return `<section class="payment"><h3>${escapeHtml(texts.paymentTitle)}</h3><p>${escapeHtml(line)}</p>

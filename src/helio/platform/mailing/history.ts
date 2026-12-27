@@ -10,6 +10,7 @@ import { InvoiceModel } from "../../finance/database";
 import { ProjectModel } from "../../projects/database";
 import { QuoteModel } from "../../sales/database";
 import { TicketModel } from "../../service/database";
+import { currentSettings } from "../../settings/current";
 import { DAY_MS } from "../../shared/seed";
 import { TeamMemberModel } from "../../team/database";
 import type { HelioTemplateSlug } from "./format";
@@ -201,7 +202,10 @@ async function billingHistory(
   customers: Map<string, Customer>,
   now: number,
 ): Promise<HistoryEntry[]> {
-  const invoices = await GetModel(InvoiceModel, tenantId).getAll();
+  const [invoices, settings] = await Promise.all([
+    GetModel(InvoiceModel, tenantId).getAll(),
+    currentSettings(tenantId),
+  ]);
   return invoices.flatMap((invoice) => {
     const customer = customers.get(invoice.customer);
     if (!customer || invoice.status === "draft") return [];
@@ -210,7 +214,7 @@ async function billingHistory(
       entries.push({
         importId: `helio:invoice-issued:${invoice._id}`,
         sentAt: later(invoice.issuedAt, 95),
-        mail: invoiceIssuedMail(invoice, customer),
+        mail: invoiceIssuedMail(invoice, customer, settings),
         source: MAIL_SOURCES.invoiceIssued,
       });
     }
@@ -224,7 +228,7 @@ async function billingHistory(
       entries.push({
         importId: `helio:invoice-reminder:${invoice._id}:1`,
         sentAt: remindedAt,
-        mail: invoiceReminderMail(invoice, customer, 1, remindedAt),
+        mail: invoiceReminderMail(invoice, customer, settings, 1, remindedAt),
         source: MAIL_SOURCES.invoiceReminder,
         remindedInvoice:
           invoice.paidAt || invoice.remindedAt ? undefined : invoice._id,

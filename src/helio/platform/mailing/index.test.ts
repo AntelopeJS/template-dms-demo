@@ -6,6 +6,7 @@ import { Invoice, InvoiceModel } from "../../finance/database";
 import { ProjectModel } from "../../projects/database";
 import { QuoteModel } from "../../sales/database";
 import { TicketModel } from "../../service/database";
+import { HelioSettingsModel } from "../../settings/database";
 import { helioNow } from "../../shared/clock";
 import { DAY_MS } from "../../shared/seed";
 import { storeRows } from "../../shared/stored-rows.test-helper";
@@ -36,6 +37,7 @@ void describe("the imported mail history", () => {
     for (const model of [QuoteModel, ProjectModel, TicketModel])
       mock.method(model.prototype, "getAll", async () => []);
     storeRows(TeamMemberModel, []);
+    storeRows(HelioSettingsModel, []);
     mock.method(mailing, "DeclareTemplateCategory", async () => undefined);
     mock.method(mailing, "DeclareTemplate", async () => ({ outcome: "kept" }));
     const imported = mock.method(mailing, "ImportSends", async () => ({}));

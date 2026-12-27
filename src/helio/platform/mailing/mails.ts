@@ -1,12 +1,13 @@
 import type { JsonObject as MailVariables } from "@antelopejs/interface-dms-mailing";
 import type { Customer } from "../../crm/database";
-import { structuredReference } from "../../finance/document";
+import { bankAccount, structuredReference } from "../../finance/document";
 import type { Invoice } from "../../finance/database";
 import { daysLate } from "../../finance/due";
 import type { Project } from "../../projects/database";
 import type { Quote } from "../../sales/database";
 import { PORTAL_BASE_URL } from "../../sales/links";
 import type { Ticket } from "../../service/database";
+import type { HelioSettingsValues } from "../../settings/types";
 import type { TeamMember } from "../../team/database";
 import {
   customerLocale,
@@ -120,6 +121,7 @@ export function installationMail(
 export function invoiceIssuedMail(
   invoice: Invoice,
   customer: Customer,
+  settings: HelioSettingsValues,
 ): HelioMail {
   return mailTo(HELIO_TEMPLATES.invoiceIssued, customer, (locale) => ({
     invoice: {
@@ -127,6 +129,7 @@ export function invoiceIssuedMail(
       total: formatMoney(invoice.total, locale),
       dueAt: formatDate(invoice.dueAt, locale),
       reference: structuredReference(invoice.number),
+      account: bankAccount(settings),
       url: portalUrl("factures", invoice.number),
     },
   }));
@@ -140,6 +143,7 @@ export function invoiceIssuedMail(
 export function invoiceReminderMail(
   invoice: Invoice,
   customer: Customer,
+  settings: HelioSettingsValues,
   reminderNumber: number,
   at: Date = new Date(helioNow()),
 ): HelioMail {
@@ -152,6 +156,7 @@ export function invoiceReminderMail(
       daysOverdue,
       reminderNumber,
       reference: structuredReference(invoice.number),
+      account: bankAccount(settings),
       url: portalUrl("factures", invoice.number),
     },
   }));

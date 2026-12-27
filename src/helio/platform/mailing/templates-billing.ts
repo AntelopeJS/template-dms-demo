@@ -19,6 +19,7 @@ const TEST_INVOICE = {
   amountDue: "9 874,20 €",
   dueAt: "jeudi 15 octobre 2026",
   reference: "+++202/6031/50097+++",
+  account: "BE71 0961 2345 6769 (BIC GEBABEBB)",
   url: "https://portail.helio.example/factures/F-2026-0315",
 };
 
@@ -33,6 +34,7 @@ const invoiceIssued: TemplateDeclaration = {
     variable("invoice.total", "money"),
     variable("invoice.dueAt", "date"),
     variable("invoice.reference", "string"),
+    variable("invoice.account", "string"),
     variable("invoice.url", "url"),
   ],
   testData: { customer: { name: "Marie Martin" }, invoice: TEST_INVOICE },
@@ -59,7 +61,7 @@ const invoiceIssued: TemplateDeclaration = {
           ),
           paragraph(
             "payment",
-            "Merci d'effectuer le paiement par virement sur le compte BE71 0961 2345 6769 (BIC GEBABEBB) en mentionnant la communication structurée ci-dessus.",
+            "Merci d'effectuer le paiement par virement sur le compte {{invoice.account}} en mentionnant la communication structurée ci-dessus.",
           ),
           button("cta", "Télécharger la facture", "{{invoice.url}}"),
           paragraph("regards", "Bien cordialement,"),
@@ -83,7 +85,7 @@ const invoiceIssued: TemplateDeclaration = {
           fact("reference", "Structured reference", "{{invoice.reference}}"),
           paragraph(
             "payment",
-            "Please pay by bank transfer to BE71 0961 2345 6769 (BIC GEBABEBB), quoting the structured reference above.",
+            "Please pay by bank transfer to {{invoice.account}}, quoting the structured reference above.",
           ),
           button("cta", "Download the invoice", "{{invoice.url}}"),
           paragraph("regards", "Kind regards,"),
@@ -117,6 +119,7 @@ const invoiceReminder: TemplateDeclaration = {
     variable("invoice.daysOverdue", "number"),
     variable("invoice.reminderNumber", "number"),
     variable("invoice.reference", "string"),
+    variable("invoice.account", "string"),
     variable("invoice.url", "url"),
   ],
   testData: {
@@ -146,7 +149,7 @@ const invoiceReminder: TemplateDeclaration = {
           ),
           paragraph(
             "payment",
-            "Nous vous remercions de bien vouloir virer le montant dû sur le compte BE71 0961 2345 6769 (BIC GEBABEBB) en mentionnant la communication structurée. Si votre paiement a croisé ce message, nous vous prions de ne pas en tenir compte.",
+            "Nous vous remercions de bien vouloir virer le montant dû sur le compte {{invoice.account}} en mentionnant la communication structurée. Si votre paiement a croisé ce message, nous vous prions de ne pas en tenir compte.",
           ),
           paragraph(
             "firm",
@@ -175,7 +178,7 @@ const invoiceReminder: TemplateDeclaration = {
           fact("reference", "Structured reference", "{{invoice.reference}}"),
           paragraph(
             "payment",
-            "We kindly ask you to transfer the amount due to BE71 0961 2345 6769 (BIC GEBABEBB), quoting the structured reference. If your payment crossed this message, please disregard it.",
+            "We kindly ask you to transfer the amount due to {{invoice.account}}, quoting the structured reference. If your payment crossed this message, please disregard it.",
           ),
           paragraph(
             "firm",
