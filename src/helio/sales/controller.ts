@@ -76,6 +76,9 @@ const lineSlot = (name: string, subField?: string) => ({
   display: new DefaultDisplays.TwoLineDisplay({ subField }),
 });
 
+/** Every table route but the import: a file has no column for the lines, which a quote must have. */
+const { import: _import, ...routes } = TableViewRoutes.All;
+
 /**
  * The data API of the quotes. Not exported on purpose: emitting a .d.ts for
  * this class would require naming types from the nested
@@ -87,7 +90,7 @@ const lineSlot = (name: string, subField?: string) => ({
 class quoteDataAPI extends DataController(
   Quote,
   {
-    ...TableViewRoutes.All,
+    ...routes,
     new: withBodyDefaults(TableViewRoutes.New, async (body, tenantId) => {
       if (isBlank(body.vatRate))
         body.vatRate = await defaultVatRate(
