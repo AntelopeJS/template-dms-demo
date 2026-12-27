@@ -1,3 +1,5 @@
+import { OFFICE_TIME_ZONE } from "../shared/office-time";
+
 /**
  * The languages chart labels are written in on the server. The DMS runs
  * series names through its `$` translation, but not the slice labels of a
@@ -18,6 +20,7 @@ export function monthLabel(time: number, language: ReaderLanguage): string {
   return new Intl.DateTimeFormat(LOCALES[language], {
     month: "short",
     year: "2-digit",
+    timeZone: OFFICE_TIME_ZONE,
   }).format(time);
 }
 

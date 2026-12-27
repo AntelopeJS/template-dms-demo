@@ -8,7 +8,7 @@ import {
   round1,
 } from "./fleet";
 import { MONITORING_PAGE_PATH } from "./links";
-import { startOfLocalDay } from "./period";
+import { startOfLocalDay } from "../shared/office-time";
 import { DEGRADED_OUTPUT, energyKwh } from "./solar";
 
 /** A Belgian household uses about 3,500 kWh a year. */

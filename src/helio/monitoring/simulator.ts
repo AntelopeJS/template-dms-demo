@@ -5,7 +5,7 @@ import { DAY_MS } from "../shared/seed";
 import { SiteModel } from "./database";
 import { type FleetSite, lastSeenAt, loadFleet, round1 } from "./fleet";
 import { TELEMETRY_TOPIC } from "./links";
-import { startOfLocalDay } from "./period";
+import { startOfLocalDay } from "../shared/office-time";
 import { energyKwh, REPORT_INTERVAL_MS } from "./solar";
 import { liveWorkspaces } from "../shared/live-workspaces";
 

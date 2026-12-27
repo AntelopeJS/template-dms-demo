@@ -1,14 +1,17 @@
 import type { ComposedText } from "@antelopejs/interface-dms/base/types";
-import { DAY_MS } from "../shared/seed";
+import {
+  addLocalTime,
+  localTime,
+  startOfLocalDay,
+} from "../shared/office-time";
 import { type FleetSite, round1 } from "./fleet";
 import { MONITORING_PAGE_PATH, PERIOD_SCOPE } from "./links";
 import {
-  bucketStarts,
+  type Bucket,
   chartBucket,
-  localTime,
+  chartBuckets,
   type Period,
   sparklineBucket,
-  startOfLocalDay,
   type TimeRange,
 } from "./period";
 import { energyKwh } from "./solar";
@@ -56,17 +59,16 @@ function deltaPercent(current: number, previous: number): number | undefined {
  */
 function productionPoints(
   sites: readonly FleetSite[],
-  starts: number[],
-  size: number,
+  buckets: Bucket[],
   shift: number,
   now: number,
 ): Point[] {
-  return starts.map((start) => ({
-    x: new Date(start).toISOString(),
+  return buckets.map(({ at, from, to }) => ({
+    x: new Date(at).toISOString(),
     y:
-      start + shift > now
+      from + shift > now
         ? null
-        : round1(energyKwh(sites, start + shift, start + shift + size, now)),
+        : round1(energyKwh(sites, from + shift, to + shift, now)),
   }));
 }
 
@@ -75,23 +77,22 @@ function productionPoints(
  * the comparison period laid over the same axis, and the total compared on
  * the same elapsed time (today until now against yesterday until the same
  * hour, not against the whole of yesterday). Every figure of the fleet page is
- * integrated from the solar model, so the curve, the table and the headline
- * always agree.
+ * integrated from the solar model over the same instants, so the curve, the
+ * table and the headline agree but for the model's sampling step.
  */
 export function productionCard(
   sites: readonly FleetSite[],
   period: Period,
   now: number,
 ): ChartCardPayload {
-  const size = chartBucket(period);
-  const starts = bucketStarts(period, size);
+  const buckets = chartBuckets(period, chartBucket(period));
   const value = round1(energyKwh(sites, period.from, period.to, now));
   const payload: ChartCardPayload = {
     value,
     series: [
       {
         name: "$helio.monitoring.production.series",
-        data: productionPoints(sites, starts, size, 0, now),
+        data: productionPoints(sites, buckets, 0, now),
       },
     ],
   };
@@ -108,13 +109,7 @@ export function productionCard(
     comparisonSeries: [
       {
         name: "$helio.monitoring.production.comparisonSeries",
-        data: productionPoints(
-          sites,
-          starts,
-          size,
-          compare.from - period.from,
-          now,
-        ),
+        data: productionPoints(sites, buckets, compare.from - period.from, now),
       },
     ],
   };
@@ -127,7 +122,7 @@ function hoursOfDay(
   now: number,
 ): number[] {
   return Array.from({ length: 24 }, (_, hour) => {
-    const start = dayStart + hour * HOUR_MS;
+    const start = addLocalTime(dayStart, hour * HOUR_MS);
     if (start > now) return 0;
     return Math.round(energyKwh(sites, start, start + HOUR_MS, now));
   });
@@ -140,7 +135,7 @@ function hoursOfDay(
  */
 export function heatmapSeries(sites: readonly FleetSite[], now: number) {
   const days = Array.from({ length: HEATMAP_DAYS }, (_, at) => {
-    const dayStart = startOfLocalDay(now - (HEATMAP_DAYS - 1 - at) * DAY_MS);
+    const dayStart = startOfLocalDay(now, at + 1 - HEATMAP_DAYS);
     const weekday = WEEKDAYS[localTime(dayStart + 12 * HOUR_MS).weekday];
     return { weekday, hours: hoursOfDay(sites, dayStart, now) };
   });
@@ -165,10 +160,9 @@ export function sparkline(
   range: TimeRange,
   now: number,
 ): number[] {
-  const size = sparklineBucket(range);
-  return bucketStarts(range, size)
-    .filter((start) => start <= now)
-    .map((start) => round1(energyKwh([site], start, start + size, now)));
+  return chartBuckets(range, sparklineBucket(range))
+    .filter(({ from }) => from <= now)
+    .map(({ from, to }) => round1(energyKwh([site], from, to, now)));
 }
 
 const periodLink = (key: string) =>

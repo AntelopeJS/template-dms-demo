@@ -5,8 +5,8 @@ import {
   readPeriod as readDashboardPeriod,
 } from "../dashboard/period";
 import {
-  bucketStarts,
   chartBucket,
+  chartBuckets as monitoringBuckets,
   readPeriod as readMonitoringPeriod,
 } from "../monitoring/period";
 import { helioNow } from "./clock";
@@ -46,7 +46,7 @@ void describe("a period of any two dates", () => {
     assert.ok(compare);
     for (const covered of [range, compare])
       assert.ok(
-        bucketStarts(covered, chartBucket(covered)).length < MAX_POINTS,
+        monitoringBuckets(covered, chartBucket(covered)).length < MAX_POINTS,
       );
   });
 

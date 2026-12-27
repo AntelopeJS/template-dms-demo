@@ -2,9 +2,11 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { type Project, ProjectModel } from "../projects/database";
 import { PROJECT_TYPES } from "../projects/project-controller";
 import { TicketModel } from "../service/database";
+import { localTime } from "../shared/office-time";
 import { monthLabel, type ReaderLanguage, weekdayLabel } from "./locale";
 import {
   deltaPercent,
+  monthBuckets,
   type Period,
   slices,
   type TimeRange,
@@ -16,24 +18,6 @@ import type {
   ChartSeriesPayload,
   KpiPayload,
 } from "./sales-metrics";
-
-/**
- * One column per calendar month the period touches, each clipped to the
- * period: the first and last columns count only the days inside it, so the
- * columns add up to the card's figure (installations over the period).
- */
-function monthsCovering(range: TimeRange): TimeRange[] {
-  const cursor = new Date(range.from);
-  cursor.setFullYear(cursor.getFullYear(), cursor.getMonth(), 1);
-  cursor.setHours(0, 0, 0, 0);
-  const months: TimeRange[] = [];
-  while (cursor.getTime() <= range.to) {
-    const from = Math.max(cursor.getTime(), range.from);
-    cursor.setMonth(cursor.getMonth() + 1);
-    months.push({ from, to: Math.min(cursor.getTime() - 1, range.to) });
-  }
-  return months;
-}
 
 /** The projects that are not paused: a paused project has no date to stand on. */
 function scheduled(projects: readonly Project[]): Project[] {
@@ -52,7 +36,7 @@ export async function installations(
   language: ReaderLanguage,
 ): Promise<ChartCardPayload> {
   const projects = scheduled(await GetModel(ProjectModel, tenantId).getAll());
-  const months = monthsCovering(period.range);
+  const months = monthBuckets(period.range);
   const series: ChartSeriesPayload[] = PROJECT_TYPES.map((type) => {
     const ofType = projects.filter((project) => project.type === type.value);
     return {
@@ -121,9 +105,8 @@ export async function ticketHeatmap(
   );
   const grid = new Map<string, number>();
   for (const ticket of tickets) {
-    const created = new Date(toTime(ticket.createdAt));
-    const cell = Math.floor(created.getHours() / HOURS_PER_CELL);
-    const key = `${created.getDay()}:${cell}`;
+    const { weekday, hour } = localTime(toTime(ticket.createdAt));
+    const key = `${weekday}:${Math.floor(hour / HOURS_PER_CELL)}`;
     grid.set(key, (grid.get(key) ?? 0) + 1);
   }
   const cells = Array.from({ length: CELLS_PER_DAY }, (_, cell) => cell);
