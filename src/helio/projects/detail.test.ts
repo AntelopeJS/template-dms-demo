@@ -1,12 +1,13 @@
 import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
 import { Activity, ActivityModel } from "../dashboard/database";
+import { Invoice, InvoiceModel, type InvoiceStatus } from "../finance/database";
 import { helioNow } from "../shared/clock";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import { Customer } from "../crm/database";
 import { projectActivity } from "./detail-activity";
-import type { ProjectBundle } from "./detail-data";
-import { customerContact } from "./detail-facts";
+import { invoiceTotals, loadInvoices, type ProjectBundle } from "./detail-data";
+import { customerContact, invoicingMeter } from "./detail-facts";
 import { Project, type ProjectStatus } from "./database";
 
 const TENANT = "default";
@@ -15,10 +16,25 @@ const project = Object.assign(new Project(), {
   _id: "proj-001",
   code: "CH-0101",
   status: "done",
+  budget: 30_000,
   leadTechnician: "team-05",
   plannedStart: new Date("2026-05-04"),
   plannedEnd: new Date("2026-05-06"),
 });
+
+const invoiceOf = (_id: string, status: InvoiceStatus, amountExcl: number) =>
+  Object.assign(new Invoice(), {
+    _id,
+    project: project._id,
+    number: _id,
+    status,
+    isArchived: false,
+    issuedAt: new Date("2026-05-10"),
+    dueAt: new Date("2026-06-10"),
+    amountExcl,
+    total: amountExcl * 1.21,
+    amountDue: status === "paid" ? 0 : amountExcl * 1.21,
+  });
 
 const bundleOf = (changes: Partial<ProjectBundle>): ProjectBundle => ({
   access: { customers: true, quotes: true, invoices: true },
@@ -42,6 +58,28 @@ void describe("the contact of a project page", () => {
       ({ id }) => id === "phone",
     );
     assert.deepStrictEqual([phone?.value, phone?.to], [null, undefined]);
+  });
+});
+
+void describe("the invoiced figures of a project page", () => {
+  void it("count an archived invoice, and neither a draft nor a cancelled one", async () => {
+    const archived = Object.assign(invoiceOf("inv-1", "paid", 10_000), {
+      isArchived: true,
+    });
+    storeRows(InvoiceModel, [
+      archived,
+      invoiceOf("inv-2", "sent", 4000),
+      invoiceOf("inv-3", "draft", 2000),
+      invoiceOf("inv-4", "cancelled", 1000),
+    ]);
+    const invoices = await loadInvoices(TENANT, project._id);
+    assert.deepStrictEqual(invoiceTotals(invoices), {
+      invoiced: 16_940,
+      paid: 12_100,
+      due: 4840,
+      overdue: 0,
+    });
+    assert.strictEqual(invoicingMeter(bundleOf({ invoices })).value, 14_000);
   });
 });
 

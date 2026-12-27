@@ -7,6 +7,7 @@ import type { Customer } from "../crm/database";
 import { invoiceController } from "../finance/controller";
 import { InvoiceModel } from "../finance/database";
 import type { Invoice } from "../finance/database";
+import { isBilled } from "../finance/kpis";
 import { quoteController } from "../sales/controller";
 import { QuoteModel } from "../sales/database";
 import type { Quote } from "../sales/database";
@@ -106,6 +107,7 @@ export async function loadTasks(
   return tasks.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
 }
 
+/** The invoices of a project, archived ones included: archiving a paid invoice tidies its table and changes no figure. */
 export async function loadInvoices(
   tenantId: string,
   projectId: string,
@@ -114,9 +116,7 @@ export async function loadInvoices(
     "project",
     projectId,
   );
-  return invoices
-    .filter((invoice) => !invoice.isArchived)
-    .sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime());
+  return invoices.sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime());
 }
 
 async function loadTeam(tenantId: string): Promise<Map<string, TeamMember>> {
@@ -164,19 +164,19 @@ export interface InvoiceTotals {
   overdue: number;
 }
 
-/** What the invoices of a project add up to, VAT included, in euro cents. */
+/** What the billed invoices of a project add up to, VAT included, in euro cents. */
 export function invoiceTotals(invoices: Invoice[]): InvoiceTotals {
-  const live = invoices.filter((invoice) => invoice.status !== "cancelled");
+  const billed = invoices.filter(isBilled);
   const sum = (rows: Invoice[], pick: (row: Invoice) => number) =>
     rows.reduce((total, row) => total + pick(row), 0);
   return {
-    invoiced: sum(live, (row) => row.total),
+    invoiced: sum(billed, (row) => row.total),
     paid: sum(
-      live.filter((row) => row.status === "paid"),
+      billed.filter((row) => row.status === "paid"),
       (row) => row.total,
     ),
-    due: sum(live, (row) => row.amountDue),
-    overdue: live.filter((row) => row.status === "overdue").length,
+    due: sum(billed, (row) => row.amountDue),
+    overdue: billed.filter((row) => row.status === "overdue").length,
   };
 }
 

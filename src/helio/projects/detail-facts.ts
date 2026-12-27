@@ -3,6 +3,7 @@ import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-
 import type { MeterSegment } from "@antelopejs/interface-dms/base/meter";
 import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
 import type { Tone } from "@antelopejs/interface-dms/base/types";
+import { isBilled } from "../finance/kpis";
 import type { TeamMember } from "../team/database";
 import {
   addressLine,
@@ -217,14 +218,14 @@ export function projectStats(bundle: ProjectBundle): StatGroupItem[] {
       params: { amount: money(totals.invoiced) },
     },
     detail:
-      invoices.length === 0
-        ? "$helio.projects.detail.stats.noInvoices"
-        : totals.due > 0
-          ? {
-              key: "$helio.projects.detail.stats.due",
-              params: { amount: money(totals.due) },
-            }
-          : "$helio.projects.detail.stats.settled",
+      totals.due > 0
+        ? {
+            key: "$helio.projects.detail.stats.due",
+            params: { amount: money(totals.due) },
+          }
+        : invoices.some(isBilled)
+          ? "$helio.projects.detail.stats.settled"
+          : "$helio.projects.detail.stats.noInvoices",
     detailTone: totals.overdue > 0 ? "error" : "neutral",
     to: `${projectPageUrl(project._id)}?section=invoices`,
   };
@@ -350,7 +351,7 @@ export interface InvoicingMeter {
 /** How much of the budget (excl. VAT) was invoiced so far. */
 export function invoicingMeter(bundle: ProjectBundle): InvoicingMeter {
   const invoicedExcl = bundle.invoices
-    .filter((invoice) => invoice.status !== "cancelled")
+    .filter(isBilled)
     .reduce((total, invoice) => total + invoice.amountExcl, 0);
   const budget = bundle.project.budget ?? 0;
   return {
