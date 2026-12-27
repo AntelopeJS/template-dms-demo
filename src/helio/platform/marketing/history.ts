@@ -3,7 +3,12 @@ import type {
   MarketingAnalyticsImport,
   MarketingImportSession,
 } from "@antelopejs/interface-dms-marketing";
-import { createRng, DAY_MS, type Rng } from "../../shared/seed";
+import {
+  addLocalTime,
+  localTime,
+  startOfLocalDay,
+} from "../../shared/office-time";
+import { createRng, type Rng } from "../../shared/seed";
 import {
   acquire,
   CAMPAIGNS,
@@ -17,8 +22,6 @@ import { WEBSITE_ID } from "./site";
 const HISTORY_DAYS = 84;
 const DAYS_PER_IMPORT = 28;
 const HOUR_MS = 60 * 60 * 1000;
-/** Brussels is UTC+2 in summer time, which the whole window falls in. */
-const BRUSSELS_OFFSET_HOURS = 2;
 const RETURNING_SHARE = 0.24;
 const RECENT_VISITORS = 600;
 const SEED = 20_261_017;
@@ -80,10 +83,6 @@ class VisitorPool {
   }
 }
 
-function startOfUtcDay(at: number): number {
-  return Math.floor(at / DAY_MS) * DAY_MS;
-}
-
 /**
  * The sessions of one day before now. Today stops at the boot, so no visit is
  * dated in the future.
@@ -94,15 +93,15 @@ function sessionsOfDay(
   day: number,
   now: number,
 ): MarketingImportSession[] {
-  const midnight = startOfUtcDay(now) - day * DAY_MS;
+  const midnight = startOfLocalDay(now, -day);
   const sessions: MarketingImportSession[] = [];
-  const total = visitsOn(rng, day, new Date(midnight).getUTCDay());
+  const total = visitsOn(rng, day, localTime(midnight).weekday);
   for (let i = 0; i < total; i++) {
     const hour = rng.weighted(HOUR_WEIGHTS);
-    const start =
-      midnight +
-      (hour - BRUSSELS_OFFSET_HOURS) * HOUR_MS +
-      rng.int(0, 3599) * 1000;
+    const start = addLocalTime(
+      midnight,
+      hour * HOUR_MS + rng.int(0, 3599) * 1000,
+    );
     if (start >= now - 5 * 60 * 1000) continue;
     const visitor = pool.next();
     const acquisition = acquire(rng, rng.weighted(channelWeights(day)), day);
