@@ -65,7 +65,12 @@ function crewNames(project: Project, team: Map<string, TeamMember>): string {
  * charger has no peak power, so its capacity is a dash, not "0 kWp". The quote
  * is left out for a caller who may not list quotes, not shown as missing.
  */
-export function projectFacts(bundle: ProjectBundle): KeyValueListItem[] {
+export function projectFacts(
+  bundle: Pick<
+    ProjectBundle,
+    "access" | "project" | "customer" | "quote" | "team"
+  >,
+): KeyValueListItem[] {
   const { access, project, customer, quote, team } = bundle;
   const quoteFact: KeyValueListItem = {
     id: "quote",
@@ -161,7 +166,9 @@ export function projectFacts(bundle: ProjectBundle): KeyValueListItem[] {
 }
 
 /** How to reach the customer on the day of the installation. */
-export function customerContact(bundle: ProjectBundle): KeyValueListItem[] {
+export function customerContact(
+  bundle: Pick<ProjectBundle, "customer">,
+): KeyValueListItem[] {
   const { customer } = bundle;
   if (!customer) return [];
   return [
@@ -202,7 +209,9 @@ export function customerContact(bundle: ProjectBundle): KeyValueListItem[] {
  * that nothing is left to do. The invoiced amount is left out for a caller who
  * may not list invoices.
  */
-export function projectStats(bundle: ProjectBundle): StatGroupItem[] {
+export function projectStats(
+  bundle: Pick<ProjectBundle, "access" | "project" | "tasks" | "invoices">,
+): StatGroupItem[] {
   const { access, project, tasks, invoices } = bundle;
   const counts = countTasks(tasks);
   const totals = invoiceTotals(invoices);
@@ -303,7 +312,7 @@ export interface TaskMeter {
 }
 
 /** The task board as one stacked bar: done, in progress, to do. */
-export function taskMeter(bundle: ProjectBundle): TaskMeter {
+export function taskMeter(bundle: Pick<ProjectBundle, "tasks">): TaskMeter {
   const counts = countTasks(bundle.tasks);
   return {
     value: counts.done,
@@ -349,7 +358,9 @@ export interface InvoicingMeter {
 }
 
 /** How much of the budget (excl. VAT) was invoiced so far. */
-export function invoicingMeter(bundle: ProjectBundle): InvoicingMeter {
+export function invoicingMeter(
+  bundle: Pick<ProjectBundle, "project" | "invoices">,
+): InvoicingMeter {
   const invoicedExcl = bundle.invoices
     .filter(isBilled)
     .reduce((total, invoice) => total + invoice.amountExcl, 0);
@@ -365,7 +376,9 @@ export function invoicingMeter(bundle: ProjectBundle): InvoicingMeter {
 }
 
 /** A banner for a project behind schedule or on hold; nothing otherwise. */
-export function projectBanner(bundle: ProjectBundle): BannerContent {
+export function projectBanner(
+  bundle: Pick<ProjectBundle, "project">,
+): BannerContent {
   const { project } = bundle;
   if (project.status === "on_hold") {
     return {

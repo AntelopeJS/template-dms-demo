@@ -14,17 +14,18 @@ import type { ConfirmDialog } from "@antelopejs/interface-dms/base/types";
 import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import { logProjectStatus } from "./activity-log";
-import { projectActivity } from "./detail-activity";
+import { countActivity, projectActivity } from "./detail-activity";
 import {
   addressLine,
   assertAccess,
   callerAccess,
   countTasks,
-  loadBundle,
+  loadCustomer,
   loadInvoices,
   loadProject,
   loadQuote,
   loadTasks,
+  loadTeam,
 } from "./detail-data";
 import {
   customerContact,
@@ -134,7 +135,12 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @Parameter("id", "param") id: string,
   ) {
     const access = await callerAccess(ctx, user);
-    return { items: projectStats(await loadBundle(this.tenantId, id, access)) };
+    const project = await loadProject(this.tenantId, id);
+    const [tasks, invoices] = await Promise.all([
+      loadTasks(this.tenantId, id),
+      access.invoices ? loadInvoices(this.tenantId, id) : [],
+    ]);
+    return { items: projectStats({ access, project, tasks, invoices }) };
   }
 
   @Get(":id/banner")
@@ -143,8 +149,8 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const access = await callerAccess(ctx, user);
-    return projectBanner(await loadBundle(this.tenantId, id, access));
+    await callerAccess(ctx, user);
+    return projectBanner({ project: await loadProject(this.tenantId, id) });
   }
 
   @Get(":id/facts")
@@ -154,7 +160,13 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @Parameter("id", "param") id: string,
   ) {
     const access = await callerAccess(ctx, user);
-    return { items: projectFacts(await loadBundle(this.tenantId, id, access)) };
+    const project = await loadProject(this.tenantId, id);
+    const [customer, quote, team] = await Promise.all([
+      loadCustomer(this.tenantId, project.customer),
+      access.quotes ? loadQuote(this.tenantId, project.quote) : undefined,
+      loadTeam(this.tenantId),
+    ]);
+    return { items: projectFacts({ access, project, customer, quote, team }) };
   }
 
   @Get(":id/contact")
@@ -163,10 +175,10 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const access = await assertAccess(ctx, user, "customers");
-    return {
-      items: customerContact(await loadBundle(this.tenantId, id, access)),
-    };
+    await assertAccess(ctx, user, "customers");
+    const project = await loadProject(this.tenantId, id);
+    const customer = await loadCustomer(this.tenantId, project.customer);
+    return { items: customerContact({ customer }) };
   }
 
   @Get(":id/progress")
@@ -175,8 +187,9 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const access = await callerAccess(ctx, user);
-    return taskMeter(await loadBundle(this.tenantId, id, access));
+    await callerAccess(ctx, user);
+    await loadProject(this.tenantId, id);
+    return taskMeter({ tasks: await loadTasks(this.tenantId, id) });
   }
 
   @Get(":id/invoicing")
@@ -185,8 +198,10 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @AuthUserWithPermission(PageHelioProject) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    const access = await assertAccess(ctx, user, "invoices");
-    return invoicingMeter(await loadBundle(this.tenantId, id, access));
+    await assertAccess(ctx, user, "invoices");
+    const project = await loadProject(this.tenantId, id);
+    const invoices = await loadInvoices(this.tenantId, id);
+    return invoicingMeter({ project, invoices });
   }
 
   /**
@@ -201,13 +216,21 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @Parameter("id", "param") id: string,
   ) {
     const access = await callerAccess(ctx, user);
-    const bundle = await loadBundle(this.tenantId, id, access);
-    const activity = await projectActivity(this.tenantId, bundle);
+    const project = await loadProject(this.tenantId, id);
+    const [tasks, quote, invoices] = await Promise.all([
+      loadTasks(this.tenantId, id),
+      access.quotes ? loadQuote(this.tenantId, project.quote) : undefined,
+      access.invoices ? loadInvoices(this.tenantId, id) : [],
+    ]);
     return {
-      tasks: bundle.tasks.length,
-      activity: activity.count,
-      invoices: bundle.invoices.filter(({ isArchived }) => !isArchived).length,
-      quote: bundle.quote ? 1 : 0,
+      tasks: tasks.length,
+      activity: await countActivity(this.tenantId, {
+        project,
+        quote,
+        invoices,
+      }),
+      invoices: invoices.filter(({ isArchived }) => !isArchived).length,
+      quote: quote ? 1 : 0,
     };
   }
 
@@ -218,10 +241,13 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @Parameter("id", "param") id: string,
   ) {
     const access = await callerAccess(ctx, user);
-    return projectActivity(
-      this.tenantId,
-      await loadBundle(this.tenantId, id, access),
-    );
+    const project = await loadProject(this.tenantId, id);
+    const [quote, invoices, team] = await Promise.all([
+      access.quotes ? loadQuote(this.tenantId, project.quote) : undefined,
+      access.invoices ? loadInvoices(this.tenantId, id) : [],
+      loadTeam(this.tenantId),
+    ]);
+    return projectActivity(this.tenantId, { project, quote, invoices, team });
   }
 
   @Get(":id/quote")

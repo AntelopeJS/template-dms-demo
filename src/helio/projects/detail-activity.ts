@@ -93,7 +93,10 @@ type LoggedEvents = ReadonlyMap<string, Activity>;
 const logKey = ({ type, ref }: Pick<Milestone, "type" | "ref">): string =>
   `${type}:${ref}`;
 
-function quoteMilestones(bundle: ProjectBundle): Milestone[] {
+/** The records whose dates make up a project's history. */
+type HistoryRecords = Pick<ProjectBundle, "project" | "quote" | "invoices">;
+
+function quoteMilestones(bundle: HistoryRecords): Milestone[] {
   const { quote } = bundle;
   if (!quote) return [];
   const base = {
@@ -112,7 +115,7 @@ function quoteMilestones(bundle: ProjectBundle): Milestone[] {
 }
 
 function siteMilestones(
-  { project }: ProjectBundle,
+  { project }: HistoryRecords,
   logged: LoggedEvents,
 ): Milestone[] {
   const base = { ref: project._id, actor: project.leadTechnician };
@@ -130,7 +133,7 @@ function siteMilestones(
   return events;
 }
 
-function invoiceMilestones(bundle: ProjectBundle): Milestone[] {
+function invoiceMilestones(bundle: HistoryRecords): Milestone[] {
   return bundle.invoices.flatMap((invoice) => {
     if (invoice.status === "draft" || invoice.status === "cancelled") return [];
     const base = {
@@ -152,7 +155,7 @@ function invoiceMilestones(bundle: ProjectBundle): Milestone[] {
 }
 
 /** The rows that lend their actor and date to the matching milestone. */
-function loggedEvents(bundle: ProjectBundle, rows: Activity[]): LoggedEvents {
+function loggedEvents(bundle: HistoryRecords, rows: Activity[]): LoggedEvents {
   const refs = [
     bundle.project._id,
     bundle.quote?._id,
@@ -170,7 +173,7 @@ function loggedEvents(bundle: ProjectBundle, rows: Activity[]): LoggedEvents {
 
 function toItem(
   milestone: Milestone,
-  bundle: ProjectBundle,
+  bundle: Pick<ProjectBundle, "team">,
   logged: Activity | undefined,
 ): ActivityFeedItem {
   const texts = MILESTONE_TEXTS[milestone.type];
@@ -202,6 +205,36 @@ function toItem(
   };
 }
 
+/** The milestones reached up to today, each with the row that logged it. */
+async function pastMilestones(
+  tenantId: string,
+  bundle: HistoryRecords,
+): Promise<{ milestone: Milestone; log: Activity | undefined }[]> {
+  const logged = loggedEvents(
+    bundle,
+    await GetModel(ActivityModel, tenantId).getAll(),
+  );
+  const now = helioNow();
+  return [
+    ...quoteMilestones(bundle),
+    ...siteMilestones(bundle, logged),
+    ...invoiceMilestones(bundle),
+  ]
+    .map((milestone) => {
+      const log = logged.get(logKey(milestone));
+      return { milestone: { ...milestone, at: log?.at ?? milestone.at }, log };
+    })
+    .filter(({ milestone }) => milestone.at.getTime() <= now);
+}
+
+/** How many events {@link projectActivity} lists for the same records. */
+export async function countActivity(
+  tenantId: string,
+  bundle: HistoryRecords,
+): Promise<number> {
+  return (await pastMilestones(tenantId, bundle)).length;
+}
+
 /**
  * The project's history for its Activity tab, newest first, up to today. It is
  * made of milestones that the project, its quote and its invoices carry
@@ -211,23 +244,9 @@ function toItem(
  */
 export async function projectActivity(
   tenantId: string,
-  bundle: ProjectBundle,
+  bundle: HistoryRecords & Pick<ProjectBundle, "team">,
 ): Promise<{ items: ActivityFeedItem[]; count: number }> {
-  const logged = loggedEvents(
-    bundle,
-    await GetModel(ActivityModel, tenantId).getAll(),
-  );
-  const now = helioNow();
-  const items = [
-    ...quoteMilestones(bundle),
-    ...siteMilestones(bundle, logged),
-    ...invoiceMilestones(bundle),
-  ]
-    .map((milestone) => {
-      const log = logged.get(logKey(milestone));
-      return { milestone: { ...milestone, at: log?.at ?? milestone.at }, log };
-    })
-    .filter(({ milestone }) => milestone.at.getTime() <= now)
+  const items = (await pastMilestones(tenantId, bundle))
     .map(({ milestone, log }) => toItem(milestone, bundle, log))
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   return { items, count: items.length };

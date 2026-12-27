@@ -27,10 +27,10 @@ export interface ProjectAccess {
 }
 
 /**
- * Everything the detail page of one project shows, read in one go: the
- * project, its tasks, its customer, its quote, its invoices and the team
- * members. The routes of the page build their answers from it. The quote and
- * the invoices are read only for a caller whose `access` covers them.
+ * Everything the detail page of one project shows: the project, its tasks, its
+ * customer, its quote, its invoices and the team members. Each route of the
+ * page reads only the parts its answer uses. The quote and the invoices are
+ * read only for a caller whose `access` covers them.
  */
 export interface ProjectBundle {
   access: ProjectAccess;
@@ -119,7 +119,9 @@ export async function loadInvoices(
   return invoices.sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime());
 }
 
-async function loadTeam(tenantId: string): Promise<Map<string, TeamMember>> {
+export async function loadTeam(
+  tenantId: string,
+): Promise<Map<string, TeamMember>> {
   const members = await GetModel(TeamMemberModel, tenantId).getAll();
   return new Map(members.map((member) => [member._id, member]));
 }
@@ -131,20 +133,11 @@ export async function loadQuote(
   return quoteId ? GetModel(QuoteModel, tenantId).get(quoteId) : undefined;
 }
 
-export async function loadBundle(
+export async function loadCustomer(
   tenantId: string,
-  id: string,
-  access: ProjectAccess,
-): Promise<ProjectBundle> {
-  const project = await loadProject(tenantId, id);
-  const [tasks, customer, quote, invoices, team] = await Promise.all([
-    loadTasks(tenantId, id),
-    GetModel(CustomerModel, tenantId).get(project.customer),
-    access.quotes ? loadQuote(tenantId, project.quote) : undefined,
-    access.invoices ? loadInvoices(tenantId, id) : [],
-    loadTeam(tenantId),
-  ]);
-  return { access, project, tasks, customer, quote, invoices, team };
+  customerId: string,
+): Promise<Customer | undefined> {
+  return GetModel(CustomerModel, tenantId).get(customerId);
 }
 
 export function countTasks(tasks: ProjectTask[]): TaskCounts {
