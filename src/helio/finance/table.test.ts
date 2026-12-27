@@ -4,9 +4,12 @@ import { Socket } from "node:net";
 import { afterEach, describe, it, mock } from "node:test";
 import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import { GetMetadata } from "@antelopejs/interface-core";
+import { DataAPIMeta } from "@antelopejs/interface-data-api/metadata";
 import { TableViewMeta } from "@antelopejs/interface-dms/base/table-view";
 import { Customer, CustomerModel } from "../crm/database";
-import { HelioSettingsModel } from "../settings/database";
+import { HelioSettings, HelioSettingsModel } from "../settings/database";
+import { buildDefaultSettings } from "../settings/defaults";
+import { settingsId } from "../settings/types";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import { invoiceController } from "./controller";
 import { Invoice, InvoiceModel } from "./database";
@@ -79,5 +82,25 @@ void describe("a new invoice", () => {
     const blank = { number: "   ", issuedAt: new Date("2024-06-01T10:00:00Z") };
     await add(blank);
     assert.strictEqual(blank.number, "F-2024-0002");
+  });
+
+  void it("accepts the number the longest pattern of the settings writes", async () => {
+    storeInvoices();
+    const invoiceNumberPattern = `${"H".repeat(32)}{SEQ:10}`;
+    storeRows(HelioSettingsModel, [
+      Object.assign(new HelioSettings(), buildDefaultSettings("default"), {
+        _id: settingsId("default"),
+        invoiceNumberPattern,
+      }),
+    ]);
+    const body: Partial<Invoice> = {};
+    await add(body);
+    assert.strictEqual(body.number, `${"H".repeat(32)}0000000001`);
+    const { validator } = GetMetadata(invoiceController, DataAPIMeta).fields
+      .number;
+    assert.deepStrictEqual(await validator?.(body.number), {
+      success: true,
+      data: body.number,
+    });
   });
 });

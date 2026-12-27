@@ -128,7 +128,7 @@ class invoiceDataAPI extends DataController(
     name: "$helio.finance.invoices.columns.number",
     type: new DefaultDataTypes.StringType({
       placeholder: "$helio.finance.invoices.placeholders.number",
-      maxLength: 20,
+      maxLength: 50,
     }),
     filterable: true,
     display: new DefaultDisplays.MonoDisplay({ copy: true }),
