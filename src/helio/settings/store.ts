@@ -72,15 +72,16 @@ async function readStored(tenantId: string): Promise<HelioSettingsValues> {
 }
 
 /**
- * Writes the whole row back, so a field the body does not name keeps its stored
- * value whatever the model's update does with absent keys.
+ * Writes `changes` alone, once the row exists: a save made at the same time
+ * keeps the fields this one does not name.
  */
 async function writeStored(
   tenantId: string,
-  values: HelioSettingsValues,
+  changes: Partial<HelioSettingsValues>,
 ): Promise<void> {
-  const { _id, ...rest } = values;
-  await settingsModel(tenantId).update(_id, rest);
+  const { _id } = await readStored(tenantId);
+  if (Object.keys(changes).length > 0)
+    await settingsModel(tenantId).update(_id, changes);
 }
 
 /**
@@ -217,12 +218,8 @@ export async function saveSettings(
   checkNumberPatterns(changes);
   if (changes.webhookHeaders)
     changes.webhookHeaders = withoutBlankHeaders(changes.webhookHeaders);
-  const merged: HelioSettingsValues = {
-    ...(await readStored(tenantId)),
-    ...changes,
-  };
-  await writeStored(tenantId, merged);
-  return toFormValues(tenantId, merged);
+  await writeStored(tenantId, changes);
+  return readSettings(tenantId);
 }
 
 /** Issues a new API key; the previous one stops working at once. */
@@ -230,10 +227,7 @@ export async function rotateApiKey(
   tenantId: string,
 ): Promise<{ value: string }> {
   const value = generateApiKey();
-  await writeStored(tenantId, {
-    ...(await readStored(tenantId)),
-    apiKey: value,
-  });
+  await writeStored(tenantId, { apiKey: value });
   return { value };
 }
 
@@ -242,12 +236,13 @@ export async function rotateApiKey(
  * key and the SMTP password keep integrations running through a reset.
  */
 export async function resetSettings(tenantId: string): Promise<{ ok: true }> {
-  const stored = await readStored(tenantId);
-  await writeStored(tenantId, {
-    ...buildDefaultSettings(tenantId),
-    apiKey: stored.apiKey,
-    smtpPassword: stored.smtpPassword,
-  });
+  const {
+    _id,
+    apiKey: _apiKey,
+    smtpPassword: _smtpPassword,
+    ...defaults
+  } = buildDefaultSettings(tenantId);
+  await writeStored(tenantId, defaults);
   return { ok: true };
 }
 
