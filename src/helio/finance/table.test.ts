@@ -10,6 +10,7 @@ import { Customer, CustomerModel } from "../crm/database";
 import { HelioSettings, HelioSettingsModel } from "../settings/database";
 import { buildDefaultSettings } from "../settings/defaults";
 import { settingsId } from "../settings/types";
+import { isObject } from "../shared/json";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import { invoiceController } from "./controller";
 import { Invoice, InvoiceModel } from "./database";
@@ -113,6 +114,38 @@ void describe("a new invoice", () => {
     await assert.rejects(add(reduced), { status: 400 });
     await assert.rejects(edit({ customer: "c1" }, { vatRate: 0.06 }), {
       status: 400,
+    });
+  });
+});
+
+void describe("an issued invoice", () => {
+  void it("never becomes a draft again", async () => {
+    storeInvoices();
+    for (const status of ["sent", "overdue"] as const)
+      await assert.rejects(edit({ status }, { status: "draft" }), {
+        status: 400,
+      });
+    await assert.doesNotReject(edit({ status: "draft" }, { status: "draft" }));
+  });
+
+  void it("is never deleted, unlike a draft once archived", () => {
+    const { controllerRowActionRules: rules } = GetMetadata(
+      invoiceController,
+      TableViewMeta,
+    );
+    const { delete: remove, archive } = rules ?? {};
+    assert.ok(isObject(remove) && isObject(archive));
+    assert.deepStrictEqual(remove.rule, {
+      and: [
+        { field: "isArchived", equals: true },
+        { field: "status", equals: "draft" },
+      ],
+    });
+    assert.deepStrictEqual(archive.rule, {
+      and: [
+        { field: "isArchived", notEquals: true },
+        { field: "status", in: ["draft", "paid", "cancelled"] },
+      ],
     });
   });
 });
