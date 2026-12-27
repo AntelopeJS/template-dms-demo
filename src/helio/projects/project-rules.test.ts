@@ -1,7 +1,10 @@
 import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
+import { guardNew } from "../shared/new-guard.test-helper";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import { Project, ProjectModel } from "./database";
+import "./list-page";
+import { projectController } from "./project-controller";
 import {
   assertClosable,
   assertPlanned,
@@ -30,6 +33,21 @@ void describe("the code of a project", () => {
     storeRows(ProjectModel, []);
     await assert.doesNotReject(assertUniqueCode(TENANT, " "));
     await assert.rejects(assertUniqueCode(TENANT, " ", "p1"), { status: 400 });
+  });
+});
+
+void describe("an imported project", () => {
+  void it("takes the next code when its row has none", async () => {
+    storeRows(ProjectModel, [projectOf("p1", "CH-0101")]);
+    const day = new Date("2026-12-28");
+    const { code } = await guardNew(
+      projectController,
+      Object.assign(projectOf("p2", ""), {
+        plannedStart: day,
+        plannedEnd: day,
+      }),
+    );
+    assert.strictEqual(code, "CH-0102");
   });
 });
 

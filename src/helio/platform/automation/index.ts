@@ -150,9 +150,9 @@ let pendingFirstRuns: Promise<string[]> = Promise.resolve([]);
 
 /**
  * Declares the five procedures shipped as code, in the background; call it
- * from start(). Never throws: Helio works without the automation module. The
- * procedures are the platform's, not a tenant's, so they are not written at
- * provisioning; their first runs wait for it, in `runHelioFirstRuns`.
+ * from start(). Never throws: a failure is logged, and Helio runs without its
+ * procedures. They are the platform's, not a tenant's, so they are not written
+ * at provisioning; their first runs wait for it, in `runHelioFirstRuns`.
  */
 export function startHelioAutomation(): void {
   pendingFirstRuns = declareProcedures().catch((error: unknown) => {

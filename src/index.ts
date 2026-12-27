@@ -54,8 +54,8 @@ export async function start(): Promise<void> {
 
 /**
  * Stops the service desk and telemetry simulators, which run on timers started
- * in the `DATABASE_INITIALIZED` hook, so nothing is written after the module is
- * gone.
+ * in the `DATABASE_INITIALIZED` hook: once the module is gone, only the
+ * workspace a round was writing is finished.
  */
 export function destroy(): void {
   stopServiceSimulator();

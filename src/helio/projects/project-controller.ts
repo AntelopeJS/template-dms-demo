@@ -27,11 +27,7 @@ import { quoteController } from "../sales/controller";
 import { DAY_MS } from "../shared/seed";
 import { teamController } from "../team/controller";
 import { Project, ProjectModel } from "./database";
-import {
-  CODE_MAX_LENGTH,
-  withoutCodeOnDuplicate,
-  withProjectCode,
-} from "./project-rules";
+import { CODE_MAX_LENGTH, withoutCodeOnDuplicate } from "./project-rules";
 import { projectTaskCounts } from "./task-counts";
 import { WorkspaceId, WorkspaceModel } from "../shared/workspace";
 
@@ -124,7 +120,6 @@ class projectDataAPI extends DataController(
   Project,
   {
     ...TableViewRoutes.All,
-    new: withProjectCode(TableViewRoutes.New),
     get: withoutCodeOnDuplicate(TableViewRoutes.Get),
   },
   Controller("/api/helio/projects"),
@@ -369,6 +364,7 @@ class projectDataAPI extends DataController(
 
   /** Helio installs in Belgium, so the country is filled in (it is required). */
   @Listable()
+  @Exported()
   @Column({
     name: "$helio.projects.columns.address",
     type: new DefaultDataTypes.AddressType({

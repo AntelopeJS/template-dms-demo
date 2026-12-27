@@ -297,17 +297,6 @@ function toPlan(rng: Rng, draft: Draft, crew: Crew): ProjectPlan {
   };
 }
 
-/**
- * The statuses anchored on today (installed, on site now). Those projects are
- * staffed first; the others then take their crews in the order the work
- * starts, moving a few working days later when nobody is free, so nobody is on
- * two sites the same day. A finished project never moves past the week before
- * today; paused projects book nobody.
- */
-const ANCHORED: ReadonlySet<ProjectStatus> = new Set([
-  "inspection",
-  "in_progress",
-]);
 /** The most working days a project may move by to find a free crew. */
 const MAX_SHIFT_DAYS = 15;
 
@@ -323,10 +312,12 @@ function crewRequest(draft: Draft, dates: Dates): CrewRequest {
 
 /**
  * The working days a project may move by: a finished one either way (it stays
- * signed off a week before today), a coming one only later.
+ * signed off a week before today), one installed only earlier, a coming one only
+ * later.
  */
 function shifts(status: ProjectStatus): number[] {
   const later = Array.from({ length: MAX_SHIFT_DAYS }, (_, at) => at + 1);
+  if (status === "inspection") return [0, ...later.map((day) => -day)];
   if (status !== "done") return [0, ...later];
   return [0, ...later.flatMap((day) => [day, -day])];
 }
@@ -337,7 +328,7 @@ function fits(draft: Draft, dates: Dates): boolean {
 }
 
 function staff(planner: CrewPlanner, draft: Draft): Crew | undefined {
-  if (ANCHORED.has(draft.status) || draft.status === "on_hold")
+  if (draft.status === "in_progress" || draft.status === "on_hold")
     return planner.assign(crewRequest(draft, draft.dates));
   for (const shift of shifts(draft.status)) {
     const dates = span(addWorkdays(draft.dates.start, shift), draft.days);
@@ -351,12 +342,18 @@ function staff(planner: CrewPlanner, draft: Draft): Crew | undefined {
   return planner.assign(crewRequest(draft, draft.dates));
 }
 
+/**
+ * Crews every project, so that nobody is on two sites the same day. The sites
+ * running now never move, so they are staffed first; the others follow in the
+ * order the work starts, moving a few working days when nobody is free. Paused
+ * projects book nobody.
+ */
 function assignCrews(drafts: Draft[]): Map<number, Crew> {
   const planner = new CrewPlanner(createRng(0x9e11000a));
   const crews = new Map<number, Crew>();
   const order = [...drafts].sort(
     (a, b) =>
-      Number(ANCHORED.has(b.status)) - Number(ANCHORED.has(a.status)) ||
+      Number(b.status === "in_progress") - Number(a.status === "in_progress") ||
       a.dates.start.getTime() - b.dates.start.getTime(),
   );
   for (const draft of order) {

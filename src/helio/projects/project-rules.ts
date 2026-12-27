@@ -3,10 +3,9 @@ import type { DataControllerCallback } from "@antelopejs/interface-data-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { QuoteModel } from "../sales/database";
 import { nextNumber } from "../settings/number-pattern";
-import { withBodyDefaults } from "../shared/body-defaults";
 import { helioNow } from "../shared/clock";
 import { isObject, isText, type JsonValue } from "../shared/json";
-import { ProjectModel } from "./database";
+import { type Project, ProjectModel } from "./database";
 
 /** How a project code is written, as a pattern of `nextNumber`. */
 const CODE_PATTERN = "CH-{SEQ:4}";
@@ -42,13 +41,15 @@ const blank = (value: JsonValue | undefined): boolean =>
   value === null ||
   (isText(value) && value.trim() === "");
 
-/** The `new` route with the code filled in when the body leaves it empty. */
-export function withProjectCode(
-  route: DataControllerCallback,
-): DataControllerCallback {
-  return withBodyDefaults(route, async (body, tenantId) => {
-    if (blank(body.code)) body.code = await nextProjectCode(tenantId);
-  });
+/**
+ * Fills in the code the body of a new project leaves empty. The table's `new`
+ * guard runs it, for a project typed in as for each row of an imported file.
+ */
+export async function fillProjectCode(
+  tenantId: string,
+  body: Partial<Pick<Project, "code">>,
+): Promise<void> {
+  if (blank(body.code)) body.code = await nextProjectCode(tenantId);
 }
 
 /**

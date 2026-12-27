@@ -341,6 +341,7 @@ const findManagers: ActionType<Record<string, never>, { userIds: string[] }> = {
   name: "$helio.platform.automation.actions.findManagers.name",
   description: "$helio.platform.automation.actions.findManagers.description",
   icon: "i-ph-users-three",
+  sideEffects: false,
   inputSchema: { type: "object", properties: {} },
   outputSchema: {
     type: "object",

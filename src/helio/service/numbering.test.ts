@@ -1,8 +1,12 @@
 import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
+import { HelioSettingsModel } from "../settings/database";
+import { guardNew } from "../shared/new-guard.test-helper";
 import { storeRows } from "../shared/stored-rows.test-helper";
+import { ticketController } from "./controller";
 import { Ticket, TicketModel } from "./database";
 import { assertUniqueNumber, nextTicketNumber } from "./numbering";
+import "./page";
 
 const TENANT = "default";
 const ticketOf = (_id: string, number: string) =>
@@ -17,6 +21,22 @@ void describe("the number of a ticket", () => {
       ticketOf("t2", "T-9999999999"),
     ]);
     assert.strictEqual(await nextTicketNumber(TENANT), "T-1010");
+  });
+
+  void it("is given to each row of an imported file that leaves it empty", async () => {
+    storeRows(TicketModel, [ticketOf("t1", "T-1009")]);
+    storeRows(HelioSettingsModel, []);
+    const { number } = await guardNew(ticketController, ticketOf("t2", ""));
+    assert.strictEqual(number, "T-1010");
+  });
+
+  void it("follows the others past a ticket stored without one", async () => {
+    storeRows(TicketModel, [
+      ticketOf("t1", "T-1009"),
+      Object.assign(new Ticket(), { _id: "t2" }),
+    ]);
+    assert.strictEqual(await nextTicketNumber(TENANT), "T-1010");
+    await assert.doesNotReject(assertUniqueNumber(TENANT, "T-1010"));
   });
 
   void it("is refused when another ticket carries it", async () => {
