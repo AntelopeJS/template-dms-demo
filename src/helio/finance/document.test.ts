@@ -112,6 +112,18 @@ void describe("the company of an invoice document", () => {
   });
 });
 
+void describe("the account of an invoice document", () => {
+  void it("is the one of the settings alone", () => {
+    const iban = "BE68 5390 0754 7034";
+    const html = print({
+      company: companyIdentity({ ...settings, iban }),
+      terms: settings,
+    });
+    const accounts = html.match(/BE\d{2}( \d{4}){3}/g);
+    assert.deepStrictEqual(accounts, [iban]);
+  });
+});
+
 void describe("the structured reference of an invoice", () => {
   void it("differs from one number of a pattern to the next", () => {
     for (const [first, second] of [
