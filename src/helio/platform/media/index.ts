@@ -135,14 +135,16 @@ async function declare(
  * a time, yielding to the event loop between them, so the generation never
  * holds it for long.
  */
-async function declareMedia(): Promise<Tally> {
+async function declareMedia(signal?: AbortSignal): Promise<Tally> {
   const { folders, assets } = plannedContent();
   const tally: Tally = {};
   for (const folder of folders) {
+    signal?.throwIfAborted();
     await declare(tally, folder.key, () => EnsureMediaFolder(folder));
   }
   for (const { source, ...asset } of assets) {
     await yieldToEventLoop();
+    signal?.throwIfAborted();
     await declare(tally, asset.key, () =>
       ImportMediaAsset({
         tenantId: DEFAULT_TENANT_ID,
@@ -157,10 +159,11 @@ async function declareMedia(): Promise<Tally> {
 /**
  * Writes Helio's media library, shipped as code: folders and files declared by
  * stable keys. Called when the DMS provisions the default tenant; the content
- * is written once, and from then on it belongs to the tenant's members.
+ * is written once, and from then on it belongs to the tenant's members. Once
+ * `signal` aborts, no other declaration starts and the step rejects.
  */
-export async function provisionHelioMedia(): Promise<void> {
-  const tally = await declareMedia();
+export async function provisionHelioMedia(signal?: AbortSignal): Promise<void> {
+  const tally = await declareMedia(signal);
   Logging.Info(`[helio] media library declared: ${JSON.stringify(tally)}`);
   if (tally.failed) {
     throw new Error(`${tally.failed} media declaration(s) failed`);

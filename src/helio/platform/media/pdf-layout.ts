@@ -6,6 +6,7 @@ import {
   type PdfPage,
   type Rgb,
   textWidth,
+  type FontStyle,
 } from "../../sales/pdf";
 
 /** The structured content of one document, written top to bottom. */
@@ -136,12 +137,17 @@ function drawMark(
 }
 
 /** Splits a text into lines no wider than `width`. */
-export function wrap(text: string, width: number, size = BODY_SIZE): string[] {
+export function wrap(
+  text: string,
+  width: number,
+  size = BODY_SIZE,
+  font: FontStyle = "regular",
+): string[] {
   const lines: string[] = [];
   let line = "";
   for (const word of text.split(/\s+/)) {
     const candidate = line ? `${line} ${word}` : word;
-    if (textWidth(candidate, size, "regular") > width && line) {
+    if (textWidth(candidate, size, font) > width && line) {
       lines.push(line);
       line = word;
     } else line = candidate;
@@ -215,12 +221,11 @@ class DocWriter {
       color: WHITE,
       align: "right",
     });
-    page.text(MARGIN, 132, fitText(spec.title, CONTENT_WIDTH, 20, "bold"), {
-      size: 20,
-      font: "bold",
-      color: INK,
-    });
-    this.y = 132;
+    this.y = 108;
+    for (const line of wrap(spec.title, CONTENT_WIDTH, 20, "bold")) {
+      this.y += 24;
+      page.text(MARGIN, this.y, line, { size: 20, font: "bold", color: INK });
+    }
     if (spec.subtitle) {
       for (const line of wrap(spec.subtitle, CONTENT_WIDTH, 11)) {
         this.y += 17;
