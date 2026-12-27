@@ -3,7 +3,9 @@ import { afterEach, describe, it, mock } from "node:test";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import * as realtime from "@antelopejs/interface-dms/realtime";
-import { CustomerModel, Deal, DealModel } from "../../crm/database";
+import * as mailing from "@antelopejs/interface-dms-mailing";
+import type { SendStatus } from "@antelopejs/interface-dms-mailing";
+import { Customer, CustomerModel, Deal, DealModel } from "../../crm/database";
 import { ActivityModel } from "../../dashboard/database";
 import { Invoice, InvoiceModel } from "../../finance/database";
 import { ProjectModel } from "../../projects/database";
@@ -26,11 +28,19 @@ const run = {
   log: () => undefined,
 };
 
-/** Stores one invoice of the publisher's workspace, "F-1", and answers it. */
-function storeInvoice(fields: Partial<Invoice>): Invoice {
+const customer = { _id: "cust-1", name: "Marie", email: "marie@example.com" };
+
+/** Makes the Mailing module answer `status` to each e-mail. */
+function answerSends(status: SendStatus) {
+  mock.method(mailing, "SendTemplate", async () => ({ sendId: "s1", status }));
+}
+
+/** Stores one invoice of the publisher's workspace, and answers it. */
+function storeInvoice(
+  fields: Partial<Invoice> & Pick<Invoice, "_id">,
+): Invoice {
   const invoice = Object.assign(new Invoice(), {
-    _id: "F-1",
-    number: "F-1",
+    number: fields._id,
     customer: "cust-1",
     amountDue: 12_100,
     ...fields,
@@ -39,9 +49,10 @@ function storeInvoice(fields: Partial<Invoice>): Invoice {
   storeRows(InvoiceModel, rows);
   storeTransitions(GetModel(InvoiceModel, DEFAULT_TENANT_ID).table, rows);
   storeRows(HelioSettingsModel, []);
-  storeRows(CustomerModel, []);
+  storeRows(CustomerModel, [Object.assign(new Customer(), customer)]);
   storeRows(ActivityModel, []);
   mock.method(realtime, "PublishMessage", async () => undefined);
+  answerSends("sent");
   return invoice;
 }
 
@@ -72,7 +83,11 @@ void describe("the kick-off of a signed quote", () => {
 
 void describe("the reminder of the overdue invoices", () => {
   void it("reaches an invoice nobody looked at since its due date", async () => {
-    const invoice = storeInvoice({ status: "sent", dueAt: daysAgo(20) });
+    const invoice = storeInvoice({
+      _id: "F-1",
+      status: "sent",
+      dueAt: daysAgo(20),
+    });
     const { reminded } = await remindOverdue.execute({}, run);
     assert.strictEqual(reminded, 1);
     assert.strictEqual(invoice.status, "overdue");
@@ -85,6 +100,7 @@ void describe("the reminder of the overdue invoices", () => {
       now: new Date("2026-06-15T06:00:00Z"),
     });
     const invoice = storeInvoice({
+      _id: "F-2",
       status: "overdue",
       dueAt: new Date("2026-05-20T12:00:00Z"),
       remindedAt: new Date("2026-06-08T06:00:01Z"),
@@ -92,5 +108,22 @@ void describe("the reminder of the overdue invoices", () => {
     });
     await remindOverdue.execute({ minDaysBetween: 7 }, run);
     assert.strictEqual(invoice.reminderCount, 2);
+  });
+
+  void it("goes out again when its e-mail failed, not when it was held back", async () => {
+    const invoice = storeInvoice({
+      _id: "F-3",
+      status: "overdue",
+      dueAt: daysAgo(20),
+    });
+    answerSends("failed");
+    const failed = await remindOverdue.execute({}, run);
+    assert.deepStrictEqual(
+      [failed.reminded, invoice.reminderCount],
+      [0, undefined],
+    );
+    answerSends("suppressed");
+    const heldBack = await remindOverdue.execute({}, run);
+    assert.deepStrictEqual([heldBack.reminded, invoice.reminderCount], [1, 1]);
   });
 });

@@ -35,7 +35,7 @@ function storeOverdue(): Invoice {
 const countDone = (results: PromiseSettledResult<number>[]) =>
   results.filter(({ status }) => status === "fulfilled").length;
 
-afterEach(() => mock.restoreAll());
+afterEach(() => mock.reset());
 
 void describe("two actions on one invoice at once", () => {
   void it("pay or cancel it, never both", async () => {
@@ -48,14 +48,15 @@ void describe("two actions on one invoice at once", () => {
     assert.strictEqual(invoice.status, "paid");
   });
 
-  void it("remind its customer once", async () => {
+  void it("remind its customer once, until a minute later", async () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
     const invoice = storeOverdue();
-    const results = await Promise.allSettled([
-      remindInvoices(TENANT, ["i1"]),
-      remindInvoices(TENANT, ["i1"]),
-    ]);
+    const remind = () => remindInvoices(TENANT, ["i1"]);
+    const results = await Promise.allSettled([remind(), remind()]);
     assert.strictEqual(countDone(results), 1);
-    await remindInvoices(TENANT, ["i1"]);
+    await assert.rejects(remind(), { status: 409 });
+    mock.timers.tick(60_000);
+    await remind();
     assert.strictEqual(invoice.reminderCount, 2);
   });
 });

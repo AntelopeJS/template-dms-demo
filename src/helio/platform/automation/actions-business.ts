@@ -91,7 +91,9 @@ type ConfirmationOutput = {
 /**
  * Sends the due reminder of each overdue invoice. A step whose channel is not
  * e-mail, such as a registered letter, is posted by the office: the step is
- * recorded on the invoice but nothing is e-mailed.
+ * recorded on the invoice but nothing is e-mailed. An e-mail that failed is not
+ * recorded, so the next run sends it again; one held back by the suppression
+ * list is, so the schedule goes on to the step sent by post.
  */
 const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
   id: "helio.remind-overdue-invoices",
@@ -146,21 +148,27 @@ const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
     const reminded: Invoice[] = [];
     let sent = 0;
     for (const { invoice: read, step } of due) {
-      const invoice = await recordReminder(DEFAULT_TENANT_ID, read._id);
-      if (!invoice) continue;
-      reminded.push(invoice);
-      if (step.channel !== "email") {
-        ctx.log("info", `${invoice.number}: ${step.channel} to send`);
-        continue;
-      }
-      const result = await mailInvoiceReminder(
+      const deliver = async (invoice: Invoice, reminderNumber: number) => {
+        if (step.channel !== "email") {
+          ctx.log("info", `${invoice.number}: ${step.channel} to send`);
+          return true;
+        }
+        const result = await mailInvoiceReminder(
+          DEFAULT_TENANT_ID,
+          invoice,
+          reminderNumber,
+          MAIL_SOURCES.overdueReminders,
+        );
+        if (result && SENT.has(result.status)) sent += 1;
+        else ctx.log("warn", `reminder for ${invoice.number} not delivered`);
+        return !!result && result.status !== "failed";
+      };
+      const invoice = await recordReminder(
         DEFAULT_TENANT_ID,
-        invoice,
-        invoice.reminderCount ?? 1,
-        MAIL_SOURCES.overdueReminders,
+        read._id,
+        deliver,
       );
-      if (result && SENT.has(result.status)) sent += 1;
-      else ctx.log("warn", `reminder for ${invoice.number} not delivered`);
+      if (invoice) reminded.push(invoice);
     }
     if (reminded.length > 0) {
       await PublishMessage(INVOICES_TOPIC, "reminded", {

@@ -1,3 +1,4 @@
+import assert from "node:assert";
 import { mock } from "node:test";
 import { RegisterSchema } from "@antelopejs/interface-database-decorators";
 import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
@@ -51,7 +52,7 @@ export function storeRows<T extends Row>(model: StoredModel<T>, rows: T[]) {
 
 /**
  * Makes the `atomicMutation` of `table` move the status of the row of `rows` it
- * names, as a database does: only from the status it expects.
+ * names, as a database does: only from the status it expects, and to another.
  */
 export function storeTransitions(
   table: { atomicMutation(...args: never[]): object },
@@ -62,6 +63,7 @@ export function storeTransitions(
     "atomicMutation",
     (id: string, { expectedRevision, nextRevision, patch }: Transition) => ({
       run: async () => {
+        assert.notStrictEqual(nextRevision, expectedRevision);
         const row = rows.find(({ _id }) => _id === id);
         if (row?.status !== expectedRevision) return "conflict";
         Object.assign(row, patch, { status: nextRevision });

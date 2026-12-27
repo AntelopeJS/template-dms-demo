@@ -184,21 +184,27 @@ export async function markInvoicesPaid(
   return invoices.length;
 }
 
-/** The invoices whose reminder is being recorded. */
+/** How long an invoice just reminded takes no other reminder. */
+const REMINDER_HOLD_MS = 60_000;
+
+/** The invoices being reminded, or reminded within the last minute. */
 const reminding = new Set<string>();
 
 /**
  * Stamps a reminder on an overdue invoice and answers it as stamped, its
  * `reminderCount` being the number of that reminder. Answers undefined when
- * the invoice is not overdue any more, or when another reminder of it is being
- * recorded: a button clicked twice reminds the customer once.
+ * the invoice is not overdue any more, or when it was reminded within the last
+ * minute: a button clicked twice reminds the customer once. `deliver` runs
+ * before the stamp, and one that answers false leaves the invoice as it was.
  */
 export async function recordReminder(
   tenantId: string,
   id: string,
+  deliver?: (invoice: Invoice, reminderNumber: number) => Promise<boolean>,
 ): Promise<Invoice | undefined> {
   if (reminding.has(id)) return undefined;
   reminding.add(id);
+  let isStamped = false;
   try {
     const [invoice] = await pickInvoices(
       tenantId,
@@ -206,14 +212,16 @@ export async function recordReminder(
       ({ status }) => status === "overdue",
     );
     if (!invoice) return undefined;
-    const stamp = {
-      remindedAt: new Date(helioNow()),
-      reminderCount: (invoice.reminderCount ?? 0) + 1,
-    };
-    const isStamped = await moveInvoice(tenantId, invoice, "overdue", stamp);
-    return isStamped ? Object.assign(invoice, stamp) : undefined;
+    const reminderCount = (invoice.reminderCount ?? 0) + 1;
+    if (deliver && !(await deliver(invoice, reminderCount))) return undefined;
+    const stamp = { remindedAt: new Date(helioNow()), reminderCount };
+    await GetModel(InvoiceModel, tenantId).update(id, stamp);
+    isStamped = true;
+    return Object.assign(invoice, stamp);
   } finally {
-    reminding.delete(id);
+    const release = () => reminding.delete(id);
+    if (isStamped) setTimeout(release, REMINDER_HOLD_MS).unref();
+    else release();
   }
 }
 
