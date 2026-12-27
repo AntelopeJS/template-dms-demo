@@ -51,15 +51,17 @@ export async function provisionSaasShowcase(): Promise<void> {
 }
 
 /**
- * The demo clock: moves the installer workspaces' dates on, and adds to the
- * plans the pages a Helio domain registered since the last boot. A failure is
- * logged, never thrown: the showcase must not keep the DMS from serving.
+ * The demo clock: moves the installer workspaces' dates on, writes the invoices
+ * Helio SRL got since the last boot, and adds to the plans the pages a Helio
+ * domain registered since. A failure is logged, never thrown: the showcase must
+ * not keep the DMS from serving.
  */
 async function upkeepShowcase(): Promise<void> {
   try {
     await grantNewPermissions(await readGrantablePermissions());
     const now = new Date(helioNow());
     for (const workspace of WORKSPACES) await upkeepWorkspace(workspace, now);
+    await writeDefaultBilling(now);
   } catch (error) {
     Logging.Error(`${LOG_PREFIX} upkeep failed`, error);
   }
