@@ -27,6 +27,7 @@ const lintRejects: Journey = {
     "the scaffolded project's lint rejects a `debugger` statement and a type-aware violation (`typescript(no-unsafe-assignment)`), its typecheck a wrongly typed value and its format check an unformatted file, so the configs it inherits are live",
   entryPoint:
     "`pnpm run lint` (twice), `pnpm run typecheck` and `pnpm run format:check` after adding `src/verify-broken.ts`",
+  withoutDatabase: true,
   async run(context) {
     const project = await scaffolded(context);
     const file = join(project, "src", "verify-broken.ts");
@@ -158,6 +159,7 @@ const docsClaims: Journey = {
     "what README.md and AGENTS.md claim holds in the scaffolded project: every `pnpm` command they name is a script, `pnpm dev` runs what the README says, the Environment table lists exactly what `envOverrides` maps, and the module table, default database and ports are the ones `antelope.config.ts` sets",
   entryPoint:
     'reading README.md and AGENTS.md of a project created with `ajs project init --template "DMS Demo"`',
+  withoutDatabase: true,
   async run(context) {
     const project = await scaffolded(context);
     const readme = read(project, "README.md");

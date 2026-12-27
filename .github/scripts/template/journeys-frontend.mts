@@ -28,6 +28,7 @@ const frontendChecks: Journey = {
     "the frontend module's own lint (locales and ESLint) and Vitest suite pass in the scaffolded project, and a failing test added to it fails the suite",
   entryPoint:
     "`pnpm --dir frontend-vue lint` and `pnpm --dir frontend-vue test`, as the README tells the user to run the frontend checks",
+  withoutDatabase: true,
   async run(context) {
     const project = await scaffolded(context);
     const lint = await context.command(
@@ -78,6 +79,7 @@ const frontendVerify: Journey = {
   title:
     "`pnpm frontend:verify` builds and type-checks `frontend-vue` against the installed `@antelopejs/dms-frontend` and `@antelopejs/dms`, without a backend",
   entryPoint: "`pnpm frontend:verify` in the scaffolded project",
+  withoutDatabase: true,
   async run(context) {
     const project = await scaffolded(context);
     const verify = await context.command(
