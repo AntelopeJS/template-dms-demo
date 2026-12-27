@@ -281,6 +281,7 @@
         "codeRequired": "Give the project a code: only a new project can leave it empty.",
         "datesRequired": "Set the planned start and the planned end.",
         "endBeforeStart": "The planned end cannot come before the start.",
+        "invoiced": "An invoice was issued for this project: it can no longer be deleted.",
         "quoteOfOtherCustomer": "This quote is made out to another customer. Pick one of this customer's quotes or leave the field empty."
       }
     }

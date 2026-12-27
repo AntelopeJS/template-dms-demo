@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
+import { Invoice, InvoiceModel, type InvoiceStatus } from "../finance/database";
 import { guardNew } from "../shared/new-guard.test-helper";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import {
@@ -12,6 +13,7 @@ import "./list-page";
 import { projectController } from "./project-controller";
 import {
   assertClosable,
+  assertNotInvoiced,
   assertPlanned,
   assertUniqueCode,
   deleteTasksOfDeleted,
@@ -85,5 +87,18 @@ void describe("the deletion of projects", () => {
       tasks.map(({ project }) => project),
       ["refused", "other"],
     );
+  });
+
+  void it("is refused once an invoice was issued", async () => {
+    const invoiceOf = (project: string, status: InvoiceStatus) =>
+      Object.assign(new Invoice(), { _id: `i-${project}`, project, status });
+    storeRows(InvoiceModel, [
+      invoiceOf("p1", "draft"),
+      invoiceOf("p2", "cancelled"),
+    ]);
+    await assert.doesNotReject(assertNotInvoiced(TENANT, ["p1", "p3"]));
+    await assert.rejects(assertNotInvoiced(TENANT, ["p1", "p2"]), {
+      status: 409,
+    });
   });
 });

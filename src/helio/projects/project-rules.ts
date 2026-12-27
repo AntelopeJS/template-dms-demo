@@ -1,6 +1,7 @@
 import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import type { DataControllerCallback } from "@antelopejs/interface-data-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
+import { InvoiceModel } from "../finance/database";
 import { QuoteModel } from "../sales/database";
 import { nextNumber } from "../settings/number-pattern";
 import { helioNow } from "../shared/clock";
@@ -182,6 +183,22 @@ export async function assertQuoteOfCustomer(
       field: "quote",
     });
   }
+}
+
+/**
+ * Refuses (409) to delete a project an invoice was issued for: the invoice stays
+ * in the books, and must keep the project it bills.
+ */
+export async function assertNotInvoiced(
+  tenantId: string,
+  projectIds: string[],
+): Promise<void> {
+  const invoices = await GetModel(InvoiceModel, tenantId).getBy(
+    "project",
+    ...projectIds,
+  );
+  if (invoices.some(({ status }) => status !== "draft"))
+    throw new HTTPResult(409, { message: "$helio.projects.rules.invoiced" });
 }
 
 /**
