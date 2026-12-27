@@ -195,13 +195,14 @@ function calloutOf(token: Tokens.Blockquote): ProseCalloutToken | undefined {
  * server sent.
  */
 export function parseProse(markdown: string): Token[] {
-  const usedIds = new Map<string, number>();
+  const usedIds = new Set<string>();
 
   function uniqueId(text: string): string {
     const base = slugify(text) || SECTION_FALLBACK_SLUG;
-    const count = usedIds.get(base) ?? 0;
-    usedIds.set(base, count + 1);
-    return count ? `${base}-${count + 1}` : base;
+    let id = base;
+    for (let copy = 2; usedIds.has(id); copy += 1) id = `${base}-${copy}`;
+    usedIds.add(id);
+    return id;
   }
 
   function visit(tokens: Token[]): Token[] {
