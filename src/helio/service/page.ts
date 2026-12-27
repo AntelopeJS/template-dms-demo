@@ -24,7 +24,7 @@ import {
   assertCanWriteTickets,
   setTicketWriteAction,
 } from "./access";
-import { logTicketReopened, logTicketResolved } from "./activity";
+import { logTicketReopened, ticketClosed } from "./activity";
 import { ticketHolders } from "./assignees";
 import { ticketController } from "./controller";
 import { TicketModel } from "./database";
@@ -188,10 +188,11 @@ export class PageHelioService extends PageController(
             body.site === undefined ? current.site : body.site,
           );
         }
-        if (body.status === undefined) return undefined;
-        if (isClosing(body.status) && !isClosing(current.status))
-          return () => logTicketResolved(tenantId, id);
-        if (!isClosing(body.status) && isClosing(current.status))
+        const { status } = body;
+        if (status === undefined) return undefined;
+        if (isClosing(status) && !isClosing(current.status))
+          return () => ticketClosed(tenantId, id, status);
+        if (!isClosing(status) && isClosing(current.status))
           return () => logTicketReopened(tenantId, id);
         return undefined;
       },
