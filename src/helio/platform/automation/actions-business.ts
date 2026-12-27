@@ -88,7 +88,7 @@ type ReminderOutput = {
 
 /** What the kick-off planning reports: where the kick-off went. */
 type KickoffOutput = {
-  target: "project" | "deal";
+  target: "project" | "deal" | "none";
   summary: string;
   link: string;
 };
@@ -219,9 +219,9 @@ async function kickoffTask(
 
 /**
  * Prepares the kick-off of a signed quote: a task on its project, or, while
- * the quote has no project yet, a kick-off next step on its deal. That step is
- * worded in each reader's language by the deals' `nextStepLine` until one is
- * typed again.
+ * the quote has no project yet, a kick-off next step on its deal; a quote with
+ * neither gets nothing. That step is worded in each reader's language by the
+ * deals' `nextStepLine` until one is typed again.
  */
 const planKickoff: ActionType<{ quoteId?: string }, KickoffOutput> = {
   id: "helio.plan-kickoff",
@@ -244,7 +244,7 @@ const planKickoff: ActionType<{ quoteId?: string }, KickoffOutput> = {
       target: {
         type: "string",
         title: "$helio.platform.automation.fields.target",
-        enum: ["project", "deal"],
+        enum: ["project", "deal", "none"],
       },
       summary: {
         type: "string",
@@ -275,18 +275,17 @@ const planKickoff: ActionType<{ quoteId?: string }, KickoffOutput> = {
         link: `${PROJECT_PAGE_URL}/${project._id}`,
       };
     }
-    if (quote.deal) {
-      await GetModel(DealModel, DEFAULT_TENANT_ID).update(quote.deal, {
-        kickoffQuote: quote.number,
-        lastActivityAt: new Date(helioNow()),
-      });
+    const link = `${QUOTES_PAGE_URL}?record=${quote._id}`;
+    if (!quote.deal) {
+      ctx.log("warn", `${quote.number} has no project nor deal to carry it`);
+      return { target: "none", summary: who, link };
     }
+    await GetModel(DealModel, DEFAULT_TENANT_ID).update(quote.deal, {
+      kickoffQuote: quote.number,
+      lastActivityAt: new Date(helioNow()),
+    });
     ctx.log("info", "no project yet: the deal carries the kick-off");
-    return {
-      target: "deal",
-      summary: who,
-      link: `${QUOTES_PAGE_URL}?record=${quote._id}`,
-    };
+    return { target: "deal", summary: who, link };
   },
 };
 
@@ -378,4 +377,4 @@ export const businessActionTypes = [
   remindOverdueInvoices,
   planKickoff,
   confirmInstallations,
-];
+] as const;
