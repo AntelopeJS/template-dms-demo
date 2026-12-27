@@ -28,6 +28,7 @@ import { PORTAL_BASE_URL, QUOTE_ACTIONS_API } from "./links";
 import { VALIDITY_DAYS } from "./options";
 import { PageHelioQuotes } from "./page";
 import { helioNow } from "../shared/clock";
+import { attachment } from "../shared/attachment";
 import { isText, type JsonValue } from "../shared/json";
 import { REASON_LENGTH } from "../shared/text-limits";
 import { WorkspaceId } from "../shared/workspace";
@@ -294,7 +295,7 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
       language: documentLanguage(acceptLanguage),
     });
     return HTTPResult.withHeaders(new HTTPResult(200, pdf, "application/pdf"), {
-      "Content-Disposition": `attachment; filename="${quote.number}.pdf"`,
+      "Content-Disposition": attachment(`${quote.number}.pdf`),
     });
   }
 }

@@ -50,6 +50,7 @@ import {
   invoicesTable,
   markPaidFields,
 } from "./table";
+import { attachment } from "../shared/attachment";
 import { helioNow } from "../shared/clock";
 import { WorkspaceId } from "../shared/workspace";
 
@@ -128,7 +129,7 @@ export class PageHelioInvoices extends PageController(
     return HTTPResult.withHeaders(
       new HTTPResult(200, html, "text/html; charset=utf-8"),
       {
-        "Content-Disposition": `attachment; filename="${invoice.number}.html"`,
+        "Content-Disposition": attachment(`${invoice.number}.html`),
       },
     );
   }
