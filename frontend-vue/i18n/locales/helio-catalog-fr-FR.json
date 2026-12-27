@@ -32,7 +32,8 @@
         },
         "errors": {
           "inUse": "Cette gamme contient encore des produits : déplacez-les vers une autre gamme avant de la supprimer.",
-          "hasRanges": "Cette famille contient encore des gammes : supprimez-les ou déplacez-les d'abord."
+          "hasRanges": "Cette famille contient encore des gammes : supprimez-les ou déplacez-les d'abord.",
+          "twoLevels": "Une catégorie est une famille ou une gamme d'une famille : choisissez une famille sans parent, et laissez le champ vide pour une famille qui contient des gammes."
         }
       },
       "products": {

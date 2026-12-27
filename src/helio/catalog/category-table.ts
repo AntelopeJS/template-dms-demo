@@ -1,13 +1,13 @@
 import type { ProductCategoryRow } from "./category-controller";
 import type { TableViewOptions } from "@antelopejs/interface-dms/base/table-view";
-import { refuseUsedCategories } from "./category-usage";
+import { assertTwoLevels, refuseUsedCategories } from "./category-usage";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /**
  * The ranges products are filed under, managed on the catalog page below the
  * products: a compact list sorted by name and edited in a small modal. The
- * family quick filter narrows it to one family, and deleting a category goes
- * through `refuseUsedCategories`.
+ * family quick filter narrows it to one family, every write keeps the tree two
+ * levels deep, and deleting a category goes through `refuseUsedCategories`.
  */
 export const categoryTableOptions: TableViewOptions<ProductCategoryRow> = {
   caption: "$helio.catalog.categories.caption",
@@ -51,6 +51,10 @@ export const categoryTableOptions: TableViewOptions<ProductCategoryRow> = {
     },
   },
   guards: {
+    new: (ctx, { body }) =>
+      assertTwoLevels(getRequestTenantId(ctx), body.parent),
+    edit: (ctx, { id, body }) =>
+      assertTwoLevels(getRequestTenantId(ctx), body.parent, id),
     delete: (ctx, { ids }) =>
       refuseUsedCategories(getRequestTenantId(ctx), ids),
   },

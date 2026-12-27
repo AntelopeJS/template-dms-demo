@@ -45,8 +45,8 @@ function contentLanguageOf(header: string | undefined): string {
 }
 
 /**
- * The top-level families only, for the parent picker of a category: a
- * category tree stays two levels deep. Read-only, select route only.
+ * The categories as a parent picker reads them, one level deep. Read-only,
+ * select route only.
  */
 @RegisterDataController()
 class productFamilyDataAPI extends DataController(
