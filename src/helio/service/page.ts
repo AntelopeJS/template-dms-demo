@@ -255,9 +255,10 @@ PageHelioService.table.navBadge({
   count: async (ctx, user) => {
     await assertCanRun(listTickets, ctx, user);
     const tenantId = await openWorkspace(getRequestTenantId(ctx));
-    const open = (await GetModel(TicketModel, tenantId).getAll()).filter(
-      (ticket) => !ticket.resolvedAt,
-    );
+    const open = await GetModel(TicketModel, tenantId)
+      .table.filter((ticket) => ticket.key("resolvedAt").default(null).eq(null))
+      .pluck("status")
+      .run();
     const fresh = open.some((ticket) => ticket.status === "new");
     return { count: open.length, tone: fresh ? "warning" : "info" };
   },
