@@ -41,6 +41,7 @@ import {
   STOCK_LEVELS,
   type StockLevel,
 } from "./options";
+import { isNumber } from "../shared/json";
 import { ROW_ID_SEPARATOR } from "../shared/row-id";
 import { WorkspaceModel } from "../shared/workspace";
 
@@ -230,7 +231,7 @@ class productDataAPI extends DataController(
   @Access(AccessMode.ReadOnly)
   get margin(): number | null {
     const { price, cost } = this.table;
-    if (!price || cost === undefined) return null;
+    if (!price || !isNumber(cost)) return null;
     return Math.round(((price - cost) / price) * 1000) / 1000;
   }
 
@@ -322,7 +323,8 @@ class productDataAPI extends DataController(
   @Computed(
     (row) => {
       const threshold = row.key("stockMin").default(0);
-      return threshold.gt(0).and(row.key("stock").default(0).lt(threshold));
+      const stock = row.key("stock").default(threshold);
+      return threshold.gt(0).and(stock.lt(threshold));
     },
     { default: false },
   )
@@ -479,7 +481,7 @@ class productDataAPI extends DataController(
   @Access(AccessMode.ReadOnly)
   get stockLevel(): StockLevel {
     const { stock, stockMin } = this.table;
-    if (stock === undefined) return "not_stocked";
+    if (!isNumber(stock)) return "not_stocked";
     if (!stockMin) return "in_stock";
     if (stock < stockMin) return "reorder";
     return stock < stockMin * LOW_STOCK_MARGIN ? "running_low" : "in_stock";
@@ -494,7 +496,7 @@ class productDataAPI extends DataController(
   @Access(AccessMode.ReadOnly)
   get stockStatus(): CellSubline | null {
     const { stock, stockMin } = this.table;
-    if (stock === undefined || !stockMin) return null;
+    if (!isNumber(stock) || !stockMin) return null;
     const params = { min: stockMin };
     if (stock < stockMin) {
       return {
