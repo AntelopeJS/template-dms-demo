@@ -21,6 +21,7 @@ export interface DocumentTexts {
   paid: string;
   amountDue: string;
   paymentTitle: string;
+  /** Where to pay; `{bank}` is the account, with its BIC when there is one. */
   paymentLine: string;
   communication: string;
   paidStamp: string;
@@ -57,7 +58,7 @@ const FR: DocumentTexts = {
   paid: "Déjà payé",
   amountDue: "Reste à payer",
   paymentTitle: "Paiement",
-  paymentLine: "À verser avant le {date} sur le compte {iban} (BIC {bic}).",
+  paymentLine: "À verser avant le {date} sur le compte {bank}.",
   communication: "Communication structurée :",
   paidStamp: "Payée",
   cancelledStamp: "Annulée",
@@ -99,7 +100,7 @@ const EN: DocumentTexts = {
   paid: "Already paid",
   amountDue: "Amount due",
   paymentTitle: "Payment",
-  paymentLine: "Please pay by {date} to account {iban} (BIC {bic}).",
+  paymentLine: "Please pay by {date} to account {bank}.",
   communication: "Structured reference:",
   paidStamp: "Paid",
   cancelledStamp: "Cancelled",

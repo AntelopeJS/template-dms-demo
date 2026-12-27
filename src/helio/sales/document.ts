@@ -166,7 +166,7 @@ function drawParties(page: PdfPage, f: Formatters, input: QuoteDocumentInput) {
     `${f.texts.vat} ${issuer.vatNumber}`,
     issuer.phone,
     issuer.email,
-  ];
+  ].filter(Boolean);
   page.text(LEFT, 116, issuer.name, {
     size: 9.5,
     font: "bold",
@@ -376,7 +376,9 @@ function drawFooters(
     `${f.texts.vat} ${company.vatNumber}`,
     `IBAN ${company.iban}`,
     company.website,
-  ].join("  ·  ");
+  ]
+    .filter(Boolean)
+    .join("  ·  ");
   doc.pages.forEach((page, i) => {
     page.line(LEFT, PAGE_HEIGHT - 44, RIGHT, HAIRLINE);
     page.text(LEFT, PAGE_HEIGHT - 30, line, { size: 7, color: MUTED });

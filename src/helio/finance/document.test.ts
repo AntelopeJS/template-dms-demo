@@ -18,17 +18,24 @@ const invoice = Object.assign(new Invoice(), {
   amountDue: 12_100,
 });
 
-/** The Settings page's footer as the invoice document prints it. */
-function printedFooter(invoiceFooter: string): string | undefined {
-  const html = renderInvoiceDocument(
+/** An invoice document in English, with what `changes` replaces. */
+const print = (
+  changes: Partial<Parameters<typeof renderInvoiceDocument>[0]>,
+): string =>
+  renderInvoiceDocument(
     {
       invoice,
       company: companyIdentity(settings),
-      terms: { ...settings, invoiceFooter },
+      terms: settings,
       customer: { name: "Alice Martin", kind: "residential" },
+      ...changes,
     },
     "en",
   );
+
+/** The Settings page's footer as the invoice document prints it. */
+function printedFooter(invoiceFooter: string): string | undefined {
+  const html = print({ terms: { ...settings, invoiceFooter } });
   return /<div class="custom">([\s\S]*)<\/div>\n/.exec(html)?.[1];
 }
 
@@ -86,5 +93,19 @@ void describe("the footer of an invoice document", () => {
       ),
       "Merci<p>a</p><p>b</p>",
     );
+  });
+});
+
+void describe("the company of an invoice document", () => {
+  void it("leaves out the phone, the website and the BIC once cleared", () => {
+    const company = companyIdentity({
+      ...settings,
+      phone: null,
+      website: null,
+      bic: null,
+    });
+    const html = print({ company });
+    assert.match(html, /to account BE71 0961 2345 6769\.</);
+    assert.match(html, /contact@helio\.example<\/p>/);
   });
 });

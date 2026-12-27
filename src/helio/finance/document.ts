@@ -139,7 +139,7 @@ function partiesBlock(data: DocumentData, texts: DocumentTexts): string {
   ].filter((line): line is string => !!line);
   return `<section class="parties">
   <div><h2>${escapeHtml(issuer.name)}</h2>
-    <p>${[issuer.street, issuer.city, issuer.country, `${texts.vatNumber} ${issuer.vatNumber}`, issuer.email, issuer.phone].map(escapeHtml).join("<br>")}</p></div>
+    <p>${[issuer.street, issuer.city, issuer.country, `${texts.vatNumber} ${issuer.vatNumber}`, issuer.email, issuer.phone].filter(Boolean).map(escapeHtml).join("<br>")}</p></div>
   <div class="billed"><h3>${escapeHtml(texts.billedTo)}</h3>
     <p>${customerLines.map(escapeHtml).join("<br>")}</p></div>
 </section>`;
@@ -209,12 +209,12 @@ function paymentBlock(data: DocumentData, texts: DocumentTexts): string {
     )}</p></section>`;
   }
   if (invoice.status === "cancelled") return "";
+  const { iban, bic } = data.company;
   const line = fill(
     texts.paymentLine,
     new Map([
       ["date", format.date(invoice.dueAt)],
-      ["iban", data.company.iban],
-      ["bic", data.company.bic],
+      ["bank", bic ? `${iban} (BIC ${bic})` : iban],
     ]),
   );
   return `<section class="payment"><h3>${escapeHtml(texts.paymentTitle)}</h3><p>${escapeHtml(line)}</p>

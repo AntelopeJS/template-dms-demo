@@ -38,9 +38,10 @@ export interface CompanySettings {
   enterpriseNumber: string;
   vatNumber: string;
   address: DefaultDataTypes.Address;
-  phone: string;
+  /** Null once cleared on the page, like the website and the BIC. */
+  phone: string | null;
   email: string;
-  website: string;
+  website: string | null;
   brandColor: string;
   logo: string | null;
   tagline: Record<string, string>;
@@ -53,7 +54,7 @@ export interface InvoicingSettings {
   reducedVatRate: number;
   pricesIncludeVat: boolean;
   iban: string;
-  bic: string;
+  bic: string | null;
   invoiceNumberPattern: string;
   quoteNumberPattern: string;
   invoiceFooter: string;

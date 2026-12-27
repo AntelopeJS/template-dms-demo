@@ -23,7 +23,7 @@ export interface CompanyIdentity {
   country: string;
   /** "BE 0742.318.065" */
   vatNumber: string;
-  /** "+32 4 220 50 50" */
+  /** "+32 4 220 50 50", empty without one, like the website and the BIC. */
   phone: string;
   email: string;
   /** "helio.example", without the scheme. */
@@ -75,11 +75,11 @@ export function companyIdentity(source: IdentitySource): CompanyIdentity {
     city: `${address.postalCode} ${address.city}`,
     country: address.countryCode === "BE" ? "Belgique" : address.countryCode,
     vatNumber: formatVat(source.vatNumber),
-    phone: formatPhone(source.phone),
+    phone: formatPhone(source.phone ?? ""),
     email: source.email,
-    website: source.website.replace(/^https?:\/\//, ""),
+    website: (source.website ?? "").replace(/^https?:\/\//, ""),
     iban: source.iban,
-    bic: source.bic,
+    bic: source.bic ?? "",
     brandColor: source.brandColor,
     tagline: source.tagline ?? {},
   };
