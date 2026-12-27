@@ -70,3 +70,22 @@ export function storeTransitions(
     }),
   );
 }
+
+/** Makes `table` read and insert the rows of `rows`, for the code that writes stored rows itself. */
+export function storeTable(
+  table: {
+    get(...args: never[]): object;
+    insert(...args: never[]): object;
+  },
+  rows: Row[],
+) {
+  mock.method(table, "get", (id: string) => ({
+    run: async () => rows.find(({ _id }) => _id === id),
+  }));
+  mock.method(table, "insert", (row: Row) => ({
+    run: async () => {
+      rows.push(row);
+      return [row._id];
+    },
+  }));
+}
