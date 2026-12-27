@@ -1,7 +1,11 @@
-node_modules
-.antelope
-.dms-frontend
 .git
 .env
 .env.*
+.amp
+.antelope
+.dms/scratch
+.dms-frontend
+**/node_modules
+**/dist
+**/*.log
 docker/*.test.mjs

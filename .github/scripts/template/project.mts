@@ -160,6 +160,8 @@ export interface Send {
   method?: string;
   token?: string;
   body?: Json;
+  /** A body sent as it is, such as a CSV file. */
+  raw?: string;
   language?: string;
   /** How long to wait for the answer; a request still open then has status 0. */
   maxSeconds?: number;
@@ -192,6 +194,7 @@ export async function call(
     args.push("-H", `x-content-language: ${send.language}`);
   if (send.body !== undefined)
     args.push("--data-binary", JSON.stringify(send.body));
+  if (send.raw !== undefined) args.push("--data-binary", send.raw);
   if (send.maxSeconds !== undefined)
     args.push("--max-time", String(send.maxSeconds));
   args.push(`${backend.api}${path}`);
