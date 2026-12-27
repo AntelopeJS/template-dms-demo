@@ -62,6 +62,12 @@ describe("parseProse", () => {
     expect(body).not.toContain("[!WARNING]");
   });
 
+  it("follows a reference link inside a callout", () => {
+    const tokens = parseProse("> [!TIP]\n> See [the guide][g].\n\n[g]: /guide");
+
+    expect(JSON.stringify(tokens[0])).toContain('"href":"/guide"');
+  });
+
   it("leaves a plain quote a quote", () => {
     const tokens = parseProse("> Just a quote");
 

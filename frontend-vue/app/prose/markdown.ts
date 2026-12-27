@@ -1,5 +1,11 @@
 import { decodeHTML } from "entities";
-import { Lexer, type MarkedToken, type Token, type Tokens } from "marked";
+import {
+  Lexer,
+  type MarkedToken,
+  type Token,
+  type Tokens,
+  type TokensList,
+} from "marked";
 
 export type ProseHeadingLevel = 2 | 3 | 4;
 
@@ -171,16 +177,22 @@ function clampLevel(depth: number): ProseHeadingLevel {
   return depth === 3 ? 3 : 4;
 }
 
-function calloutOf(token: Tokens.Blockquote): ProseCalloutToken | undefined {
+/** The callout a quote turns into, or nothing for a plain one. `links` are the text's reference links. */
+function calloutOf(
+  token: Tokens.Blockquote,
+  links: TokensList["links"],
+): ProseCalloutToken | undefined {
   const marker = CALLOUT_MARKER.exec(token.text);
   const kind = marker?.[1]?.toLowerCase();
   const callout = CALLOUT_KINDS.find((known) => known === kind);
   if (!marker || !callout) return undefined;
+  const lexer = new Lexer(LEXER_OPTIONS);
+  Object.assign(lexer.tokens.links, links);
   return {
     ...token,
     type: "proseCallout",
     callout,
-    tokens: new Lexer(LEXER_OPTIONS).lex(token.text.slice(marker[0].length)),
+    tokens: lexer.lex(token.text.slice(marker[0].length)),
   };
 }
 
@@ -195,6 +207,7 @@ function calloutOf(token: Tokens.Blockquote): ProseCalloutToken | undefined {
  * server sent.
  */
 export function parseProse(markdown: string): Token[] {
+  const parsed = new Lexer(LEXER_OPTIONS).lex(markdown);
   const usedIds = new Set<string>();
 
   function uniqueId(text: string): string {
@@ -214,12 +227,12 @@ export function parseProse(markdown: string): Token[] {
         return { ...token, type: "proseHeading", id, level };
       }
       if (token.type === "blockquote") {
-        const quote = calloutOf(token) ?? token;
+        const quote = calloutOf(token, parsed.links) ?? token;
         return { ...quote, tokens: visit(quote.tokens) };
       }
       return token;
     });
   }
 
-  return visit(new Lexer(LEXER_OPTIONS).lex(markdown));
+  return visit(parsed);
 }
