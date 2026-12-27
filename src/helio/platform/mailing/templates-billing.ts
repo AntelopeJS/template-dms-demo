@@ -96,11 +96,11 @@ const invoiceIssued: TemplateDeclaration = {
   },
 };
 
-/** Shows the block that states what follows a non-payment, from the second reminder on. */
+/** Shows the block that states what follows a non-payment, unless the letter is the friendly one. */
 const FIRM_REMINDER: Condition = {
-  path: "invoice.reminderNumber",
-  operator: "gt",
-  value: "1",
+  path: "invoice.letter",
+  operator: "ne",
+  value: "friendly",
 };
 
 const invoiceReminder: TemplateDeclaration = {
@@ -118,13 +118,19 @@ const invoiceReminder: TemplateDeclaration = {
     variable("invoice.dueAt", "date"),
     variable("invoice.daysOverdue", "number"),
     variable("invoice.reminderNumber", "number"),
+    variable("invoice.letter", "string"),
     variable("invoice.reference", "string"),
     variable("invoice.account", "string"),
     variable("invoice.url", "url"),
   ],
   testData: {
     customer: { name: "Marie Martin" },
-    invoice: { ...TEST_INVOICE, daysOverdue: 18, reminderNumber: 2 },
+    invoice: {
+      ...TEST_INVOICE,
+      daysOverdue: 18,
+      reminderNumber: 2,
+      letter: "firm",
+    },
   },
   content: {
     locales: {

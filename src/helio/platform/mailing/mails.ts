@@ -7,6 +7,7 @@ import type { Project } from "../../projects/database";
 import type { Quote } from "../../sales/database";
 import { PORTAL_BASE_URL } from "../../sales/links";
 import type { Ticket } from "../../service/database";
+import { reminderSteps } from "../../settings/current";
 import type { HelioSettingsValues } from "../../settings/types";
 import type { TeamMember } from "../../team/database";
 import {
@@ -136,6 +137,18 @@ export function invoiceIssuedMail(
 }
 
 /**
+ * The letter of reminder number `reminderNumber`: the one its step of the
+ * settings names, else a friendly first reminder and firm ones after it.
+ */
+function reminderLetter(
+  settings: HelioSettingsValues,
+  reminderNumber: number,
+): string {
+  const step = reminderSteps(settings)[reminderNumber - 1];
+  return step?.template ?? (reminderNumber > 1 ? "firm" : "friendly");
+}
+
+/**
  * The reminder number `reminderNumber`, as written on `at`. Days overdue are
  * calendar days, as the invoice list counts them (`finance/due.ts`), and at
  * least 1.
@@ -155,6 +168,7 @@ export function invoiceReminderMail(
       dueAt: formatDate(invoice.dueAt, locale),
       daysOverdue,
       reminderNumber,
+      letter: reminderLetter(settings, reminderNumber),
       reference: structuredReference(invoice.number),
       account: bankAccount(settings),
       url: portalUrl("factures", invoice.number),

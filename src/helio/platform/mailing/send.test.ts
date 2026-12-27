@@ -48,9 +48,6 @@ async function reminder(
   await mailInvoiceReminder(DEFAULT_TENANT_ID, invoice, reminderNumber);
   const [slug, params] = send.mock.calls[0]?.arguments ?? [];
   const template = BILLING_TEMPLATES.find((each) => each.slug === slug);
-  const texts = template?.content.locales.fr?.blocks.flatMap((block) =>
-    block.type === "paragraph" ? [block.text] : [],
-  );
   const variables = params?.variables?.invoice;
   assert.ok(isObject(variables));
   const values = new Map(
@@ -58,6 +55,12 @@ async function reminder(
       `{{invoice.${key}}}`,
       String(value),
     ]),
+  );
+  const isShown = ({ visibleIf }: mailing.Block) =>
+    visibleIf?.operator !== "ne" ||
+    values.get(`{{${visibleIf.path}}}`) !== visibleIf.value;
+  const texts = template?.content.locales.fr?.blocks.flatMap((block) =>
+    block.type === "paragraph" && isShown(block) ? [block.text] : [],
   );
   return (texts ?? [])
     .join("\n")
@@ -72,5 +75,16 @@ void describe("the reminder of an invoice", () => {
 
   void it("does not write one day late in the plural", async () => {
     assert.match(await reminder({}), /Retard : 1 jour\(s\)\./);
+  });
+
+  void it("uses the letter its step of the settings names", async () => {
+    const channel = "email";
+    const reminders = [
+      { afterDays: 21, channel, template: "friendly" },
+      { afterDays: 7, channel, template: "firm" },
+    ];
+    const formal = /intérêts de retard/;
+    assert.match(await reminder({ reminders }, 1), formal);
+    assert.doesNotMatch(await reminder({ reminders }, 2), formal);
   });
 });

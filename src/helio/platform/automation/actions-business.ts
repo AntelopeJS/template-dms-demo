@@ -15,7 +15,7 @@ import {
 } from "../../projects/database";
 import { QuoteModel } from "../../sales/database";
 import { QUOTES_PAGE_URL } from "../../sales/links";
-import { currentSettings } from "../../settings/current";
+import { currentSettings, reminderSteps } from "../../settings/current";
 import type { ReminderStep } from "../../settings/types";
 import { toEuros } from "../../shared/money";
 import { DAY_MS } from "../../shared/seed";
@@ -138,9 +138,7 @@ const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
       GetModel(InvoiceModel, DEFAULT_TENANT_ID).getBy("status", "overdue"),
       currentSettings(DEFAULT_TENANT_ID),
     ]);
-    const schedule = [...(settings.reminders ?? [])].sort(
-      (a, b) => a.afterDays - b.afterDays,
-    );
+    const schedule = reminderSteps(settings);
     const due = overdue.flatMap((invoice) => {
       const step = dueReminder(invoice, input, schedule);
       return step ? [{ invoice, step }] : [];
