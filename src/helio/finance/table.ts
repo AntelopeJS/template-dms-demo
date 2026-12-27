@@ -8,6 +8,7 @@ import {
 } from "@antelopejs/interface-dms/base/table-view";
 import type { CustomRowAction } from "@antelopejs/interface-dms/base/types/row-action";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
+import { assertVatRate } from "../sales/vat-rate";
 import { logInvoicePaid } from "./actions";
 import {
   INVOICE_STATUSES,
@@ -376,11 +377,14 @@ export const invoicesTable = TableView(invoiceController, {
       const tenantId = getRequestTenantId(ctx);
       await fillInvoiceDefaults(tenantId, body);
       await assertUniqueNumber(tenantId, body.number);
+      await assertVatRate(tenantId, body.customer, body.vatRate);
     },
-    edit: async (ctx, { id, body }) => {
+    edit: async (ctx, { id, body, current }) => {
       const tenantId = getRequestTenantId(ctx);
       trimNumber(body);
       await assertUniqueNumber(tenantId, body.number, id);
+      const row = { ...current, ...body };
+      await assertVatRate(tenantId, row.customer, row.vatRate);
       return body.status === "paid"
         ? () => logInvoicePaid(tenantId, id)
         : undefined;

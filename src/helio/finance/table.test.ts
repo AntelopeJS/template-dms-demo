@@ -32,6 +32,9 @@ const { controllerGuards: guards } = GetMetadata(
 
 const add = async (body: Partial<Invoice>) => guards?.new?.(request, { body });
 
+const edit = async (current: Partial<Invoice>, body: Partial<Invoice>) =>
+  guards?.edit?.(request, { id: "i1", body, current });
+
 /** The invoices already stored; their customer "c1" is a business. */
 function storeInvoices(...invoices: Partial<Invoice>[]) {
   storeRows(HelioSettingsModel, []);
@@ -101,6 +104,15 @@ void describe("a new invoice", () => {
     assert.deepStrictEqual(await validator?.(body.number), {
       success: true,
       data: body.number,
+    });
+  });
+
+  void it("is refused to a business at the rate of a home renovation", async () => {
+    storeInvoices();
+    const reduced = { customer: "c1", vatRate: 0.06 };
+    await assert.rejects(add(reduced), { status: 400 });
+    await assert.rejects(edit({ customer: "c1" }, { vatRate: 0.06 }), {
+      status: 400,
     });
   });
 });
