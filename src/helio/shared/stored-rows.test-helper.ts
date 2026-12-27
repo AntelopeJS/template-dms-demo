@@ -20,12 +20,13 @@ interface StoredModel<T extends Row> {
     getBy(...args: never[]): Promise<T[]>;
     insert(...args: never[]): object;
     update(...args: never[]): object;
+    delete(id: string): object;
   };
 }
 
 /**
  * Makes `model` answer from `rows` instead of a database, until
- * `mock.restoreAll()`. The rows are the store: an update changes them in place.
+ * `mock.restoreAll()`. The rows are the store: a write changes them in place.
  */
 export function storeRows<T extends Row>(model: StoredModel<T>, rows: T[]) {
   void RegisterSchema(TENANT_SCHEMA_NAME);
@@ -40,6 +41,9 @@ export function storeRows<T extends Row>(model: StoredModel<T>, rows: T[]) {
       rows.filter((row) => values.includes(row[field])),
   );
   mock.method(prototype, "insert", async (row: T) => rows.push(row));
+  mock.method(prototype, "delete", async (id: string) =>
+    rows.splice(0, rows.length, ...rows.filter((row) => row._id !== id)),
+  );
   mock.method(prototype, "update", async (id: string, changes: Partial<T>) =>
     Object.assign(find(id) ?? {}, changes),
   );

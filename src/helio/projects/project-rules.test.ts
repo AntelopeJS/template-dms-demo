@@ -2,13 +2,19 @@ import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
 import { guardNew } from "../shared/new-guard.test-helper";
 import { storeRows } from "../shared/stored-rows.test-helper";
-import { Project, ProjectModel } from "./database";
+import {
+  Project,
+  ProjectModel,
+  ProjectTask,
+  ProjectTaskModel,
+} from "./database";
 import "./list-page";
 import { projectController } from "./project-controller";
 import {
   assertClosable,
   assertPlanned,
   assertUniqueCode,
+  deleteTasksOfDeleted,
 } from "./project-rules";
 
 const TENANT = "default";
@@ -64,5 +70,20 @@ void describe("the dates and the closing of a project", () => {
       assert.doesNotThrow(() => assertClosable(status));
     for (const status of ["planned", "scheduled", "done"])
       assert.throws(() => assertClosable(status), { status: 409 });
+  });
+});
+
+void describe("the deletion of projects", () => {
+  void it("takes the tasks of those really deleted along", async () => {
+    storeRows(ProjectModel, [projectOf("refused", "CH-1")]);
+    const tasks = ["refused", "gone", "gone", "other"].map((project, index) =>
+      Object.assign(new ProjectTask(), { _id: `t${index}`, project }),
+    );
+    storeRows(ProjectTaskModel, tasks);
+    await deleteTasksOfDeleted(TENANT, ["refused", "gone"]);
+    assert.deepStrictEqual(
+      tasks.map(({ project }) => project),
+      ["refused", "other"],
+    );
   });
 });

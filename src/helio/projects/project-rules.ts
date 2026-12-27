@@ -5,7 +5,7 @@ import { QuoteModel } from "../sales/database";
 import { nextNumber } from "../settings/number-pattern";
 import { helioNow } from "../shared/clock";
 import { isObject, isText, type JsonValue } from "../shared/json";
-import { type Project, ProjectModel } from "./database";
+import { type Project, ProjectModel, ProjectTaskModel } from "./database";
 
 /** How a project code is written, as a pattern of `nextNumber`. */
 const CODE_PATTERN = "CH-{SEQ:4}";
@@ -181,5 +181,22 @@ export async function assertQuoteOfCustomer(
       message: "$helio.projects.rules.quoteOfOtherCustomer",
       field: "quote",
     });
+  }
+}
+
+/**
+ * Deletes the tasks of the projects among `projectIds` that are gone. A project
+ * whose status refused the deletion is still stored, and keeps its tasks.
+ */
+export async function deleteTasksOfDeleted(
+  tenantId: string,
+  projectIds: string[],
+): Promise<void> {
+  const projects = GetModel(ProjectModel, tenantId);
+  const tasks = GetModel(ProjectTaskModel, tenantId);
+  for (const id of projectIds) {
+    if (await projects.get(id)) continue;
+    const orphans = await tasks.getBy("project", id);
+    await Promise.all(orphans.map((task) => tasks.delete(task._id)));
   }
 }

@@ -14,6 +14,7 @@ import {
   assertPlanned,
   assertQuoteOfCustomer,
   assertUniqueCode,
+  deleteTasksOfDeleted,
   fillProjectCode,
 } from "./project-rules";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
@@ -260,6 +261,10 @@ export class PageHelioProjects extends PageController(
         }
         return afterProjectEdit(tenantId, id, body.status, current.status);
       },
+      delete:
+        (ctx, { ids }) =>
+        () =>
+          deleteTasksOfDeleted(getRequestTenantId(ctx), ids),
     },
   });
 }
