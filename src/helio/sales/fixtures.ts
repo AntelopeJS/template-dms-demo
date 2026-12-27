@@ -9,6 +9,7 @@ import {
   isBusiness,
 } from "../projects/crm-facts";
 import { projectPlans } from "../projects/plan";
+import { helioNow } from "../shared/clock";
 import { COUNTS, dealId, quoteId } from "../shared/roster";
 import {
   createRng,
@@ -165,7 +166,7 @@ function standaloneLines(rng: Rng, customer: CustomerFacts): QuoteLine[] {
 /**
  * A quote for a pipeline deal or a standalone request. A deal's quote prices
  * its amount; a lost deal's quote was issued 10 to 35 days before the deal's
- * close date.
+ * close date. None is dated later than now.
  */
 function openQuote(
   rng: Rng,
@@ -180,7 +181,12 @@ function openQuote(
   const issuedAt =
     deal?.stage === "lost"
       ? at(deal.expectedClose, -24 * rng.int(10, 35))
-      : daysFromNow(issueDay(rng, status), rng.int(8, 17));
+      : new Date(
+          Math.min(
+            daysFromNow(issueDay(rng, status), rng.int(8, 17)).getTime(),
+            helioNow(),
+          ),
+        );
   return {
     _id: quoteId(index),
     customer,
