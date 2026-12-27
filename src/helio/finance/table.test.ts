@@ -27,6 +27,8 @@ const { controllerGuards: guards } = GetMetadata(
   TableViewMeta,
 );
 
+const add = async (body: Partial<Invoice>) => guards?.new?.(request, { body });
+
 /** The invoices already stored; their customer "c1" is a business. */
 function storeInvoices(...invoices: Partial<Invoice>[]) {
   storeRows(HelioSettingsModel, []);
@@ -47,7 +49,7 @@ void describe("a new invoice", () => {
   void it("gets the number, due date and VAT rate its row leaves empty", async () => {
     storeInvoices({ number: "F-2026-0041" });
     const body = { customer: "c1", issuedAt: new Date("2026-06-01T10:00:00Z") };
-    await guards?.new?.(request, { body });
+    await add(body);
     assert.deepStrictEqual(body, {
       customer: "c1",
       issuedAt: new Date("2026-06-01T10:00:00Z"),
@@ -55,5 +57,19 @@ void describe("a new invoice", () => {
       dueAt: new Date("2026-07-01T10:00:00Z"),
       vatRate: 0.21,
     });
+  });
+
+  void it("takes a number of its own when several are created at once", async () => {
+    storeInvoices({ number: "F-2025-0007" });
+    const bodies = Array.from({ length: 3 }, () => ({
+      number: "",
+      issuedAt: new Date("2025-06-01T10:00:00Z"),
+    }));
+    await Promise.all(bodies.map(add));
+    assert.deepStrictEqual(bodies.map(({ number }) => number).sort(), [
+      "F-2025-0008",
+      "F-2025-0009",
+      "F-2025-0010",
+    ]);
   });
 });

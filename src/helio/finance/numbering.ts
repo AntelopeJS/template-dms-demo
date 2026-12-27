@@ -12,24 +12,49 @@ import { helioNow } from "../shared/clock";
 
 const HTTP_BAD_REQUEST = 400;
 
+/** How long a number stays held for the invoice being created with it. */
+const HOLD_MS = 60_000;
+
+/** Per workspace, the numbers handed out lately and when each hold ends. */
+const holds = new Map<string, Map<string, number>>();
+
+/** The numbers a workspace holds for invoices that may not be stored yet. */
+function heldNumbers(tenantId: string): Map<string, number> {
+  const now = Date.now();
+  for (const [id, numbers] of holds) {
+    for (const [number, until] of numbers)
+      if (until <= now) numbers.delete(number);
+    if (numbers.size === 0) holds.delete(id);
+  }
+  const held = holds.get(tenantId) ?? new Map<string, number>();
+  holds.set(tenantId, held);
+  return held;
+}
+
 /**
- * The next free number the invoice pattern of the Settings page gives on
- * `date` (`F-{YYYY}-{SEQ:4}` by default: F-2026-0001, F-2026-0002, ...).
+ * Takes the next free number the invoice pattern of the Settings page gives on
+ * `date` (`F-{YYYY}-{SEQ:4}` by default: F-2026-0001, F-2026-0002, ...). It
+ * is held for a minute, so an invoice created at the same time takes the one
+ * after it; a creation refused later gives its number back once the hold ends.
+ * The holds are this process's: several servers need a unique index as well.
  */
-export async function nextInvoiceNumber(
+async function takeInvoiceNumber(
   tenantId: string,
-  date = new Date(helioNow()),
+  date: Date,
 ): Promise<string> {
   const [settings, invoices] = await Promise.all([
     currentSettings(tenantId),
     GetModel(InvoiceModel, tenantId).getAll(),
   ]);
-  return nextNumber(
+  const held = heldNumbers(tenantId);
+  const number = nextNumber(
     settings.invoiceNumberPattern,
     date,
-    invoices.map((invoice) => invoice.number),
+    [...invoices.map((invoice) => invoice.number), ...held.keys()],
     DEFAULT_INVOICE_PATTERN,
   );
+  held.set(number, Date.now() + HOLD_MS);
+  return number;
 }
 
 /** The issue date a request body holds, as text until the route parses it; today when it holds none. */
@@ -55,7 +80,7 @@ export async function fillInvoiceDefaults(
 ): Promise<void> {
   const settings = await currentSettings(tenantId);
   const issuedAt = issueDate(body.issuedAt);
-  body.number ||= await nextInvoiceNumber(tenantId, issuedAt);
+  body.number ||= await takeInvoiceNumber(tenantId, issuedAt);
   body.dueAt ||= new Date(
     issuedAt.getTime() + settings.paymentTermsDays * DAY_MS,
   );
