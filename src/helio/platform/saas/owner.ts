@@ -67,11 +67,12 @@ async function linkWorkspace(
 }
 
 /**
- * Links every seeded workspace to the onboarding owner, if there is one. It
- * runs off the onboarding request and logs a failure instead of throwing: it
- * must never fail that request.
+ * Links every seeded workspace to the onboarding owner, if there is one. Beside
+ * the onboarding, the provisioning and each boot run it, for the workspaces
+ * written after that owner. It logs a failure instead of throwing: it must
+ * never fail the onboarding request.
  */
-async function linkAllWorkspaces(): Promise<void> {
+export async function linkAllWorkspaces(): Promise<void> {
   try {
     const owner = await findOnboardingOwner();
     if (!owner) return;
