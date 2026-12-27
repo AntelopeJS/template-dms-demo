@@ -177,10 +177,11 @@ export function buildLines(
   }
 }
 
-/** Sum of the lines, excluding VAT, in euro cents. */
+/** Sum of the lines, excluding VAT, in euro cents: each is rounded as its row prints it. */
 export function linesSubtotal(lines: readonly QuoteLine[]): number {
-  return Math.round(
-    lines.reduce((sum, item) => sum + item.qty * item.unitPrice, 0),
+  return lines.reduce(
+    (sum, item) => sum + Math.round(item.qty * item.unitPrice),
+    0,
   );
 }
 
