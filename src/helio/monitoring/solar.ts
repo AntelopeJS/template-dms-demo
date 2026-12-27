@@ -39,7 +39,8 @@ function hash01(...values: number[]): number {
 }
 
 function seasonCos(ms: number): number {
-  const dayOfYear = Math.floor(ms / DAY_MS) % YEAR_DAYS;
+  const yearStart = Date.UTC(new Date(ms).getUTCFullYear(), 0);
+  const dayOfYear = Math.floor((ms - yearStart) / DAY_MS) + 1;
   return Math.cos(
     (2 * Math.PI * (dayOfYear - SUMMER_SOLSTICE_DOY)) / YEAR_DAYS,
   );
