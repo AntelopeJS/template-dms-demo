@@ -328,6 +328,7 @@ const scaffoldChecks: Journey = {
   title: "a project scaffolded from the template passes its own checks",
   entryPoint:
     '`ajs project init --template "DMS Demo"`, `pnpm install`, then `pnpm run checks`',
+  withoutDatabase: true,
   async run(context) {
     const project = await scaffolded(context);
     const checks = await context.command(

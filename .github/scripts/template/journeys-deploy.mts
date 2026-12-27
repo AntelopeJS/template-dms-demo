@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -189,11 +190,20 @@ const LOCAL_FILES = [
   "node_modules/local.txt",
 ];
 
+/** Removes the image in the background: Docker takes 10 to 18 s to delete its files on a CI runner, and no check reads the result. */
+function removeImage(tag: string): void {
+  spawn("docker", ["image", "rm", "-f", tag], {
+    detached: true,
+    stdio: "ignore",
+  }).unref();
+}
+
 const frontendImage: Journey = {
   title:
     "`frontend.Dockerfile` builds the dashboard image from a clone of the project without its local files (`.env`, `.antelope`), and the image's command is the installed `ajs-dms start`, which refuses to start without the backend URL",
   entryPoint:
     "`docker build -f frontend.Dockerfile .` in a `git clone` of the committed project, as `ajs-cloud link --dockerfile frontend=frontend.Dockerfile` deploys it, with the files a developer's project adds",
+  withoutDatabase: true,
   async run(context) {
     const project = await scaffolded(context);
     const commit = await context.command(
@@ -286,12 +296,7 @@ const frontendImage: Journey = {
         ),
       ]);
     } finally {
-      await context.command("remove the image", "docker", [
-        "image",
-        "rm",
-        "-f",
-        tag,
-      ]);
+      removeImage(tag);
     }
   },
 };
@@ -324,6 +329,7 @@ const lockedBuild: Journey = {
     "`ajs project build -e production` in a clean clone installs exactly the module versions of the committed `antelope-lock/`, and, with frozen modules, fails when a module has no committed lock",
   entryPoint:
     "`git clone` of the committed project, then `ajs project build -e production` with an empty module cache, then again with `ANTELOPEJS_FROZEN_MODULES=1`, which AntelopeJS Cloud sets for a project that commits its locks",
+  withoutDatabase: true,
   async run(context) {
     const project = await scaffolded(context);
     const commit = await context.command(

@@ -86,6 +86,8 @@ export interface DriveOptions {
 export interface Journey {
   title: string;
   entryPoint: string;
+  /** The journey reads and writes no database, so the run starts no PostgreSQL for it. */
+  withoutDatabase?: true;
   run(context: JourneyContext): Promise<void>;
 }
 
@@ -185,13 +187,20 @@ export class JourneyContext {
   readonly work: string;
   readonly home: string;
   private readonly run: Run;
+  private readonly postgresUrl: string | undefined;
   private readonly failures: { name: string; detail: string; line: string }[] =
     [];
   private readonly apps = new Set<App>();
   private steps = 0;
 
-  constructor(run: Run, feature: string, id: string) {
+  constructor(
+    run: Run,
+    postgresUrl: string | undefined,
+    feature: string,
+    id: string,
+  ) {
     this.run = run;
+    this.postgresUrl = postgresUrl;
     this.work = join(run.dir, "work", feature, id);
     this.home = join(run.dir, "homes", feature, id);
     for (const folder of [this.work, this.home]) {
@@ -339,7 +348,9 @@ export class JourneyContext {
 
   /** The connection string of `database` on the run's PostgreSQL, which holds only `postgres` and an empty `template_dms_demo` before each journey. */
   databaseUrl(database: string): string {
-    return `${this.run.databaseUrl}/${database}`;
+    if (this.postgresUrl === undefined)
+      throw new Error("a journey `withoutDatabase` has no PostgreSQL");
+    return `${this.postgresUrl}/${database}`;
   }
 
   /** Runs `psql` with `args` inside the run's PostgreSQL container, as its `postgres` role. */

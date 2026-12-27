@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 
 import { JourneyAbort, JourneyContext, type Journey } from "./harness.mts";
 import { DATABASE } from "./project.mts";
-import { currentRun, type Run } from "./run.mts";
+import { currentRun, postgresUrl, type Run } from "./run.mts";
 import { inShard, parseShard } from "./shards.mts";
 
 const JOURNEY_TIMEOUT_MS = 2_400_000;
@@ -39,9 +39,10 @@ function resetDatabases(run: Run): void {
 }
 
 async function runJourney(feature: string, id: string, journey: Journey) {
-  const run = await currentRun();
-  resetDatabases(run);
-  const context = new JourneyContext(run, feature, id);
+  const run = currentRun();
+  const server = journey.withoutDatabase ? undefined : await postgresUrl();
+  if (server !== undefined) resetDatabases(run);
+  const context = new JourneyContext(run, server, feature, id);
   try {
     await journey.run(context);
   } catch (error) {
