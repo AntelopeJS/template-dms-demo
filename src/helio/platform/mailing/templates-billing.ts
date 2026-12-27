@@ -137,7 +137,7 @@ const invoiceReminder: TemplateDeclaration = {
           paragraph("greeting", "Bonjour {{customer.name}},"),
           paragraph(
             "intro",
-            "Sauf erreur de notre part, la facture {{invoice.number}}, échue le {{invoice.dueAt}}, reste impayée {{invoice.daysOverdue}} jours après son échéance.",
+            "Sauf erreur de notre part, la facture {{invoice.number}}, échue le {{invoice.dueAt}}, reste impayée. Retard : {{invoice.daysOverdue}} jour(s).",
           ),
           fact("number", "Facture", "{{invoice.number}}"),
           fact("due-amount", "Montant dû", "{{invoice.amountDue}}"),
@@ -170,7 +170,7 @@ const invoiceReminder: TemplateDeclaration = {
           paragraph("greeting", "Dear {{customer.name}},"),
           paragraph(
             "intro",
-            "Unless we are mistaken, invoice {{invoice.number}}, due on {{invoice.dueAt}}, is still unpaid {{invoice.daysOverdue}} days after its due date.",
+            "Unless we are mistaken, invoice {{invoice.number}}, due on {{invoice.dueAt}}, is still unpaid. Days overdue: {{invoice.daysOverdue}}.",
           ),
           fact("number", "Invoice", "{{invoice.number}}"),
           fact("due-amount", "Amount due", "{{invoice.amountDue}}"),

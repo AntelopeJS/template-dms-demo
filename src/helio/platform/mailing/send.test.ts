@@ -69,4 +69,8 @@ void describe("the reminder of an invoice", () => {
     const text = await reminder({ iban: "BE68 5390 0754 7034", bic: null });
     assert.match(text, /sur le compte BE68 5390 0754 7034 en mentionnant/);
   });
+
+  void it("does not write one day late in the plural", async () => {
+    assert.match(await reminder({}), /Retard : 1 jour\(s\)\./);
+  });
 });
