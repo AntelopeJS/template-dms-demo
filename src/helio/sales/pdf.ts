@@ -54,7 +54,30 @@ const WIN_ANSI_EXTRA: ReadonlyMap<string, number> = new Map([
   ["™", 0x99],
   ["œ", 0x9c],
   ["Œ", 0x8c],
+  ["†", 0x86],
+  ["‡", 0x87],
+  ["‰", 0x89],
+  ["Š", 0x8a],
+  ["‹", 0x8b],
+  ["Ž", 0x8e],
+  ["š", 0x9a],
+  ["›", 0x9b],
+  ["ž", 0x9e],
+  ["Ÿ", 0x9f],
 ]);
+
+/** The letters outside WinAnsi that Unicode does not split into a base letter and an accent. */
+const BASE_LETTERS: ReadonlyMap<string, string> = new Map([
+  ["Ł", "L"],
+  ["ł", "l"],
+  ["Đ", "D"],
+  ["đ", "d"],
+  ["ı", "i"],
+]);
+
+/** The base letter of a character, itself when it has none. */
+const baseLetter = (char: string): string =>
+  BASE_LETTERS.get(char) ?? char.normalize("NFD").charAt(0);
 
 /**
  * Thin and narrow spaces (Intl writes "1 234,00 €" with U+202F), which become
@@ -62,6 +85,7 @@ const WIN_ANSI_EXTRA: ReadonlyMap<string, number> = new Map([
  */
 const SPACES = new Set([" ", " "]);
 
+/** The WinAnsi code of a character, of its base letter when only that one has a code. */
 function winAnsiCode(char: string): number | undefined {
   if (SPACES.has(char)) return 32;
   const extra = WIN_ANSI_EXTRA.get(char);
@@ -69,7 +93,8 @@ function winAnsiCode(char: string): number | undefined {
   const code = char.codePointAt(0) ?? 63;
   if (code >= 32 && code <= 126) return code;
   if (code >= 160 && code <= 255) return code;
-  return undefined;
+  const base = baseLetter(char);
+  return base === char ? undefined : winAnsiCode(base);
 }
 
 /** Width of a character in 1/1000 em. An accented letter is as wide as its base letter, close enough. */
@@ -78,8 +103,7 @@ function charWidth(char: string, font: FontStyle): number {
   const code = winAnsiCode(char) ?? 63;
   if (code >= 32 && code <= 126) return table[code - 32] ?? DEFAULT_WIDTH;
   if (code === 160) return table[0] ?? DEFAULT_WIDTH;
-  const base = char.normalize("NFD").charAt(0);
-  const baseCode = base.codePointAt(0) ?? 0;
+  const baseCode = baseLetter(char).codePointAt(0) ?? 0;
   return baseCode >= 32 && baseCode <= 126
     ? (table[baseCode - 32] ?? DEFAULT_WIDTH)
     : DEFAULT_WIDTH;
@@ -88,7 +112,7 @@ function charWidth(char: string, font: FontStyle): number {
 /** Width of a text in points. */
 export function textWidth(text: string, size: number, font: FontStyle) {
   let width = 0;
-  for (const char of text) width += charWidth(char, font);
+  for (const char of text.normalize("NFC")) width += charWidth(char, font);
   return (width * size) / 1000;
 }
 
@@ -119,7 +143,7 @@ export function fitText(
 /** The text as a PDF literal string, in WinAnsi. */
 function literal(text: string): string {
   let out = "";
-  for (const char of text) {
+  for (const char of text.normalize("NFC")) {
     const code = winAnsiCode(char) ?? 63;
     if (char === "(" || char === ")" || char === "\\") out += `\\${char}`;
     else if (code >= 32 && code <= 126) out += String.fromCharCode(code);

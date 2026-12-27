@@ -30,6 +30,16 @@ describe("parseProse", () => {
     ]);
   });
 
+  it("keeps anchors unique when a numbered heading reads like a repeated one", () => {
+    const tokens = parseProse("## Step\n\n## Step\n\n## Step 2");
+
+    expect(headings(tokens).map(({ id }) => id)).toEqual([
+      "step",
+      "step-2",
+      "step-2-2",
+    ]);
+  });
+
   it("anchors a heading on its text without its Markdown", () => {
     const tokens = parseProse("## The **`id`** field &amp; more");
 
@@ -50,6 +60,12 @@ describe("parseProse", () => {
         : "";
     expect(body).toContain("Back up");
     expect(body).not.toContain("[!WARNING]");
+  });
+
+  it("follows a reference link inside a callout", () => {
+    const tokens = parseProse("> [!TIP]\n> See [the guide][g].\n\n[g]: /guide");
+
+    expect(JSON.stringify(tokens[0])).toContain('"href":"/guide"');
   });
 
   it("leaves a plain quote a quote", () => {

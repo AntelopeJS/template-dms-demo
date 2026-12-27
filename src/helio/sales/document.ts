@@ -1,8 +1,6 @@
 import type { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import type { Customer } from "../crm/database";
 import { toEuros } from "../shared/money";
-import { rowName } from "../shared/row-id";
-import { PRODUCT_ROSTER } from "../shared/roster";
 import type { CompanyIdentity } from "../settings/company";
 import type { Quote, QuoteLine } from "./database";
 import {
@@ -10,7 +8,7 @@ import {
   documentTexts,
   type DocumentLanguage,
 } from "./document-texts";
-import { VAT_BUSINESS } from "./lines";
+import { VAT_RESIDENTIAL } from "./lines";
 import {
   fitText,
   PAGE_HEIGHT,
@@ -21,9 +19,9 @@ import {
 } from "./pdf";
 
 export interface QuoteDocumentInput {
-  /** The workspace the quote belongs to. */
-  tenantId: string;
   quote: Quote;
+  /** The reference of each product of the catalog, by the product's id. */
+  skus: ReadonlyMap<string, string>;
   customer?: Customer;
   dealTitle?: string;
   language: DocumentLanguage;
@@ -262,14 +260,12 @@ function drawTableHeader(page: PdfPage, f: Formatters, y: number): number {
 function drawRow(
   page: PdfPage,
   f: Formatters,
-  { line, tenantId }: { line: QuoteLine; tenantId: string },
+  { line, sku }: { line: QuoteLine; sku: string },
   y: number,
   odd: boolean,
 ) {
   if (odd) page.rect(LEFT, y, RIGHT - LEFT, ROW_HEIGHT, ZEBRA);
   const baseline = y + 13.5;
-  const product = rowName(tenantId, line.product);
-  const sku = PRODUCT_ROSTER.find(({ id }) => id === product)?.sku ?? "";
   page.text(
     COL.ref,
     baseline,
@@ -339,9 +335,12 @@ function drawTermsAndSignature(
   const { quote } = input;
   const y = top + 96;
   page.text(LEFT, y, f.texts.terms, { size: 9, font: "bold", color: INK });
-  const reducedVat = quote.vatRate < VAT_BUSINESS;
-  f.texts.termLines(f.date(quote.validUntil), reducedVat).forEach((line, i) => {
-    page.text(LEFT, y + 15 + i * 11.5, fitText(line, 270, 7.5, "regular"), {
+  const vatTerm =
+    quote.vatRate === VAT_RESIDENTIAL
+      ? f.texts.reducedVatTerm
+      : f.texts.vatTerm(f.percent(quote.vatRate));
+  f.texts.termLines(f.date(quote.validUntil), vatTerm).forEach((line, i) => {
+    page.text(LEFT, y + 15 + i * 11.5, fitText(line, 280, 7.5, "regular"), {
       size: 7.5,
       color: MUTED,
     });
@@ -425,7 +424,8 @@ export function renderQuoteDocument(input: QuoteDocumentInput): string {
       page = continuationPage(doc, f, quote);
       y = drawTableHeader(page, f, 64);
     }
-    drawRow(page, f, { line, tenantId: input.tenantId }, y, i % 2 === 1);
+    const sku = input.skus.get(line.product) ?? "";
+    drawRow(page, f, { line, sku }, y, i % 2 === 1);
     y += ROW_HEIGHT;
   });
   if (y + END_BLOCK > ROWS_BOTTOM) {

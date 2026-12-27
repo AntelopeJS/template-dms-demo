@@ -39,7 +39,7 @@ export function customerLocale(
   customer: Pick<Customer, "kind" | "address">,
 ): MailLocale {
   const region = customer.address?.countrySubdivision ?? "";
-  return customer.kind === "business" && region.startsWith("Brussels")
+  return customer.kind === "business" && /^(brussel|bruxelles)/i.test(region)
     ? "en"
     : "fr";
 }

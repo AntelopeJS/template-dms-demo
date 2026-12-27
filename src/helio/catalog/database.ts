@@ -55,15 +55,15 @@ export class Product extends Table.with(LocalizationModifier) {
   declare category: string;
   /** Unit price excluding VAT, in euro cents. */
   @Field("number") declare price: number;
-  /** Purchase cost excluding VAT, in euro cents. */
-  @Field("number") declare cost: number;
+  /** Purchase cost excluding VAT, in euro cents; null once emptied in the form. */
+  @Field("number") declare cost: number | null;
   /** Peak power (W) for panels and inverters, capacity (Wh) for batteries, absent for services. */
   @Field("number") declare power?: number;
   @Field("string") declare unit: ProductUnit;
-  /** Units in the warehouse; absent for services. */
-  @Field("number") declare stock?: number;
-  /** Reorder threshold; absent for services. */
-  @Field("number") declare stockMin?: number;
+  /** Units in the warehouse; absent for services, null once emptied in the form. */
+  @Field("number") declare stock?: number | null;
+  /** Reorder threshold; absent for services, null once emptied in the form. */
+  @Field("number") declare stockMin?: number | null;
   /** An image URL: by default the product visual the backend draws (visuals.ts). */
   @Field("string") declare image?: string;
   @Field(["string"]) declare tags: string[];

@@ -34,7 +34,7 @@ import {
   TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
-import { customerController } from "../crm/controller";
+import { ACTIVE_CUSTOMERS, customerController } from "../crm/controller";
 import { mailTicketsResolved } from "../platform/mailing/send";
 import { siteController } from "../monitoring/controller";
 import { assertCanWriteTickets } from "./access";
@@ -46,7 +46,7 @@ import {
   type TicketPriority,
   type TicketStatus,
 } from "./database";
-import { withTicketNumber } from "./numbering";
+import { NUMBER_MAX_LENGTH, withTicketNumber } from "./numbering";
 import { BUILT_IN_LEVELS, type ServiceLevels, slaDueAt } from "./sla";
 import {
   SERVICE_TOPIC,
@@ -110,7 +110,7 @@ class ticketDataAPI extends DataController(
     name: "$helio.service.tickets.columns.number",
     type: new DefaultDataTypes.StringType({
       placeholder: "$helio.service.tickets.placeholders.number",
-      maxLength: 12,
+      maxLength: NUMBER_MAX_LENGTH,
     }),
     filterable: true,
     display: new DefaultDisplays.MonoDisplay(),
@@ -145,6 +145,7 @@ class ticketDataAPI extends DataController(
     type: new DefaultDataTypes.RelationType({
       dataApiController: customerController,
       keyMapping: { label: "name", value: "_id" },
+      filter: ACTIVE_CUSTOMERS,
       placeholder: "$helio.service.tickets.placeholders.customer",
     }),
     filterable: true,

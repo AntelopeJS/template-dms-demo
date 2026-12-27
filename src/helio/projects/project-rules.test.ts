@@ -1,0 +1,50 @@
+import assert from "node:assert";
+import { afterEach, describe, it, mock } from "node:test";
+import { storeRows } from "../shared/stored-rows.test-helper";
+import { Project, ProjectModel } from "./database";
+import {
+  assertClosable,
+  assertPlanned,
+  assertUniqueCode,
+} from "./project-rules";
+
+const TENANT = "default";
+const projectOf = (_id: string, code: string) =>
+  Object.assign(new Project(), { _id, code });
+
+afterEach(() => mock.restoreAll());
+
+void describe("the code of a project", () => {
+  void it("is taken whatever its case and the spaces around it", async () => {
+    storeRows(ProjectModel, [
+      projectOf("p1", "CH-0101"),
+      projectOf("p2", "REV-1 "),
+    ]);
+    for (const code of ["ch-0101", " CH-0101", "REV-1"])
+      await assert.rejects(assertUniqueCode(TENANT, code), { status: 400 });
+    await assert.doesNotReject(assertUniqueCode(TENANT, "ch-0101", "p1"));
+    await assert.doesNotReject(assertUniqueCode(TENANT, "CH-01010"));
+  });
+
+  void it("may be left empty by a new project and not by an edit", async () => {
+    storeRows(ProjectModel, []);
+    await assert.doesNotReject(assertUniqueCode(TENANT, " "));
+    await assert.rejects(assertUniqueCode(TENANT, " ", "p1"), { status: 400 });
+  });
+});
+
+void describe("the dates and the closing of a project", () => {
+  void it("refuses a project without a start or an end", () => {
+    const day = "2026-12-28";
+    assert.throws(() => assertPlanned(null, day), { status: 400 });
+    assert.throws(() => assertPlanned(day, null), { status: 400 });
+    assert.doesNotThrow(() => assertPlanned(day, day));
+  });
+
+  void it("closes a project under way or paused only", () => {
+    for (const status of ["in_progress", "inspection", "on_hold"])
+      assert.doesNotThrow(() => assertClosable(status));
+    for (const status of ["planned", "scheduled", "done"])
+      assert.throws(() => assertClosable(status), { status: 409 });
+  });
+});

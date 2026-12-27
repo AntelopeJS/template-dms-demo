@@ -1,6 +1,7 @@
 import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
 import type { Product, ProductCategory } from "./database";
 import { SERVICES_FAMILY } from "./options";
+import { isNumber } from "../shared/json";
 import { rowId } from "../shared/row-id";
 
 /** Views of the catalog table the figures lead to, built by the page. */
@@ -9,8 +10,9 @@ export interface CatalogStatLinks {
   toReorder: string;
 }
 
+/** Whether a product is held in stock. A service is not: its form stores the two empty fields as null. */
 const isStocked = (product: Product): boolean =>
-  product.stock !== undefined && product.stockMin !== undefined;
+  isNumber(product.stock) && isNumber(product.stockMin);
 
 const isLow = (product: Product): boolean =>
   isStocked(product) &&
@@ -18,7 +20,7 @@ const isLow = (product: Product): boolean =>
   (product.stock ?? 0) < (product.stockMin ?? 0);
 
 const marginOf = ({ price, cost }: Product): number =>
-  price ? (price - cost) / price : 0;
+  price ? (price - (cost ?? 0)) / price : 0;
 
 /**
  * A product's family is the parent of its range (a product filed straight
@@ -60,7 +62,7 @@ function onSaleItem(
 function stockValueItem(products: Product[]) {
   const stocked = products.filter(isStocked);
   const value = stocked.reduce(
-    (sum, product) => sum + (product.stock ?? 0) * product.cost,
+    (sum, product) => sum + (product.stock ?? 0) * (product.cost ?? 0),
     0,
   );
   const units = stocked.reduce((sum, product) => sum + (product.stock ?? 0), 0);
@@ -105,9 +107,11 @@ function toReorderItem(products: Product[], links: CatalogStatLinks) {
   } satisfies StatGroupItem;
 }
 
+/** The average margin of the hardware on sale whose purchase cost is known. */
 function marginItem(products: Product[]) {
   const hardware = products.filter(
-    (product) => product.isActive && isStocked(product),
+    (product) =>
+      product.isActive && isStocked(product) && isNumber(product.cost),
   );
   const average =
     hardware.reduce((sum, product) => sum + marginOf(product), 0) /

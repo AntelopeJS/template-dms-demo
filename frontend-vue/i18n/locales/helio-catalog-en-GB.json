@@ -32,7 +32,8 @@
         },
         "errors": {
           "inUse": "This range still holds products: move them to another range before deleting it.",
-          "hasRanges": "This family still has ranges: delete or move them first."
+          "hasRanges": "This family still has ranges: delete or move them first.",
+          "twoLevels": "A category is a family or a range of a family: pick a family without a parent, and leave the field empty for a family that has ranges."
         }
       },
       "products": {

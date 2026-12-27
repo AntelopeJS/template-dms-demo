@@ -31,6 +31,28 @@ export async function countCategoryProducts(
 }
 
 /**
+ * Refuses (409) a parent that would make the tree deeper than its two levels,
+ * family and range: a category that is itself a range, the category being
+ * written, or any parent for a family that has ranges. `id` is the category an
+ * edit writes.
+ */
+export async function assertTwoLevels(
+  tenantId: string,
+  parent: string | null | undefined,
+  id?: string,
+): Promise<void> {
+  if (!parent) return;
+  const above = await GetModel(ProductCategoryModel, tenantId).get(parent);
+  const ranges = id === undefined ? [] : await rangesOf(tenantId, id);
+  if (parent === id || above?.parent || ranges.length > 0) {
+    throw new HTTPResult(
+      CONFLICT,
+      "$helio.catalog.categories.errors.twoLevels",
+    );
+  }
+}
+
+/**
  * Refuses to delete a category that still holds products or ranges, so no
  * product nor range is left pointing at nothing.
  */

@@ -15,6 +15,7 @@ import {
   serializeConfirmDialog,
 } from "@antelopejs/interface-dms/base/table-view";
 import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
+import { ProductModel } from "../catalog/database";
 import { CustomerModel, DealModel } from "../crm/database";
 import { fireQuoteAccepted } from "../platform/automation/events";
 import { mailQuoteAccepted, mailQuoteSent } from "../platform/mailing/send";
@@ -27,6 +28,7 @@ import { documentLanguage } from "./document-texts";
 import { PORTAL_BASE_URL, QUOTE_ACTIONS_API } from "./links";
 import { VALIDITY_DAYS } from "./options";
 import { PageHelioQuotes } from "./page";
+import { attachment } from "../shared/attachment";
 import { helioNow } from "../shared/clock";
 import { isText, type JsonValue } from "../shared/json";
 import { REASON_LENGTH } from "../shared/text-limits";
@@ -279,14 +281,15 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
     @AuthUserWithPermission(canRead) _user: User,
   ): Promise<HTTPResult> {
     const quote = await findQuote(this.tenantId, id);
-    const [customer, deal] = await Promise.all([
+    const [customer, deal, products] = await Promise.all([
       GetModel(CustomerModel, this.tenantId).get(quote.customer),
       quote.deal
         ? GetModel(DealModel, this.tenantId).get(quote.deal)
         : undefined,
+      GetModel(ProductModel, this.tenantId).getAll(),
     ]);
     const pdf = renderQuoteDocument({
-      tenantId: this.tenantId,
+      skus: new Map(products.map(({ _id, sku }) => [_id, sku])),
       company: await readCompanyIdentity(this.tenantId),
       quote,
       customer,
@@ -294,7 +297,7 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
       language: documentLanguage(acceptLanguage),
     });
     return HTTPResult.withHeaders(new HTTPResult(200, pdf, "application/pdf"), {
-      "Content-Disposition": `attachment; filename="${quote.number}.pdf"`,
+      "Content-Disposition": attachment(`${quote.number}.pdf`),
     });
   }
 }

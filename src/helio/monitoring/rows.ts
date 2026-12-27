@@ -2,7 +2,8 @@ import type { CellSubline } from "@antelopejs/interface-dms/base/table-view";
 import type { ComposedText } from "@antelopejs/interface-dms/base/types";
 import { sparkline } from "./charts";
 import { currentPowerKw, type FleetSite, lastSeenAt, round1 } from "./fleet";
-import { type Period, startOfLocalDay } from "./period";
+import type { Period } from "./period";
+import { startOfLocalDay } from "../shared/office-time";
 import { energyKwh } from "./solar";
 
 const FILTERABLE = ["inverterStatus", "city"] as const;

@@ -1,0 +1,29 @@
+import assert from "node:assert";
+import { afterEach, describe, it, mock } from "node:test";
+import { storeRows } from "../shared/stored-rows.test-helper";
+import { Ticket, TicketModel } from "./database";
+import { assertUniqueNumber, nextTicketNumber } from "./numbering";
+
+const TENANT = "default";
+const ticketOf = (_id: string, number: string) =>
+  Object.assign(new Ticket(), { _id, number });
+
+afterEach(() => mock.restoreAll());
+
+void describe("the number of a ticket", () => {
+  void it("follows the highest one that leaves room for the next", async () => {
+    storeRows(TicketModel, [
+      ticketOf("t1", "T-1009"),
+      ticketOf("t2", "T-9999999999"),
+    ]);
+    assert.strictEqual(await nextTicketNumber(TENANT), "T-1010");
+  });
+
+  void it("is refused when another ticket carries it", async () => {
+    storeRows(TicketModel, [ticketOf("t1", "T-1042")]);
+    for (const number of ["T-1042", "t-1042 "])
+      await assert.rejects(assertUniqueNumber(TENANT, number), { status: 400 });
+    await assert.doesNotReject(assertUniqueNumber(TENANT, "T-1042", "t1"));
+    await assert.doesNotReject(assertUniqueNumber(TENANT, "T-10420"));
+  });
+});

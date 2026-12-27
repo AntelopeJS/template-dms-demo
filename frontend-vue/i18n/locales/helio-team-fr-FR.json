@@ -124,9 +124,9 @@
       },
       "form": {
         "new_title": "Nouveau membre",
-        "new_description": "Sa fonction et sa région déterminent les chantiers et les tickets qui lui sont confiés.",
+        "new_description": "Sa fonction détermine les chantiers et les tickets qui peuvent lui être confiés.",
         "edit_title": "Modifier le membre",
-        "edit_description": "Les modifications s'appliquent immédiatement aux plannings et à l'attribution des tickets.",
+        "edit_description": "Une nouvelle fonction ou un nouveau nom s'affiche aussitôt partout où l'on attribue un chantier ou un ticket.",
         "details_title": "Membre de l'équipe",
         "online_label": "Joignable maintenant"
       },

@@ -1,5 +1,6 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { logActivity } from "../dashboard/log";
+import { mailTicketsResolved } from "../platform/mailing/send";
 import { teamIdsByRole } from "../shared/roster";
 import { rowId } from "../shared/row-id";
 import { type Ticket, TicketModel } from "./database";
@@ -27,11 +28,17 @@ export async function logTicketsResolved(
   );
 }
 
-/** Logs a ticket resolved from its form (read once written). */
-export async function logTicketResolved(
+/**
+ * Follows a ticket its form moved to `status`, resolved or closed (read once
+ * written): it is logged, and the customer of a resolved one is told by
+ * e-mail in the background, as the "Resolve" action does.
+ */
+export async function ticketClosed(
   tenantId: string,
   id: string,
+  status: string,
 ): Promise<void> {
+  if (status === "resolved") void mailTicketsResolved(tenantId, [id]);
   const ticket = await GetModel(TicketModel, tenantId).get(id);
   if (ticket?.resolvedAt) await logTicketsResolved(tenantId, [ticket]);
 }

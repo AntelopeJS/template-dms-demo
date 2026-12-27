@@ -1,6 +1,11 @@
 import type { QueryValue } from "@antelopejs/interface-api";
 import { DAY_MS } from "../shared/seed";
 import { helioNow } from "../shared/clock";
+import {
+  addLocalTime,
+  localTime,
+  startOfLocalMonth,
+} from "../shared/office-time";
 import { lastDays, type TimeRange } from "../shared/period";
 
 export type { TimeRange } from "../shared/period";
@@ -127,25 +132,32 @@ export function slices(
   }));
 }
 
-function monthBuckets(range: TimeRange): TimeRange[] {
+/** The buckets starting at `range.from`, then at each `edge`, up to the range's end. */
+function bucketsAt(
+  range: TimeRange,
+  edge: (index: number) => number,
+): TimeRange[] {
   const buckets: TimeRange[] = [];
-  const cursor = new Date(range.from);
-  cursor.setDate(1);
-  cursor.setHours(0, 0, 0, 0);
-  while (cursor.getTime() <= range.to) {
-    const start = Math.max(cursor.getTime(), range.from);
-    cursor.setMonth(cursor.getMonth() + 1);
-    buckets.push({ from: start, to: Math.min(cursor.getTime() - 1, range.to) });
+  let from = range.from;
+  while (from <= range.to) {
+    const next = edge(buckets.length + 1);
+    buckets.push({ from, to: Math.min(next - 1, range.to) });
+    from = next;
   }
   return buckets;
 }
 
+/**
+ * One bucket per calendar month the range touches, each clipped to the range:
+ * the first and last months count only the days inside it, so the buckets add
+ * up to the period's figure.
+ */
+export function monthBuckets(range: TimeRange): TimeRange[] {
+  return bucketsAt(range, (index) => startOfLocalMonth(range.from, index));
+}
+
 function stepBuckets(range: TimeRange, step: number): TimeRange[] {
-  const buckets: TimeRange[] = [];
-  for (let start = range.from; start <= range.to; start += step) {
-    buckets.push({ from: start, to: Math.min(start + step - 1, range.to) });
-  }
-  return buckets;
+  return bucketsAt(range, (index) => addLocalTime(range.from, index * step));
 }
 
 /**
@@ -184,10 +196,7 @@ export function shiftBuckets(
 
 /** A chart's x value for a bucket: its first day, as an ISO date. */
 export function bucketLabel(bucket: TimeRange): string {
-  const date = new Date(bucket.from);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
+  return localTime(bucket.from).date;
 }
 
 /**

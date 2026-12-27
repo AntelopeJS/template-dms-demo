@@ -3,8 +3,9 @@
 ```bash
 ajs project init my-project --template "DMS Demo" --yes
 cd my-project
-pnpm dev            # backend on :5010
-pnpm frontend:dev   # dashboard on :3001
+docker compose up -d  # PostgreSQL on :5432
+pnpm dev              # backend on :5010
+pnpm frontend:dev     # dashboard on :3001
 ```
 
 1. **Start from the template** rather than a blank page: structure, scripts and configuration are already right.

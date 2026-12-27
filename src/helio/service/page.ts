@@ -24,10 +24,11 @@ import {
   assertCanWriteTickets,
   setTicketWriteAction,
 } from "./access";
-import { logTicketReopened, logTicketResolved } from "./activity";
+import { logTicketReopened, ticketClosed } from "./activity";
 import { ticketHolders } from "./assignees";
 import { ticketController } from "./controller";
 import { TicketModel } from "./database";
+import { assertUniqueNumber } from "./numbering";
 import { SERVICE_DESK_PATH, SERVICE_TOPIC } from "./options";
 import { assertSiteOfCustomer } from "./site-rule";
 import { readServiceLevels } from "./sla";
@@ -173,11 +174,13 @@ export class PageHelioService extends PageController(
       new: async function (ctx, { body }) {
         const tenantId = getRequestTenantId(ctx);
         this.serviceLevels = await readServiceLevels(tenantId);
+        await assertUniqueNumber(tenantId, body.number);
         await assertSiteOfCustomer(tenantId, body.customer, body.site);
       },
       edit: async function (ctx, { id, body, current }) {
         const tenantId = getRequestTenantId(ctx);
         this.serviceLevels = await readServiceLevels(tenantId);
+        await assertUniqueNumber(tenantId, body.number, id);
         if (body.customer !== undefined || body.site !== undefined) {
           await assertSiteOfCustomer(
             tenantId,
@@ -185,10 +188,11 @@ export class PageHelioService extends PageController(
             body.site === undefined ? current.site : body.site,
           );
         }
-        if (body.status === undefined) return undefined;
-        if (isClosing(body.status) && !isClosing(current.status))
-          return () => logTicketResolved(tenantId, id);
-        if (!isClosing(body.status) && isClosing(current.status))
+        const { status } = body;
+        if (status === undefined) return undefined;
+        if (isClosing(status) && !isClosing(current.status))
+          return () => ticketClosed(tenantId, id, status);
+        if (!isClosing(status) && isClosing(current.status))
           return () => logTicketReopened(tenantId, id);
         return undefined;
       },

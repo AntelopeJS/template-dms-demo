@@ -73,7 +73,7 @@ function renderInlineToken(token: Token, t: Translate): VNodeChild {
       case "del":
         return h("del", { class: "text-muted" }, renderInline(token.tokens, t));
       case "codespan":
-        return h("code", { class: CLASSES.inlineCode }, decodeHTML(token.text));
+        return h("code", { class: CLASSES.inlineCode }, token.text);
       case "br":
         return h("br");
       case "link":

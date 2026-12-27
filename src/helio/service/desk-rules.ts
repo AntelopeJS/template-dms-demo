@@ -126,40 +126,56 @@ export function priorityFor(
   ]);
 }
 
+/** A live desk: the members who may hold a ticket now, each with the open tickets they hold. */
+export type DeskLoad = ReadonlyMap<string, number>;
+
+/** One of `members` by weight, among those of a live desk; undefined when it has none of them left. */
+function pickHolder(
+  rng: Rng,
+  members: readonly string[],
+  affinity: (id: string) => number,
+  load: DeskLoad | undefined,
+): string | undefined {
+  const present = load ? members.filter((id) => load.has(id)) : members;
+  if (present.length === 0) return undefined;
+  return rng.weighted(
+    present.map((id) => [id, affinity(id) / (1 + (load?.get(id) ?? 0))]),
+  );
+}
+
 /**
  * The technician a technical ticket goes to: one of the customer's region
- * first, the after-sales specialists next. `load` (open tickets held, by
- * member) steers a live desk towards whoever holds the fewest. A customer
- * created since the seed has no known province and gets the Liège region.
+ * first, the after-sales specialists next. `load` steers a live desk towards
+ * whoever holds the fewest. A customer created since the seed has no known
+ * province and gets the Liège region.
  */
-export function technicianFor(
+function technicianFor(
   rng: Rng,
   customerId: string,
-  load?: ReadonlyMap<string, number>,
-): string {
+  load: DeskLoad | undefined,
+): string | undefined {
   const province = findCustomerFacts(customerId)?.address.countrySubdivision;
   const local = new Set(techniciansOf(regionOfProvince(province)));
-  return rng.weighted(
-    TECHNICIANS.map((id) => {
-      const affinity = local.has(id) ? 4 : SERVICE_SPECIALISTS.has(id) ? 2 : 1;
-      return [id, affinity / (1 + (load?.get(id) ?? 0))] as const;
-    }),
+  return pickHolder(
+    rng,
+    TECHNICIANS,
+    (id) => (local.has(id) ? 4 : SERVICE_SPECIALISTS.has(id) ? 2 : 1),
+    load,
   );
 }
 
 /**
  * Who a ticket goes to, by its category: a technician for a technical
  * request, the office for a billing or general question. The seed and the
- * simulator both use it, so they tell the same story.
+ * simulator both use it, so they tell the same story. Nobody, when a live desk
+ * has lost every member of that role.
  */
 export function assigneeFor(
   rng: Rng,
   category: TicketCategory,
   customerId: string,
-  load?: ReadonlyMap<string, number>,
-): string {
+  load?: DeskLoad,
+): string | undefined {
   if (isTechnical(category)) return technicianFor(rng, customerId, load);
-  return rng.weighted(
-    OFFICE.map((id) => [id, 1 / (1 + (load?.get(id) ?? 0))] as const),
-  );
+  return pickHolder(rng, OFFICE, () => 1, load);
 }

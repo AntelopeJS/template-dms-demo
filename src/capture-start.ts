@@ -84,6 +84,7 @@ async function fail(message: string): Promise<never> {
   process.exit(1);
 }
 
+/** Resolves once `ready` answers true. While the script stops it never does, so nothing more starts before it exits. */
 async function waitFor(
   what: string,
   ready: () => Promise<boolean>,
@@ -91,7 +92,9 @@ async function waitFor(
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (await ready()) return;
+    const isReady = await ready();
+    if (stopping) return new Promise(() => {});
+    if (isReady) return;
     await sleep(POLL_MS);
   }
   return fail(`${what} did not become ready within ${timeoutMs / 1000}s`);

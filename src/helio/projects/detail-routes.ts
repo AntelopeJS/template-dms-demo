@@ -39,12 +39,10 @@ import { quoteFacts, quoteLines } from "./detail-quote";
 import { type Project, ProjectModel, ProjectTaskModel } from "./database";
 import { directionsUrl, PROJECT_DETAIL_API, PROJECTS_PAGE_URL } from "./links";
 import { PageHelioProjects } from "./list-page";
+import { assertClosable, closingRefused } from "./project-rules";
 import { PROJECTS_LOCATION, TASKS_LOCATION } from "./topics";
 import { helioNow } from "../shared/clock";
 import { WorkspaceId } from "../shared/workspace";
-
-/** The statuses a project can be closed from: work has started, and it is not done. */
-const CLOSABLE_STATUSES = new Set(["in_progress", "inspection", "on_hold"]);
 
 /**
  * The permission to mark a project done, which changes it like an edit from
@@ -52,6 +50,30 @@ const CLOSABLE_STATUSES = new Set(["in_progress", "inspection", "on_hold"]);
  */
 const editProjects =
   PageHelioProjects.table.getAction("edit") ?? PageHelioProjects;
+
+/**
+ * Writes a project done, with `patch`, from the status it was read in. Two
+ * requests may have read it open: the database lets the first one through, and
+ * the other is refused like one that read it done.
+ */
+async function closeProject(
+  tenantId: string,
+  project: Project,
+  patch: Partial<Project>,
+): Promise<void> {
+  const outcome = await GetModel(ProjectModel, tenantId)
+    .table.atomicMutation(project._id, {
+      type: "update",
+      revisionField: "status",
+      expectedRevision: project.status,
+      nextRevision: "done",
+      patch,
+    })
+    .run();
+  if (outcome === "unknown")
+    throw new Error(`Project ${project._id}: write outcome unknown`);
+  if (outcome !== "applied") throw closingRefused();
+}
 
 /**
  * Tells the tables and blocks watching projects and tasks that rows changed
@@ -336,11 +358,13 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     @Parameter("id", "param") id: string,
   ) {
     const project = await loadProject(this.tenantId, id);
-    if (!CLOSABLE_STATUSES.has(project.status)) {
-      throw new HTTPResult(409, {
-        message: "$helio.projects.detail.done.refused",
-      });
+    assertClosable(project.status);
+    const now = new Date(helioNow());
+    const changes: Partial<Project> = { plannedEnd: now };
+    if (new Date(project.plannedStart).getTime() > now.getTime()) {
+      changes.plannedStart = now;
     }
+    await closeProject(this.tenantId, project, changes);
     const open = (await loadTasks(this.tenantId, id)).filter(
       (task) => task.status !== "done",
     );
@@ -348,12 +372,6 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
     await Promise.all(
       open.map((task) => tasks.update(task._id, { status: "done" })),
     );
-    const now = new Date(helioNow());
-    const changes: Partial<Project> = { status: "done", plannedEnd: now };
-    if (new Date(project.plannedStart).getTime() > now.getTime()) {
-      changes.plannedStart = now;
-    }
-    await GetModel(ProjectModel, this.tenantId).update(id, changes);
     await announceChanges(
       this.tenantId,
       id,

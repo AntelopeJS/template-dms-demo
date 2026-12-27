@@ -1,9 +1,10 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
+import { ProductCategoryModel, ProductModel } from "../catalog/database";
 import { type Invoice, InvoiceModel } from "../finance/database";
 import { type Quote, QuoteModel } from "../sales/database";
 import { roundToWholeEuros } from "../shared/money";
-import { rowName } from "../shared/row-id";
-import { PRODUCT_CATEGORY_ROSTER, PRODUCT_ROSTER } from "../shared/roster";
+import { rowId } from "../shared/row-id";
+import { PRODUCT_ROSTER } from "../shared/roster";
 import type { ReaderLanguage } from "./locale";
 import {
   bucketLabel,
@@ -214,27 +215,56 @@ export async function revenueTrend(
   };
 }
 
-const CATEGORY_PARENT = new Map(
-  PRODUCT_CATEGORY_ROSTER.map((entry) => [entry.id, entry.parent ?? entry.id]),
-);
-const PRODUCT_FAMILY = new Map(
-  PRODUCT_ROSTER.map((product) => [
-    product.id,
-    CATEGORY_PARENT.get(product.category) ?? product.category,
-  ]),
-);
+/** The slice of the products deleted since they were sold. */
+const OTHER_PRODUCTS: Record<ReaderLanguage, string> = {
+  en: "Other products",
+  fr: "Autres produits",
+};
 
-/**
- * Slice labels are printed as sent (see ./locale): the family names are
- * written in the reader's language here.
- */
-function familyName(familyId: string, language: ReaderLanguage): string {
-  const entry = PRODUCT_CATEGORY_ROSTER.find((row) => row.id === familyId);
-  return entry ? entry.name[language] : familyId;
+/** The families of the catalog, named in the reader's language. */
+interface ProductFamilies {
+  /** The id of the family of each product, by the product's id. */
+  ofProduct: ReadonlyMap<string, string>;
+  names: ReadonlyMap<string, string>;
 }
 
-function mixOf(
+/**
+ * The families as the catalog files its products now. A seeded product deleted
+ * since keeps the family it had. Slice labels are printed as sent (see
+ * ./locale): the names are written in the reader's language here.
+ */
+async function productFamilies(
   tenantId: string,
+  language: ReaderLanguage,
+): Promise<ProductFamilies> {
+  const [products, categories] = await Promise.all([
+    GetModel(ProductModel, tenantId).getAll(),
+    GetModel(ProductCategoryModel, tenantId).getAll(),
+  ]);
+  const seeded = PRODUCT_ROSTER.map(({ id, category }) => ({
+    _id: rowId(tenantId, id),
+    category: rowId(tenantId, category),
+  }));
+  const parents = new Map(categories.map(({ _id, parent }) => [_id, parent]));
+  return {
+    ofProduct: new Map(
+      [...seeded, ...products].map(({ _id, category }) => [
+        _id,
+        parents.get(category) || category,
+      ]),
+    ),
+    names: new Map(
+      categories.map((category) => [
+        category._id,
+        category.localize(language, ["name"]).name,
+      ]),
+    ),
+  };
+}
+
+/** The turnover of each family, that of the products without one left in the catalog under "". */
+function mixOf(
+  { ofProduct, names }: ProductFamilies,
   quotes: readonly Quote[],
   range: TimeRange,
 ): Map<string, number> {
@@ -242,8 +272,8 @@ function mixOf(
   for (const quote of quotes) {
     if (!within(quote.signedAt, range)) continue;
     for (const line of quote.lines ?? []) {
-      const family =
-        PRODUCT_FAMILY.get(rowName(tenantId, line.product)) ?? "cat-services";
+      const filed = ofProduct.get(line.product);
+      const family = filed && names.has(filed) ? filed : "";
       totals.set(family, (totals.get(family) ?? 0) + line.qty * line.unitPrice);
     }
   }
@@ -260,16 +290,19 @@ export async function productMix(
   period: Period,
   language: ReaderLanguage,
 ): Promise<ChartCardPayload> {
-  const quotes = await acceptedQuotes(tenantId);
-  const totals = mixOf(tenantId, quotes, period.range);
+  const [quotes, families] = await Promise.all([
+    acceptedQuotes(tenantId),
+    productFamilies(tenantId, language),
+  ]);
+  const totals = mixOf(families, quotes, period.range);
   const value = roundToWholeEuros(sumOf(totals));
   const previous = period.compare
-    ? roundToWholeEuros(sumOf(mixOf(tenantId, quotes, period.compare)))
+    ? roundToWholeEuros(sumOf(mixOf(families, quotes, period.compare)))
     : undefined;
   const data = [...totals.entries()]
     .sort(([, a], [, b]) => b - a)
     .map(([family, total]) => ({
-      x: familyName(family, language),
+      x: families.names.get(family) ?? OTHER_PRODUCTS[language],
       y: roundToWholeEuros(total),
     }));
   return {

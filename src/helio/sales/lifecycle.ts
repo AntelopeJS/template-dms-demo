@@ -68,6 +68,7 @@ async function winDeal(
     expectedClose: now,
     lastActivityAt: now,
     nextStep: undefined,
+    lostReason: null,
   });
   await PublishMessage(tableViewRowTopic(PIPELINE_LOCATION), "updated", {
     payload: { ids: [deal._id] },

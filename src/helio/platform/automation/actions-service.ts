@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { ActionType } from "@antelopejs/interface-dms-automation";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { UserModel } from "@antelopejs/interface-dms/auth/db";
@@ -14,11 +15,8 @@ import type { TicketSeed } from "../../service/fixtures";
 import { defaultHolderFor } from "../../service/assignees";
 import { notifyUrgentTicket } from "../../service/notifications";
 import { nextTicketNumber } from "../../service/numbering";
-import {
-  SERVICE_DESK_PATH,
-  SERVICE_TOPIC,
-  SLA_HOURS,
-} from "../../service/options";
+import { SERVICE_DESK_PATH, SERVICE_TOPIC } from "../../service/options";
+import { readServiceLevels, slaDueAt } from "../../service/sla";
 import { currentSettings } from "../../settings/current";
 import { TeamMemberModel } from "../../team/database";
 import type { JsonValue } from "../../shared/json";
@@ -28,7 +26,6 @@ import { helioNow } from "../../shared/clock";
 import { rowId } from "../../shared/row-id";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 
-const HOUR_MS = 60 * 60 * 1000;
 const CLOSED = new Set(["resolved", "closed"]);
 
 /** What a monitoring platform posts (also accepted under `payload`). */
@@ -104,7 +101,7 @@ async function insertAlertTicket(
 ): Promise<TicketSeed> {
   const createdAt = new Date(helioNow());
   const ticket: TicketSeed = {
-    _id: rowId(tenantId, `ticket-alert-${createdAt.getTime().toString(36)}`),
+    _id: rowId(tenantId, `ticket-alert-${randomUUID()}`),
     number: await nextTicketNumber(tenantId),
     subject: `Alerte monitoring — ${kind.subject} (${site.name})`,
     customer: site.customer,
@@ -113,7 +110,7 @@ async function insertAlertTicket(
     priority,
     status: "new",
     channel: "monitoring_alert",
-    slaDueAt: new Date(createdAt.getTime() + SLA_HOURS[priority] * HOUR_MS),
+    slaDueAt: slaDueAt(await readServiceLevels(tenantId), priority, createdAt),
     createdAt,
     resolvedAt: undefined,
     assignee: await defaultHolderFor(tenantId, priority),
@@ -124,6 +121,23 @@ async function insertAlertTicket(
   };
   await GetModel(TicketModel, tenantId).insert(ticket);
   return ticket;
+}
+
+/** Settles once the last alert received has its ticket. */
+let lastIntake: Promise<void> = Promise.resolve();
+
+/**
+ * Runs `intake` once the previous alert has its ticket: a platform may post
+ * the same alert twice at once, and the second one must find the ticket the
+ * first one opened.
+ */
+function inTurn<T>(intake: () => Promise<T>): Promise<T> {
+  const turn = lastIntake.then(intake);
+  lastIntake = turn.then(
+    () => undefined,
+    () => undefined,
+  );
+  return turn;
 }
 
 /** Opens a service ticket from a monitoring alert, unless that alert is already tracked by an open ticket. */
@@ -170,11 +184,24 @@ const createTicket: ActionType<AlertInput, CreatedTicketOutput> = {
     const alert = { ...input.payload, ...input, payload: undefined };
     const site = await findSite(DEFAULT_TENANT_ID, alert.siteId);
     const kind = alertKindOf(alert.alert);
-    const existing = await openAlertTicket(
-      DEFAULT_TENANT_ID,
-      site,
-      kind.category,
-    );
+    const priority = priorityOf(alert.severity);
+    const { existing, ticket } = await inTurn(async () => {
+      const tracked = await openAlertTicket(
+        DEFAULT_TENANT_ID,
+        site,
+        kind.category,
+      );
+      if (tracked) return { existing: tracked };
+      return {
+        ticket: await insertAlertTicket(
+          DEFAULT_TENANT_ID,
+          site,
+          kind,
+          priority,
+          alert.message,
+        ),
+      };
+    });
     if (existing) {
       ctx.log("info", `alert already tracked by ${existing.number}`);
       return {
@@ -185,14 +212,6 @@ const createTicket: ActionType<AlertInput, CreatedTicketOutput> = {
         summary: `${existing.number} · ${site.name} (already open)`,
       };
     }
-    const priority = priorityOf(alert.severity);
-    const ticket = await insertAlertTicket(
-      DEFAULT_TENANT_ID,
-      site,
-      kind,
-      priority,
-      alert.message,
-    );
     await PublishMessage(SERVICE_TOPIC, "tickets.created", {
       payload: { ids: [ticket._id] },
       tenantId: DEFAULT_TENANT_ID,
@@ -344,4 +363,8 @@ const findManagers: ActionType<Record<string, never>, { userIds: string[] }> = {
  * ticket from a monitoring alert (the webhook procedure), hand an urgent ticket
  * to the technician on call, and find who manages the instance.
  */
-export const serviceActionTypes = [createTicket, assignOnCall, findManagers];
+export const serviceActionTypes = [
+  createTicket,
+  assignOnCall,
+  findManagers,
+] as const;

@@ -174,6 +174,7 @@
         "forbidden": "Your role does not allow this action on the service desk. Ask an administrator for access."
       },
       "rules": {
+        "numberTaken": "Another ticket already uses this number. Pick another one.",
         "siteOfOtherCustomer": "This installation belongs to another customer. Pick one of this customer's installations or leave the field empty."
       }
     }

@@ -21,7 +21,7 @@ import {
   Select,
   TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
-import { customerController } from "../crm/controller";
+import { ACTIVE_CUSTOMERS, customerController } from "../crm/controller";
 import { projectController } from "../projects/controller";
 import { Site, SiteModel } from "./database";
 import { WorkspaceModel } from "../shared/workspace";
@@ -119,6 +119,7 @@ class siteDataAPI extends DataController(
     type: new DefaultDataTypes.RelationType({
       dataApiController: customerController,
       keyMapping: { label: "name", value: "_id" },
+      filter: ACTIVE_CUSTOMERS,
       placeholder: "$helio.monitoring.sites.placeholders.customer",
     }),
     filterable: true,

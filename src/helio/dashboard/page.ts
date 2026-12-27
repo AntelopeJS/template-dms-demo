@@ -56,7 +56,7 @@ export class PageHelioDashboard extends PageController(
       "ytd",
       "custom",
     ],
-    comparisons: ["none", "previous-period", "previous-year"],
+    comparisons: ["none", "previous-period"],
     align: "right",
     showRangeLabel: true,
     rememberKey: "helio",

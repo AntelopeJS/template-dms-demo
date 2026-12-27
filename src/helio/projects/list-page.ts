@@ -9,7 +9,9 @@ import { afterProjectEdit } from "./activity-log";
 import { PROJECT_PAGE_URL } from "./links";
 import { projectController } from "./project-controller";
 import {
+  assertClosable,
   assertEndAfterStart,
+  assertPlanned,
   assertQuoteOfCustomer,
   assertUniqueCode,
 } from "./project-rules";
@@ -77,7 +79,7 @@ const PROJECT_VIEWS: TableViewView[] = [
     display: "table",
     filters: [
       NOT_DONE,
-      { accessorKey: "plannedEnd", mode: "less_than", value: "{{now}}" },
+      { accessorKey: "plannedEnd", mode: "less_than", value: "{{now-1d}}" },
     ],
     sort: [{ field: "plannedEnd", desc: false }],
   },
@@ -126,8 +128,9 @@ export class PageHelioProjects extends PageController(
    * removable chip. A project already on site or finished carries its history
    * (tasks, invoices, a monitored site), so only one planned, scheduled or on
    * hold may be deleted. Every write keeps one project per code and an end on
-   * or after the start (an edit may send only one of the dates), and a project
-   * moved on site or to done reaches the activity feed.
+   * or after the start (an edit may send only one of the dates), a project
+   * closes once its work has started, and one moved on site or to done reaches
+   * the activity feed.
    */
   static table = TableView(projectController, {
     caption: "$helio.projects.table.caption",
@@ -231,12 +234,15 @@ export class PageHelioProjects extends PageController(
     guards: {
       new: async (ctx, { body }) => {
         const tenantId = getRequestTenantId(ctx);
+        assertPlanned(body.plannedStart, body.plannedEnd);
         assertEndAfterStart(body.plannedStart, body.plannedEnd);
         await assertUniqueCode(tenantId, body.code);
         await assertQuoteOfCustomer(tenantId, body.customer, body.quote);
       },
       edit: async (ctx, { id, body, current }) => {
         const tenantId = getRequestTenantId(ctx);
+        if (body.status === "done" && current.status !== "done")
+          assertClosable(current.status);
         assertEndAfterStart(
           body.plannedStart ?? current.plannedStart,
           body.plannedEnd ?? current.plannedEnd,

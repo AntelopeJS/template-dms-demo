@@ -1,3 +1,4 @@
+import { addLocalTime } from "../shared/office-time";
 import { lastDays, type TimeRange } from "../shared/period";
 import { DAY_MS } from "../shared/seed";
 
@@ -8,8 +9,6 @@ const QUARTER_MS = 15 * 60 * 1000;
  * period. Every reading of the period is computed for each site.
  */
 const MAX_DAYS = 731;
-/** Calendar labels follow the company's time zone, Liège being in Europe/Brussels. */
-const TIME_ZONE = "Europe/Brussels";
 
 export type { TimeRange } from "../shared/period";
 
@@ -58,71 +57,32 @@ export function sparklineBucket(range: TimeRange): number {
   return range.to - range.from <= 2 * DAY_MS ? HOUR_MS : DAY_MS;
 }
 
+/** One point of a chart: the instant it is drawn at, and the part of the period it counts. */
+export interface Bucket extends TimeRange {
+  at: number;
+}
+
 /**
- * The starts of the buckets of `size` covering the range. Day buckets keep
- * the period's own (local) midnight as their edge.
+ * The buckets of `size` covering the range, drawn at their round quarter or
+ * hour and cut to the range, so none counts what the period leaves out. Day
+ * buckets start at the time of day the period starts at, its own (local)
+ * midnight for whole days, also past a clock change.
  */
-export function bucketStarts(range: TimeRange, size: number): number[] {
-  const first = Math.floor(range.from / size) * size;
-  const start = size === DAY_MS ? range.from : first;
-  const starts: number[] = [];
-  for (let at = start; at < range.to; at += size) starts.push(at);
-  return starts;
-}
-
-/** Wall-clock fields of an instant in Brussels. */
-export interface LocalTime {
-  /** 0 = Sunday … 6 = Saturday. */
-  weekday: number;
-  hour: number;
-  /** YYYY-MM-DD, for grouping by local day. */
-  date: string;
-}
-
-const LOCAL_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  timeZone: TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-});
-
-function localFields(ms: number) {
-  const fields: Partial<Record<Intl.DateTimeFormatPartTypes, number>> = {};
-  for (const part of LOCAL_FORMAT.formatToParts(ms)) {
-    if (part.type !== "literal") fields[part.type] = Number(part.value);
+export function chartBuckets(range: TimeRange, size: number): Bucket[] {
+  const isDaily = size === DAY_MS;
+  const first = isDaily ? range.from : Math.floor(range.from / size) * size;
+  const edge = (index: number) =>
+    isDaily ? addLocalTime(first, index * DAY_MS) : first + index * size;
+  const buckets: Bucket[] = [];
+  let at = first;
+  while (at < range.to) {
+    const next = edge(buckets.length + 1);
+    buckets.push({
+      at,
+      from: Math.max(at, range.from),
+      to: Math.min(next, range.to),
+    });
+    at = next;
   }
-  return fields;
-}
-
-function pad(value: number | undefined): string {
-  return String(value ?? 0).padStart(2, "0");
-}
-
-export function localTime(ms: number): LocalTime {
-  const { year = 0, month = 1, day = 1, hour = 0 } = localFields(ms);
-  return {
-    weekday: new Date(Date.UTC(year, month - 1, day)).getUTCDay(),
-    hour,
-    date: `${year}-${pad(month)}-${pad(day)}`,
-  };
-}
-
-/** The instant of the Brussels midnight starting the day of `ms`. */
-export function startOfLocalDay(ms: number): number {
-  const fields = localFields(ms);
-  const { year = 0, month = 1, day = 1 } = fields;
-  const asUtc = Date.UTC(
-    year,
-    month - 1,
-    day,
-    fields.hour ?? 0,
-    fields.minute ?? 0,
-    fields.second ?? 0,
-  );
-  const offset = Math.round((asUtc - ms) / 60000) * 60000;
-  return Date.UTC(year, month - 1, day) - offset;
+  return buckets;
 }

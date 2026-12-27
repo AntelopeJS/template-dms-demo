@@ -124,9 +124,9 @@
       },
       "form": {
         "new_title": "New team member",
-        "new_description": "Their role and region decide which sites and tickets they receive.",
+        "new_description": "Their role decides which sites and tickets they can be given.",
         "edit_title": "Edit team member",
-        "edit_description": "Changes apply to plannings and ticket assignment straight away.",
+        "edit_description": "A new role or name shows at once wherever a site or a ticket is assigned.",
         "details_title": "Team member",
         "online_label": "Reachable now"
       },

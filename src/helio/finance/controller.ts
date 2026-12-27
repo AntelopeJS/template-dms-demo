@@ -23,7 +23,7 @@ import {
   Select,
   TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
-import { customerController } from "../crm/controller";
+import { ACTIVE_CUSTOMERS, customerController } from "../crm/controller";
 import { projectController } from "../projects/controller";
 import { quoteController } from "../sales/controller";
 import { VAT_RESIDENTIAL } from "../sales/lines";
@@ -146,6 +146,7 @@ class invoiceDataAPI extends DataController(
     type: new DefaultDataTypes.RelationType({
       dataApiController: customerController,
       keyMapping: { label: "name", value: "_id" },
+      filter: ACTIVE_CUSTOMERS,
       placeholder: "$helio.finance.invoices.placeholders.customer",
     }),
     filterable: true,

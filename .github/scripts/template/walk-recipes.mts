@@ -25,6 +25,7 @@ export const NEW_ROWS = new Map<string, Json>([
   ["product-categories", { name: { en: "Walk" } }],
   ["products", { sku: "WALK-1", description: { en: "Walk" } }],
   ["projects", { code: "CH-9999" }],
+  ["tickets", { number: null }],
   ["quotes", { number: null, status: "draft" }],
   ["invoices", { number: null, status: "draft" }],
 ]);

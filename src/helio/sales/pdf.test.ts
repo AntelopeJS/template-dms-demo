@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { fitText, textWidth } from "./pdf";
+import { fitText, PdfDocument, textWidth } from "./pdf";
 
 const SIZE = 10;
 const FONT = "regular";
@@ -34,5 +34,30 @@ void describe("fitText", () => {
     );
     const elapsed = performance.now() - started;
     assert.ok(elapsed < 1000, `took ${Math.round(elapsed)} ms`);
+  });
+});
+
+/** The text a reader sees, read back from the WinAnsi codes of the file. */
+const drawn = (text: string): string => {
+  const doc = new PdfDocument("test");
+  doc.addPage().text(0, 0, text, { size: SIZE });
+  const [, literal = ""] =
+    /\(((?:\\.|[^\\)])*)\) Tj/.exec(doc.toString()) ?? [];
+  const codes = literal.replace(/\\(\d{3})/g, (_, code: string) =>
+    String.fromCharCode(parseInt(code, 8)),
+  );
+  return new TextDecoder("windows-1252").decode(Buffer.from(codes, "latin1"));
+};
+
+void describe("the characters of a PDF text", () => {
+  void it("keeps the letters of WinAnsi, however they are composed", () => {
+    for (const name of ["Škoda", "Žižek", "Hélène", "Ÿ ‹œ› 5 ‰ †"])
+      assert.strictEqual(drawn(name), name);
+    assert.strictEqual(drawn("Hélène".normalize("NFD")), "Hélène");
+  });
+
+  void it("draws the base letter of the others, and ? for a sign without one", () => {
+    assert.strictEqual(drawn("Dvořák, Łukasz, Đorđe"), "Dvorák, Lukasz, Dorde");
+    assert.strictEqual(drawn("☀"), "?");
   });
 });

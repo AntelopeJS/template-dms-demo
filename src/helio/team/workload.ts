@@ -4,6 +4,7 @@ import type { TopListItem } from "@antelopejs/interface-dms/base/top-list-card";
 import type { ComposedText } from "@antelopejs/interface-dms/base/types/composed-text";
 import type { Project } from "../projects/database";
 import type { Ticket } from "../service/database";
+import { isDayOver, localTime } from "../shared/office-time";
 import type { TeamMember } from "./database";
 
 /**
@@ -56,16 +57,16 @@ function projectPeople(project: Project): Set<string> {
 }
 
 const isWeekend = (date: Date): boolean =>
-  date.getDay() === 0 || date.getDay() === 6;
+  [0, 6].includes(localTime(date.getTime()).weekday);
 
-/** Projects running now: on site, started, not yet over. */
+/** Projects running now: on site, started, their last day not yet over. */
 function runningSites(rows: WorkloadRows): Project[] {
   const now = rows.now.getTime();
   return rows.projects.filter(
     (project) =>
       project.status === "in_progress" &&
       new Date(project.plannedStart).getTime() <= now &&
-      new Date(project.plannedEnd).getTime() >= now,
+      !isDayOver(new Date(project.plannedEnd).getTime(), now),
   );
 }
 

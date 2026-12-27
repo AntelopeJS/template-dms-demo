@@ -111,8 +111,8 @@ export const productTableOptions: TableViewOptions<ProductRow> = {
    */
   grouped: { groupByField: "category", collapsible: true, count: true },
   /**
-   * The order the sales team sets by hand, which quotes follow too. Every
-   * product fits on one page, so any product can be moved anywhere.
+   * The order the sales team sets by hand, which quotes follow too. A product
+   * moves within the page it is on.
    */
   reorder: { field: "displayOrder" },
   pageSize: 25,

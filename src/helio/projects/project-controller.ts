@@ -22,12 +22,16 @@ import {
   Select,
   TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
-import { customerController } from "../crm/controller";
+import { ACTIVE_CUSTOMERS, customerController } from "../crm/controller";
 import { quoteController } from "../sales/controller";
 import { DAY_MS } from "../shared/seed";
 import { teamController } from "../team/controller";
 import { Project, ProjectModel } from "./database";
-import { withoutCodeOnDuplicate, withProjectCode } from "./project-rules";
+import {
+  CODE_MAX_LENGTH,
+  withoutCodeOnDuplicate,
+  withProjectCode,
+} from "./project-rules";
 import { projectTaskCounts } from "./task-counts";
 import { WorkspaceId, WorkspaceModel } from "../shared/workspace";
 
@@ -148,7 +152,7 @@ class projectDataAPI extends DataController(
     name: "$helio.projects.columns.code",
     type: new DefaultDataTypes.StringType({
       placeholder: "$helio.projects.placeholders.code",
-      maxLength: 12,
+      maxLength: CODE_MAX_LENGTH,
     }),
     filterable: true,
     display: new DefaultDisplays.MonoDisplay({ copy: true }),
@@ -183,6 +187,7 @@ class projectDataAPI extends DataController(
     type: new DefaultDataTypes.RelationType({
       dataApiController: customerController,
       keyMapping: { label: "name", value: "_id" },
+      filter: ACTIVE_CUSTOMERS,
       placeholder: "$helio.projects.placeholders.customer",
     }),
     filterable: true,

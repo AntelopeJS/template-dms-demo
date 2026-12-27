@@ -28,7 +28,11 @@ import {
   ReadonlyBehaviorType,
 } from "@antelopejs/interface-dms/base/types";
 import { onSaleProductController } from "../catalog/controller";
-import { customerController, dealController } from "../crm/controller";
+import {
+  ACTIVE_CUSTOMERS,
+  customerController,
+  dealController,
+} from "../crm/controller";
 import { currentSettings } from "../settings/current";
 import { isBlank, textOf, withBodyDefaults } from "../shared/body-defaults";
 import { DAY_MS } from "../shared/seed";
@@ -72,6 +76,9 @@ const lineSlot = (name: string, subField?: string) => ({
   display: new DefaultDisplays.TwoLineDisplay({ subField }),
 });
 
+/** Every table route but the import: a file has no column for the lines, which a quote must have. */
+const { import: _import, ...routes } = TableViewRoutes.All;
+
 /**
  * The data API of the quotes. Not exported on purpose: emitting a .d.ts for
  * this class would require naming types from the nested
@@ -83,7 +90,7 @@ const lineSlot = (name: string, subField?: string) => ({
 class quoteDataAPI extends DataController(
   Quote,
   {
-    ...TableViewRoutes.All,
+    ...routes,
     new: withBodyDefaults(TableViewRoutes.New, async (body, tenantId) => {
       if (isBlank(body.vatRate))
         body.vatRate = await defaultVatRate(
@@ -133,6 +140,7 @@ class quoteDataAPI extends DataController(
     type: new DefaultDataTypes.RelationType({
       dataApiController: customerController,
       keyMapping: { label: "name", value: "_id" },
+      filter: ACTIVE_CUSTOMERS,
       placeholder: "$helio.sales.quotes.placeholders.customer",
       addForm: {
         displayName: "$helio.sales.quotes.addCustomer.title",

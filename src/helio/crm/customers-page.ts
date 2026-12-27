@@ -240,11 +240,11 @@ export class PageHelioCustomers extends PageController(
     },
     guards: {
       new: (_ctx, { body }) => {
-        if (isText(body.vatNumber) && body.vatNumber.trim() !== "")
+        if (isText(body.vatNumber) && body.vatNumber !== "")
           assertVatFormat(body.vatNumber);
       },
       edit: (ctx, { body, current }) => {
-        if (isText(body.vatNumber) && body.vatNumber.trim() !== "")
+        if (isText(body.vatNumber) && body.vatNumber !== "")
           assertVatFormat(body.vatNumber);
         const renamed = body.name !== undefined && body.name !== current.name;
         return renamed

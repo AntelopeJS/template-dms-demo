@@ -23,12 +23,15 @@ const NO_EXIT_MS = 30_000;
 /**
  * Stands in for `pnpm exec ajs project run` and `pnpm exec ajs dms dev`. The backend answers at once and prints
  * `FAKE_PROVISIONING_LINE` after `FAKE_PROVISIONING_DELAY_MS`, on stderr for an `[ERROR]` line as the project logger
- * does and on stdout otherwise; from then on it answers `true` instead of `false`.
+ * does and on stdout otherwise; from then on it answers `true` instead of `false`. An interrupted backend stops after
+ * `FAKE_STOP_MS`. Both end by themselves after a minute, so a run that leaves one behind does not leak it.
  */
 const FAKE_SERVER = `
   const { createServer } = require("node:http");
   const backend = process.argv[4] === "project";
   let reported = false;
+  setTimeout(() => process.exit(), 60000);
+  if (backend) process.on("SIGINT", () => setTimeout(() => process.exit(), Number(process.env.FAKE_STOP_MS)));
   const server = createServer((request, response) => response.end(String(reported)));
   server.listen(backend ? 5010 : Number(process.env.PORT), "127.0.0.1", () => {
     if (!backend) return;
@@ -67,7 +70,7 @@ interface Capture {
   exit: Promise<number | null>;
 }
 
-function startCapture(line: string, delayMs: number): Capture {
+function startCapture(line: string, delayMs: number, stopMs = 0): Capture {
   const bin = fakePnpm();
   const pathKey =
     Object.keys(process.env).find((key) => key.toUpperCase() === "PATH") ??
@@ -83,6 +86,7 @@ function startCapture(line: string, delayMs: number): Capture {
         PORT: DASHBOARD_PORT,
         FAKE_PROVISIONING_LINE: line,
         FAKE_PROVISIONING_DELAY_MS: String(delayMs),
+        FAKE_STOP_MS: String(stopMs),
       },
       stdio: ["ignore", "pipe", "pipe"],
     },
@@ -142,5 +146,18 @@ void describe("capture:start", () => {
     const code = await exitCode(capture);
     assert.strictEqual(code, 1, capture.output());
     assert.doesNotMatch(capture.output(), /^ready /m);
+  });
+
+  void it("starts no dashboard while the backend of a failed run is still stopping", async () => {
+    const capture = startCapture(
+      `[ERROR] [helio] ${PROVISIONING_INCOMPLETE}: marketing`,
+      0,
+      3000,
+    );
+    assert.strictEqual(await exitCode(capture), 1, capture.output());
+    await assert.rejects(
+      fetch(`http://127.0.0.1:${DASHBOARD_PORT}/`),
+      "the dashboard outlived capture:start",
+    );
   });
 });
