@@ -56,7 +56,7 @@ Read these jobs' results on the pull request. Rerun only the scoped command of a
 - Windows legs: the nightly run of `ci.yml`.
 - `verdict`: fails when `ci`, `renovate-sync` or `module-locks` failed.
 - `next canary` (`.github/workflows/next-canary.yml`): nightly, the demo on every `@antelopejs` `next` preview, then the smoke journeys.
-- `module locks` (`.github/workflows/module-locks.yml`): hourly, opens the lock refresh pull request.
+- `module locks` (`.github/workflows/module-locks.yml`): nightly, opens the lock refresh pull request.
 
 ## Done
 

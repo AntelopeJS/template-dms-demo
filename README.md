@@ -42,9 +42,9 @@ Supporting infrastructure modules (PostgreSQL, API server, auth, file storage,
 mailer, …) are configured in the same file.
 
 The Media module adds a Finder-style asset library with folders, ACLs, direct
-uploads and image derivatives. The Form demo includes an `AssetType` gallery
-bound to an automatically provisioned **Event media** folder, whose permissions
-are derived from the Form page.
+uploads and image derivatives. The company logo of Helio's settings is an
+`AssetType` field bound to an automatically provisioned **Logo de l'entreprise**
+folder, whose permissions are derived from the settings page.
 
 The local module lives in [`src/`](./src):
 
@@ -241,7 +241,7 @@ Keep this table and `envOverrides` in sync.
 
 ## Capture state for documentation
 
-`pnpm run capture:start` builds the backend, then starts it and the dashboard with `HELIO_NOW=2026-06-15T09:00:00Z` (override it with the variable), `HELIO_SIMULATORS=off`, `TZ=UTC`, `DMS_SETUP_TOKEN=helio-capture-setup-token` (the token the onboarding asks for on its owner step; an empty variable counts as unset) and `HELIO_API_HOST=127.0.0.1` (the backend listens on the loopback address only, because the token is public; set the variable to listen elsewhere), so the screens show the same data on every run. The backend also runs on a clock fixed at `HELIO_NOW` (a `node --require` preload, `src/capture-clock.ts`). Every `new Date()` and `Date.now()` in it and in its modules answers that instant and does not advance, so the stamps the DMS modules write are the same on every run. The dashboard keeps the real clock. If either process stops before the start finishes, the script stops both process trees (the backend, its sidecars) and exits with 1. It prints `ready <url>` once the dashboard answers and the backend has logged that Helio's default-tenant provisioning (the SaaS showcase, the e-mails, the media library and the marketing history import) is done, which can take minutes; it stops both processes and exits with 1 when a provisioning step fails. It writes the logs of both processes to `.antelope/capture/`. Set `PORT` to serve the dashboard on another port than `3001`. The script reads `DATABASE_URL` like any start. Point it at an empty database. `antelopejs-capture` from `@antelopejs/tooling-configs` runs it.
+`pnpm run capture:start` builds the backend, then starts it and the dashboard with `HELIO_NOW=2026-06-15T09:00:00Z` (override it with the variable), `HELIO_SIMULATORS=off`, `TZ=UTC`, `DMS_SETUP_TOKEN=helio-capture-setup-token` (the token the onboarding asks for on its owner step; an empty variable counts as unset) and `HELIO_API_HOST=127.0.0.1` (the backend listens on the loopback address only, because the token is public; set the variable to listen elsewhere), so the screens show the same data on every run. The backend also runs on a clock fixed at `HELIO_NOW` (a `node --require` preload, `src/capture-clock.ts`). Every `new Date()` and `Date.now()` in it and in its modules answers that instant and does not advance, so the stamps the DMS modules write are the same on every run. The dashboard's server runs on the same fixed clock, and the browser keeps the real one. If either process stops before the start finishes, the script stops both process trees (the backend, its sidecars) and exits with 1. It prints `ready <url>` once the dashboard answers and the backend has logged that Helio's default-tenant provisioning (the SaaS showcase, the e-mails, the media library and the marketing history import) is done, which can take minutes; it stops both processes and exits with 1 when a provisioning step fails. It writes the logs of both processes to `.antelope/capture/`. Set `PORT` to serve the dashboard on another port than `3001`. The script reads `DATABASE_URL` like any start. Point it at an empty database. `antelopejs-capture` from `@antelopejs/tooling-configs` runs it.
 
 ## Configuration notes
 
@@ -372,9 +372,8 @@ titles, column headers, select items…) uses the `$key` convention. A string
 starting with `$` is resolved against the i18n catalogs by the frontend
 (`processI18n`). Add or edit keys in
 `frontend-vue/i18n/locales/demo-en-GB.json` and `demo-fr-FR.json` (Home), or in the `helio-*-en-GB.json` / `helio-*-fr-FR.json` pairs (one
-per Helio domain, merged by the loader). The test suite checks that both
-catalogs cover every key the backend emits. The frontend does not translate
-TableView **tab labels**, so they stay in plain English.
+per Helio domain, merged by the loader). `pnpm lint` checks that both
+catalogs cover every key the backend emits.
 
 ## Coding agents
 
@@ -448,16 +447,16 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md). Before you open a pull request, run
 
 The `next canary` workflow runs this demo on the `next` preview of every
 `@antelopejs` package it depends on, so a break between packages shows up
-before anything is released. It runs every night and on demand, and only in
-`AntelopeJS/template-dms-demo`: a project created from the template never runs
-it.
+before anything is released. It runs every night, on demand and on a pull
+request that changes it, and only in `AntelopeJS/template-dms-demo`: a project
+created from the template never runs it.
 
 It points each package in `package.json` and `antelope.config.ts` at its
 `next` dist-tag, without committing the change. A package keeps its stable
 range when it has no `next` tag, when its `next` is not ahead of `latest`, or
 when npm cannot install its preview.
-It then builds the demo, runs `pnpm run checks`, and boots the demo through the
-`smoke` feature of `antelopejs-verify`. The run fails when a check fails or the
+It then builds the demo, boots it through the `smoke` journeys
+(`.github/scripts/template/smoke.test.mts`), and runs `pnpm run checks`. The run fails when a check fails or the
 demo does not boot. Its summary lists the exact preview version of each package,
 and why each other package stayed stable.
 
