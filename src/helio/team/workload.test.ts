@@ -2,8 +2,9 @@ import assert from "node:assert";
 import { describe, it } from "node:test";
 import { Project } from "../projects/database";
 import { isLate } from "../projects/detail-data";
+import { Ticket, type TicketStatus } from "../service/database";
 import { TeamMember } from "./database";
-import { onSiteMeter } from "./workload";
+import { onSiteMeter, ticketCoverageMeter } from "./workload";
 
 const technician = Object.assign(new TeamMember(), {
   _id: "team-05",
@@ -25,7 +26,6 @@ const siteOf = (start: string, end: string) =>
 const onSite = (project: Project, now: string) =>
   onSiteMeter({
     members: [technician],
-    tickets: [],
     projects: [project],
     now: new Date(now),
   }).value;
@@ -44,5 +44,17 @@ void describe("a site on its last planned day", () => {
     const now = "2026-12-30T23:00:00Z";
     assert.strictEqual(onSite(site, now), 0);
     assert.strictEqual(isLate(site, Date.parse(now)), true);
+  });
+});
+
+void describe("the ticket coverage", () => {
+  void it("counts only the open tickets it is given", () => {
+    const statuses: TicketStatus[] = ["new", "waiting", "resolved", "closed"];
+    const tickets = statuses.map((status) =>
+      Object.assign(new Ticket(), { status, assignee: technician._id }),
+    );
+    const meter = ticketCoverageMeter({ members: [technician], tickets });
+    assert.strictEqual(meter.max, 2);
+    assert.strictEqual(meter.segments?.[0]?.value, 2);
   });
 });
