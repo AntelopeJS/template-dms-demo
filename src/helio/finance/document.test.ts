@@ -141,4 +141,9 @@ void describe("the totals of an invoice document", () => {
     assert.doesNotMatch(cancelled, /Already paid/);
     assert.match(totalsOf({ amountDue: 100 }), /Already paid/);
   });
+
+  void it("name the VAT rate as it is, decimals included", () => {
+    assert.match(totalsOf({ vatRate: 0.055 }), /VAT 5\.5 %/);
+    assert.match(totalsOf({ vatRate: 0.21 }), /VAT 21 %/);
+  });
 });

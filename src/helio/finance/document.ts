@@ -120,9 +120,13 @@ function formatters(texts: DocumentTexts) {
     currency: "EUR",
   });
   const date = new Intl.DateTimeFormat(texts.locale, { dateStyle: "long" });
+  const percent = new Intl.NumberFormat(texts.locale, {
+    maximumFractionDigits: 2,
+  });
   return {
     money: (amountInCents: number) => currency.format(toEuros(amountInCents)),
     date: (value: Date | undefined) => (value ? date.format(value) : "—"),
+    percent: (rate: number) => `${percent.format(rate * 100)} %`,
   };
 }
 
@@ -179,7 +183,7 @@ function linesBlock(data: DocumentData, texts: DocumentTexts): string {
   const label = data.projectCode
     ? fill(texts.projectLine, new Map([["code", data.projectCode]]))
     : texts.serviceLine;
-  const vatLabel = `${texts.vat} ${Math.round(invoice.vatRate * 100)} %`;
+  const vatLabel = `${texts.vat} ${format.percent(invoice.vatRate)}`;
   const paid =
     invoice.status === "paid"
       ? invoice.total
