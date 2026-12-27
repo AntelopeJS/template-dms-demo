@@ -29,8 +29,10 @@ export interface DocumentTexts {
   vatLine: (rate: string) => string;
   grandTotal: string;
   terms: string;
-  /** `reducedVat`: the quote applies the 6 % rate, not the standard 21 %. */
-  termLines: (validUntil: string, reducedVat: boolean) => string[];
+  /** What the reduced rate of 6 % asks of the customer. */
+  reducedVatTerm: string;
+  vatTerm: (rate: string) => string;
+  termLines: (validUntil: string, vatTerm: string) => string[];
   approval: string;
   approvalHint: string;
   signedOn: (date: string) => string;
@@ -59,12 +61,13 @@ const FR: DocumentTexts = {
   vatLine: (rate) => `TVA ${rate}`,
   grandTotal: "Total TVAC",
   terms: "Conditions",
-  termLines: (validUntil, reducedVat) => [
+  reducedVatTerm:
+    "TVA à 6 % : habitation privée de plus de 10 ans, attestation à signer par le client.",
+  vatTerm: (rate) => `TVA au taux de ${rate}.`,
+  termLines: (validUntil, vatTerm) => [
     `Offre valable jusqu'au ${validUntil}, prix en euros.`,
     "Acompte de 30 % à la commande, solde à la réception de l'installation.",
-    reducedVat
-      ? "TVA à 6 % : habitation privée de plus de 10 ans, attestation à signer par le client."
-      : "TVA au taux normal de 21 %.",
+    vatTerm,
     "Garantie de pose de 10 ans, garanties fabricant selon les fiches produits.",
   ],
   approval: "Bon pour accord",
@@ -95,12 +98,13 @@ const EN: DocumentTexts = {
   vatLine: (rate) => `VAT ${rate}`,
   grandTotal: "Total incl. VAT",
   terms: "Terms",
-  termLines: (validUntil, reducedVat) => [
+  reducedVatTerm:
+    "6% VAT: private home over 10 years old, certificate to be signed by the customer.",
+  vatTerm: (rate) => `VAT at ${rate}.`,
+  termLines: (validUntil, vatTerm) => [
     `Offer valid until ${validUntil}, prices in euros.`,
     "30% deposit on order, balance on acceptance of the installation.",
-    reducedVat
-      ? "6% VAT: private home over 10 years old, certificate to be signed by the customer."
-      : "Standard 21% VAT.",
+    vatTerm,
     "10-year installation warranty, manufacturer warranties as per product sheets.",
   ],
   approval: "Approved",
