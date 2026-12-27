@@ -6,6 +6,7 @@ import { fireTicketOpened } from "../platform/automation/events";
 import { rowId, rowName } from "../shared/row-id";
 import { createRng, type Rng } from "../shared/seed";
 import { type Ticket, type TicketChannel, TicketModel } from "./database";
+import { ticketHolders } from "./assignees";
 import {
   assigneeFor,
   channelFor,
@@ -50,15 +51,22 @@ const isSimulated = (tenantId: string, ticket: Ticket): boolean =>
  */
 const isNotified = (ticket: Ticket): boolean => ticket.priority === "urgent";
 
-/** Open tickets held, by name of the assignee's row: the dispatcher evens the load out. */
-function loadOf(tenantId: string, tickets: Ticket[]): Map<string, number> {
-  const load = new Map<string, number>();
-  for (const ticket of tickets.filter(isOpen)) {
-    if (!ticket.assignee) continue;
-    const holder = rowName(tenantId, ticket.assignee);
-    load.set(holder, (load.get(holder) ?? 0) + 1);
-  }
-  return load;
+/**
+ * Open tickets held by each member who may hold one, by name of their row:
+ * the dispatcher evens the load out among the people the team has now.
+ */
+async function loadOf(
+  tenantId: string,
+  tickets: Ticket[],
+): Promise<Map<string, number>> {
+  const open = tickets.filter(isOpen);
+  const holders = await ticketHolders(tenantId);
+  return new Map(
+    holders.map(({ _id }) => [
+      rowName(tenantId, _id),
+      open.filter(({ assignee }) => assignee === _id).length,
+    ]),
+  );
 }
 
 /**
@@ -112,6 +120,12 @@ function draftTicket(
   };
 }
 
+const assignedTo = (
+  tenantId: string,
+  holder: string | undefined,
+): Partial<Ticket> =>
+  holder === undefined ? {} : { assignee: rowId(tenantId, holder) };
+
 interface Changes {
   updated: string[];
   deleted: string[];
@@ -120,7 +134,8 @@ interface Changes {
 /**
  * Moves the simulated tickets along: assigned, then resolved, then cleared (an
  * urgent one stays, resolved). Tickets a user already handled (assigned or
- * resolved by hand) follow the same clock from where they stand.
+ * resolved by hand) follow the same clock from where they stand. A ticket
+ * nobody of the team can take stays unassigned.
  */
 async function advanceSimulated(
   tenantId: string,
@@ -129,8 +144,8 @@ async function advanceSimulated(
   tickets: Ticket[],
 ): Promise<Changes> {
   const now = Date.now();
-  const load = loadOf(tenantId, tickets);
-  const holderOf = ({ category, customer }: Ticket): string =>
+  const load = await loadOf(tenantId, tickets);
+  const holderOf = ({ category, customer }: Ticket): string | undefined =>
     assigneeFor(rng, category, rowName(tenantId, customer), load);
   const changes: Changes = { updated: [], deleted: [] };
   const simulated = tickets
@@ -151,7 +166,7 @@ async function advanceSimulated(
       await model.update(ticket._id, {
         status: "resolved",
         resolvedAt: new Date(),
-        assignee: ticket.assignee ?? rowId(tenantId, holderOf(ticket)),
+        ...(!ticket.assignee && assignedTo(tenantId, holderOf(ticket))),
       });
       changes.updated.push(ticket._id);
     } else if (
@@ -160,9 +175,10 @@ async function advanceSimulated(
       age > ASSIGN_AFTER_MS
     ) {
       const holder = holderOf(ticket);
+      if (holder === undefined) continue;
       load.set(holder, (load.get(holder) ?? 0) + 1);
       await model.update(ticket._id, {
-        assignee: rowId(tenantId, holder),
+        ...assignedTo(tenantId, holder),
         status: ticket.status === "new" ? "open" : ticket.status,
       });
       changes.updated.push(ticket._id);
