@@ -2,8 +2,6 @@ import { mock } from "node:test";
 import { RegisterSchema } from "@antelopejs/interface-database-decorators";
 import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 
-void RegisterSchema(TENANT_SCHEMA_NAME);
-
 interface Row {
   _id: string;
 }
@@ -22,6 +20,7 @@ interface StoredModel<T extends Row> {
  * `mock.restoreAll()`. The rows are the store: an update changes them in place.
  */
 export function storeRows<T extends Row>(model: StoredModel<T>, rows: T[]) {
+  void RegisterSchema(TENANT_SCHEMA_NAME);
   const { prototype } = model;
   const find = (id: string) => rows.find((row) => row._id === id);
   mock.method(prototype, "get", async (id: string) => find(id));

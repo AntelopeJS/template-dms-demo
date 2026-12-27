@@ -27,7 +27,11 @@ import { quoteController } from "../sales/controller";
 import { DAY_MS } from "../shared/seed";
 import { teamController } from "../team/controller";
 import { Project, ProjectModel } from "./database";
-import { withoutCodeOnDuplicate, withProjectCode } from "./project-rules";
+import {
+  CODE_MAX_LENGTH,
+  withoutCodeOnDuplicate,
+  withProjectCode,
+} from "./project-rules";
 import { projectTaskCounts } from "./task-counts";
 import { WorkspaceId, WorkspaceModel } from "../shared/workspace";
 
@@ -148,7 +152,7 @@ class projectDataAPI extends DataController(
     name: "$helio.projects.columns.code",
     type: new DefaultDataTypes.StringType({
       placeholder: "$helio.projects.placeholders.code",
-      maxLength: 12,
+      maxLength: CODE_MAX_LENGTH,
     }),
     filterable: true,
     display: new DefaultDisplays.MonoDisplay({ copy: true }),
