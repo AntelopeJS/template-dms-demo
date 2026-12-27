@@ -61,4 +61,18 @@ void describe("the invoices of an installer workspace", () => {
     await upkeepWorkspace(workspace, march);
     assert.notStrictEqual(active.length, 0);
   });
+
+  void it("are to be paid by a retry still to come", async () => {
+    const workspace = seeded("past_due");
+    const invoices = storeWorkspace(workspace, "past_due");
+    for (const now of [new Date(2026, 1, 16), new Date(2026, 1, 26)]) {
+      await upkeepWorkspace(workspace, now);
+      const [open, ...others] = invoices.filter(
+        (invoice) => invoice.status === "open",
+      );
+      assert.strictEqual(others.length, 0);
+      assert.ok(open?.nextPaymentAttemptAt);
+      assert.ok(open.nextPaymentAttemptAt > now);
+    }
+  });
 });
