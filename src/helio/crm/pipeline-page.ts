@@ -22,8 +22,8 @@ import { PIPELINE_VIEWS } from "./pipeline-views";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /**
- * Deals still in play, for the footer figures: a summary rule reads stored
- * fields, so it names the closed stages rather than the computed `isOpen`.
+ * Deals still in play, for the footer figures. The rule names the closed
+ * stages rather than `isOpen`, which is written after the deal's own fields.
  */
 const OPEN_DEAL: RowActionRule<DealRow> = {
   field: "stage",
