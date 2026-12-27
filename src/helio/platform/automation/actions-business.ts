@@ -4,6 +4,7 @@ import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import { CustomerModel, DealModel } from "../../crm/database";
 import { kickoffSearchText } from "../../crm/kickoff-step";
 import { type Invoice, InvoiceModel } from "../../finance/database";
+import { recordReminder } from "../../finance/actions";
 import { daysLate } from "../../finance/due";
 import { INVOICES_TOPIC } from "../../finance/table";
 import { PROJECT_PAGE_URL } from "../../projects/links";
@@ -65,19 +66,6 @@ function dueReminder(
   }
   const step = schedule[invoice.reminderCount ?? 0];
   return step && late >= step.afterDays ? step : undefined;
-}
-
-/** Stamps a sent reminder on the invoice and returns its sequence number (1 for the first). */
-async function stampReminder(
-  tenantId: string,
-  invoice: Invoice,
-): Promise<number> {
-  const reminderCount = (invoice.reminderCount ?? 0) + 1;
-  await GetModel(InvoiceModel, tenantId).update(invoice._id, {
-    remindedAt: new Date(helioNow()),
-    reminderCount,
-  });
-  return reminderCount;
 }
 
 /** What the overdue-invoice reminder reports to the run. */
@@ -156,9 +144,12 @@ const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
       const step = dueReminder(invoice, input, schedule);
       return step ? [{ invoice, step }] : [];
     });
+    const reminded: Invoice[] = [];
     let sent = 0;
-    for (const { invoice, step } of due) {
-      const reminderNumber = await stampReminder(DEFAULT_TENANT_ID, invoice);
+    for (const { invoice: read, step } of due) {
+      const invoice = await recordReminder(DEFAULT_TENANT_ID, read._id);
+      if (!invoice) continue;
+      reminded.push(invoice);
       if (step.channel !== "email") {
         ctx.log("info", `${invoice.number}: ${step.channel} to send`);
         continue;
@@ -166,27 +157,27 @@ const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
       const result = await mailInvoiceReminder(
         DEFAULT_TENANT_ID,
         invoice,
-        reminderNumber,
+        invoice.reminderCount ?? 1,
         MAIL_SOURCES.overdueReminders,
       );
       if (result && SENT.has(result.status)) sent += 1;
       else ctx.log("warn", `reminder for ${invoice.number} not delivered`);
     }
-    if (due.length > 0) {
+    if (reminded.length > 0) {
       await PublishMessage(INVOICES_TOPIC, "reminded", {
-        payload: { count: due.length },
+        payload: { count: reminded.length },
         tenantId: DEFAULT_TENANT_ID,
       });
     }
-    const amountDue = due.reduce(
-      (sum, { invoice }) => sum + invoice.amountDue,
+    const amountDue = reminded.reduce(
+      (sum, invoice) => sum + invoice.amountDue,
       0,
     );
-    ctx.log("info", `${due.length} reminder(s), ${sent} e-mailed`);
+    ctx.log("info", `${reminded.length} reminder(s), ${sent} e-mailed`);
     return {
-      reminded: due.length,
+      reminded: reminded.length,
       amountDue,
-      summary: `${due.map(({ invoice }) => invoice.number).join(", ")} · ${money(amountDue)}`,
+      summary: `${reminded.map(({ number }) => number).join(", ")} · ${money(amountDue)}`,
     };
   },
 };

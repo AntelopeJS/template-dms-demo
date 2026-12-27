@@ -6,6 +6,13 @@ interface Row {
   _id: string;
 }
 
+/** A change of `status`, as the page actions write it. */
+interface Transition {
+  expectedRevision: string;
+  nextRevision: string;
+  patch?: object;
+}
+
 interface StoredModel<T extends Row> {
   prototype: {
     get(id: string): Promise<T | undefined>;
@@ -35,5 +42,27 @@ export function storeRows<T extends Row>(model: StoredModel<T>, rows: T[]) {
   mock.method(prototype, "insert", async (row: T) => rows.push(row));
   mock.method(prototype, "update", async (id: string, changes: Partial<T>) =>
     Object.assign(find(id) ?? {}, changes),
+  );
+}
+
+/**
+ * Makes the `atomicMutation` of `table` move the status of the row of `rows` it
+ * names, as a database does: only from the status it expects.
+ */
+export function storeTransitions(
+  table: { atomicMutation(...args: never[]): object },
+  rows: (Row & { status: string })[],
+) {
+  mock.method(
+    table,
+    "atomicMutation",
+    (id: string, { expectedRevision, nextRevision, patch }: Transition) => ({
+      run: async () => {
+        const row = rows.find(({ _id }) => _id === id);
+        if (row?.status !== expectedRevision) return "conflict";
+        Object.assign(row, patch, { status: nextRevision });
+        return "applied";
+      },
+    }),
   );
 }
