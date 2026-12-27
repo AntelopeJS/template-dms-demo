@@ -1,3 +1,4 @@
+import type { AttachmentField } from "@antelopejs/interface-dms/attachments";
 import type { ControllerClass } from "@antelopejs/interface-api";
 import type { DataType } from "@antelopejs/interface-dms/base/data-types";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
@@ -102,6 +103,31 @@ const identitySection: FormSection = {
   ],
 };
 
+/** The signature drawn on the documents, as its upload and the save of the form check it. */
+const signatureFile = {
+  id: "helio-settings#signature",
+  key: "signature",
+  kind: "image",
+  constraints: {
+    maxSize: MAX_UPLOAD_BYTES,
+    allowedMimetypes: ["image/png", "image/jpeg"],
+  },
+} satisfies AttachmentField;
+
+/** The general terms, as their upload and the save of the form check them. */
+const termsFile = {
+  id: "helio-settings#termsDocument",
+  key: "termsDocument",
+  kind: "file",
+  constraints: {
+    maxSize: MAX_UPLOAD_BYTES,
+    allowedMimetypes: ["application/pdf"],
+  },
+} satisfies AttachmentField;
+
+/** The files the settings form uploads itself; the logo is the media library's. */
+export const SETTINGS_FILES: AttachmentField[] = [signatureFile, termsFile];
+
 /** The logo's media-library asset, typed as the `DataType` a form field holds. */
 function logoType(page: ControllerClass): DataType {
   return new AssetType({
@@ -153,10 +179,8 @@ function brandingSection(page: ControllerClass): FormSection {
         type: new DefaultDataTypes.ImageType({
           path: "helio/settings",
           resize: { maxWidth: LOGO_MAX_WIDTH, maxHeight: LOGO_MAX_WIDTH },
-          constraints: {
-            maxSize: MAX_UPLOAD_BYTES,
-            allowedMimetypes: ["image/png", "image/jpeg"],
-          },
+          attachmentField: signatureFile.id,
+          constraints: signatureFile.constraints,
         }),
       },
       {
@@ -165,10 +189,8 @@ function brandingSection(page: ControllerClass): FormSection {
         description: "$helio.settings.descriptions.termsDocument",
         type: new DefaultDataTypes.FileType({
           path: "helio/settings",
-          constraints: {
-            maxSize: MAX_UPLOAD_BYTES,
-            allowedMimetypes: ["application/pdf"],
-          },
+          attachmentField: termsFile.id,
+          constraints: termsFile.constraints,
         }),
       },
     ],

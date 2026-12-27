@@ -1,4 +1,11 @@
-import { Get, JSONBody, Post, Put } from "@antelopejs/interface-api";
+import {
+  Context,
+  Get,
+  JSONBody,
+  Post,
+  Put,
+  type RequestContext,
+} from "@antelopejs/interface-api";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import { Banner } from "@antelopejs/interface-dms/base/banner";
@@ -80,8 +87,11 @@ export class PageHelioSettings extends PageController(
 
   /** A partial save of the form: absent keys stay as they are. */
   @Put("/values")
-  putValues(@JSONBody() body: JsonObject): Promise<SettingsFormValues> {
-    return saveSettings(this.tenantId, body, PageHelioSettings.form.fields);
+  putValues(
+    @Context() ctx: RequestContext,
+    @JSONBody() body: JsonObject,
+  ): Promise<SettingsFormValues> {
+    return saveSettings(ctx, this.tenantId, body, PageHelioSettings.form);
   }
 
   @Post("/api-key/rotate")

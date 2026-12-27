@@ -1,11 +1,22 @@
 import assert from "node:assert";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { afterEach, describe, it, mock } from "node:test";
+import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
+import * as attachments from "@antelopejs/interface-dms/attachments";
+import { readBody } from "../shared/body-defaults";
+import type { JsonObject } from "../shared/json";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import { TeamMemberModel } from "../team/database";
 import { HelioSettings, HelioSettingsModel } from "./database";
 import { buildDefaultSettings } from "./defaults";
 import { PageHelioSettings } from "./page";
-import { resetSettings, rotateApiKey, saveSettings } from "./store";
+import {
+  resetSettings,
+  rotateApiKey,
+  saveSettings,
+  type SettingsFormValues,
+} from "./store";
 
 const TENANT = "default";
 
@@ -21,8 +32,44 @@ function openSettings(changes: Partial<HelioSettings> = {}): HelioSettings {
   return row;
 }
 
-const save = (body: Parameters<typeof saveSettings>[1]) =>
-  saveSettings(TENANT, body, PageHelioSettings.form.fields);
+const rawRequest = new IncomingMessage(new Socket());
+const request: RequestContext = {
+  rawRequest,
+  rawResponse: new ServerResponse(rawRequest),
+  url: new URL("http://localhost/dms/pages/helio/settings/values"),
+  routeParameters: {},
+  response: new HTTPResult(),
+};
+
+/** Saves `body` as the form does, the DMS storing its files under `stored/`. */
+function save(body: JsonObject) {
+  mock.method(
+    attachments,
+    "SaveComponentFiles",
+    async (
+      { submitted }: attachments.AttachmentSaveRequest,
+      write: (
+        promoted: JsonObject,
+      ) => Promise<attachments.AttachmentSaveResult<SettingsFormValues>>,
+    ) => {
+      const promoted = JSON.stringify(submitted).replace(
+        /staging\//g,
+        "stored/",
+      );
+      const { result } = await write(readBody(promoted) ?? {});
+      return result;
+    },
+  );
+  mock.method(
+    attachments,
+    "GetAttachmentValidationMetadata",
+    async (key: string) => ({
+      size: 1,
+      mimetype: key.endsWith(".pdf") ? "application/pdf" : "image/png",
+    }),
+  );
+  return saveSettings(request, TENANT, body, PageHelioSettings.form);
+}
 
 afterEach(() => mock.restoreAll());
 
@@ -43,6 +90,21 @@ void describe("two writes of the settings at once", () => {
       save({ smtpPort: 2525 }),
     ]);
     assert.strictEqual(row.apiKey, value);
+  });
+});
+
+void describe("the files of the settings", () => {
+  void it("are stored with the fields saved beside them", async () => {
+    const row = openSettings();
+    await save({
+      companyName: "Soleil SRL",
+      signature: { key: "staging/signature.png" },
+      termsDocument: "staging/terms.pdf",
+    });
+    assert.deepStrictEqual(
+      [row.companyName, row.signature, row.termsDocument],
+      ["Soleil SRL", { key: "stored/signature.png" }, "stored/terms.pdf"],
+    );
   });
 });
 
