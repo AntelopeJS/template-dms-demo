@@ -23,7 +23,7 @@ import { helioNow } from "../shared/clock";
 const SOON_DAYS = 14;
 const CLOSING_DAYS = 30;
 const SLA_WARNING_MS = DAY_MS;
-const OPEN_TICKET_STATUSES = new Set(["new", "open", "waiting"]);
+const OPEN_TICKET_STATUSES = ["new", "open", "waiting"];
 
 function money(amountInCents: number): ComposedText {
   return {
@@ -113,8 +113,9 @@ async function fleetItem(tenantId: string): Promise<StatGroupItem> {
 }
 
 async function serviceItem(tenantId: string): Promise<StatGroupItem> {
-  const open = (await GetModel(TicketModel, tenantId).getAll()).filter(
-    (ticket) => OPEN_TICKET_STATUSES.has(ticket.status),
+  const open = await GetModel(TicketModel, tenantId).getBy(
+    "status",
+    ...OPEN_TICKET_STATUSES,
   );
   const urgent = open.filter((ticket) => ticket.priority === "urgent");
   const atRisk = open.filter(
@@ -162,7 +163,7 @@ function countState(key: string, value: number): ComposedText {
 async function salesCards(tenantId: string): Promise<NavCardItem[]> {
   const [deals, quotes, customers] = await Promise.all([
     GetModel(DealModel, tenantId).getAll(),
-    GetModel(QuoteModel, tenantId).getAll(),
+    GetModel(QuoteModel, tenantId).getBy("status", "sent"),
     GetModel(CustomerModel, tenantId).getAll(),
   ]);
   const horizon = helioNow() + CLOSING_DAYS * DAY_MS;
@@ -191,7 +192,7 @@ async function salesCards(tenantId: string): Promise<NavCardItem[]> {
       to: tableViewLink(PageHelioQuotes, "table", { view: "awaiting" }),
       state: countState(
         "$helio.dashboard.shortcuts.quotesState",
-        quotes.filter((quote) => quote.status === "sent").length,
+        quotes.length,
       ),
     },
     {
@@ -211,7 +212,7 @@ async function salesCards(tenantId: string): Promise<NavCardItem[]> {
 async function operationsCards(tenantId: string): Promise<NavCardItem[]> {
   const [projects, tickets, team] = await Promise.all([
     GetModel(ProjectModel, tenantId).getAll(),
-    GetModel(TicketModel, tenantId).getAll(),
+    GetModel(TicketModel, tenantId).getBy("status", ...OPEN_TICKET_STATUSES),
     GetModel(TeamMemberModel, tenantId).getAll(),
   ]);
   return [
@@ -234,8 +235,7 @@ async function operationsCards(tenantId: string): Promise<NavCardItem[]> {
       to: tableViewLink(PageHelioService, "table", { view: "open" }),
       state: countState(
         "$helio.dashboard.shortcuts.serviceState",
-        tickets.filter((ticket) => OPEN_TICKET_STATUSES.has(ticket.status))
-          .length,
+        tickets.length,
       ),
     },
     {
