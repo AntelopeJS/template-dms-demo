@@ -1,33 +1,59 @@
 import { HTTPResult } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
+import { batchPerTick } from "../shared/batch-per-tick";
 import { ProductCategoryModel, ProductModel } from "./database";
 
 const CONFLICT = 409;
 
-/** The ids of the ranges whose parent is the given family. */
-async function rangesOf(tenantId: string, familyId: string): Promise<string[]> {
-  const ranges = await GetModel(ProductCategoryModel, tenantId).getBy(
-    "parent",
-    familyId,
-  );
-  return ranges.map((range) => range._id);
+interface CategoryRequest {
+  id: string;
+  isFamily: boolean;
+}
+
+async function rangesOf(
+  tenantId: string,
+  ...familyIds: string[]
+): Promise<{ _id: string; parent?: string }[]> {
+  if (familyIds.length === 0) return [];
+  return GetModel(ProductCategoryModel, tenantId).getBy("parent", ...familyIds);
 }
 
 /**
- * Counts the products filed under a range, or under every range of a family.
- * The category list shows this count.
+ * The ranges of the requested families, and the category of every product
+ * filed under a requested category or one of those ranges.
+ */
+const readUsage = batchPerTick(
+  async (tenantId: string, requests: CategoryRequest[]) => {
+    const familyIds = new Set(
+      requests.filter(({ isFamily }) => isFamily).map(({ id }) => id),
+    );
+    const ranges = await rangesOf(tenantId, ...familyIds);
+    const products = await GetModel(ProductModel, tenantId).getBy(
+      "category",
+      ...new Set([
+        ...requests.map(({ id }) => id),
+        ...ranges.map((range) => range._id),
+      ]),
+    );
+    return { ranges, filedUnder: products.map((product) => product.category) };
+  },
+);
+
+/**
+ * Counts the products filed under a range, or under a family and every range
+ * of it. The category list shows this count.
  */
 export async function countCategoryProducts(
   tenantId: string,
   id: string,
   isFamily: boolean,
 ): Promise<number> {
-  const categories = isFamily ? [id, ...(await rangesOf(tenantId, id))] : [id];
-  const products = await GetModel(ProductModel, tenantId).getBy(
-    "category",
-    ...categories,
-  );
-  return products.length;
+  const { ranges, filedUnder } = await readUsage(tenantId, { id, isFamily });
+  const counted = new Set([id]);
+  if (isFamily) {
+    for (const range of ranges) if (range.parent === id) counted.add(range._id);
+  }
+  return filedUnder.filter((category) => counted.has(category)).length;
 }
 
 /**
