@@ -4,7 +4,7 @@ import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import { CustomerModel, DealModel } from "../../crm/database";
 import { kickoffSearchText } from "../../crm/kickoff-step";
 import { type Invoice, InvoiceModel } from "../../finance/database";
-import { recordReminder } from "../../finance/actions";
+import { recordReminder, sweepOverdueInvoices } from "../../finance/actions";
 import { daysLate } from "../../finance/due";
 import { INVOICES_TOPIC } from "../../finance/table";
 import { PROJECT_PAGE_URL } from "../../projects/links";
@@ -133,6 +133,7 @@ const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
     },
   },
   async execute(input, ctx) {
+    await sweepOverdueInvoices(DEFAULT_TENANT_ID);
     const [overdue, settings] = await Promise.all([
       GetModel(InvoiceModel, DEFAULT_TENANT_ID).getBy("status", "overdue"),
       currentSettings(DEFAULT_TENANT_ID),

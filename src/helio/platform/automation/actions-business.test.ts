@@ -1,12 +1,51 @@
 import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
+import { GetModel } from "@antelopejs/interface-database-decorators";
+import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
+import * as realtime from "@antelopejs/interface-dms/realtime";
 import { CustomerModel, Deal, DealModel } from "../../crm/database";
+import { ActivityModel } from "../../dashboard/database";
+import { Invoice, InvoiceModel } from "../../finance/database";
 import { ProjectModel } from "../../projects/database";
 import { Quote, QuoteModel } from "../../sales/database";
-import { storeRows } from "../../shared/stored-rows.test-helper";
+import { HelioSettingsModel } from "../../settings/database";
+import { helioNow } from "../../shared/clock";
+import { DAY_MS } from "../../shared/seed";
+import {
+  storeRows,
+  storeTransitions,
+} from "../../shared/stored-rows.test-helper";
 import { businessActionTypes } from "./actions-business";
 
-const [, planKickoff] = businessActionTypes;
+const [remindOverdue, planKickoff] = businessActionTypes;
+
+const run = {
+  procedureId: "p",
+  runId: "r",
+  nodeId: "n",
+  log: () => undefined,
+};
+
+/** Stores one invoice of the publisher's workspace, "F-1", and answers it. */
+function storeInvoice(fields: Partial<Invoice>): Invoice {
+  const invoice = Object.assign(new Invoice(), {
+    _id: "F-1",
+    number: "F-1",
+    customer: "cust-1",
+    amountDue: 12_100,
+    ...fields,
+  });
+  const rows = [invoice];
+  storeRows(InvoiceModel, rows);
+  storeTransitions(GetModel(InvoiceModel, DEFAULT_TENANT_ID).table, rows);
+  storeRows(HelioSettingsModel, []);
+  storeRows(CustomerModel, []);
+  storeRows(ActivityModel, []);
+  mock.method(realtime, "PublishMessage", async () => undefined);
+  return invoice;
+}
+
+const daysAgo = (days: number) => new Date(helioNow() - days * DAY_MS);
 
 const quoteOf = (_id: string, deal?: string) =>
   Object.assign(new Quote(), { _id, number: _id, customer: "cust-1", deal });
@@ -21,16 +60,22 @@ void describe("the kick-off of a signed quote", () => {
     storeRows(CustomerModel, []);
     storeRows(ProjectModel, []);
     const plan = async (quoteId: string) => {
-      const run = { procedureId: "p", runId: "r", nodeId: "n" };
-      const { target } = await planKickoff.execute(
-        { quoteId },
-        { ...run, log: () => undefined },
-      );
+      const { target } = await planKickoff.execute({ quoteId }, run);
       return target;
     };
     assert.strictEqual(await plan("Q-1"), "deal");
     assert.strictEqual(deal.kickoffQuote, "Q-1");
     assert.match(deal.nextStep ?? "", /kick-off call.*appel de lancement/i);
     assert.strictEqual(await plan("Q-2"), "none");
+  });
+});
+
+void describe("the reminder of the overdue invoices", () => {
+  void it("reaches an invoice nobody looked at since its due date", async () => {
+    const invoice = storeInvoice({ status: "sent", dueAt: daysAgo(20) });
+    const { reminded } = await remindOverdue.execute({}, run);
+    assert.strictEqual(reminded, 1);
+    assert.strictEqual(invoice.status, "overdue");
+    assert.strictEqual(invoice.reminderCount, 1);
   });
 });
