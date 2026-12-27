@@ -72,4 +72,12 @@ void describe("a new invoice", () => {
       "F-2025-0010",
     ]);
   });
+
+  void it("compares its number without the spaces around it", async () => {
+    storeInvoices({ number: "F-2024-0001" });
+    await assert.rejects(add({ number: " F-2024-0001 " }), { status: 400 });
+    const blank = { number: "   ", issuedAt: new Date("2024-06-01T10:00:00Z") };
+    await add(blank);
+    assert.strictEqual(blank.number, "F-2024-0002");
+  });
 });

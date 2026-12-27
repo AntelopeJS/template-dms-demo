@@ -57,6 +57,11 @@ async function takeInvoiceNumber(
   return number;
 }
 
+/** Drops the spaces around the number a request body holds: one of spaces alone is then empty. */
+export function trimNumber(body: Partial<Pick<Invoice, "number">>): void {
+  if (isText(body.number)) body.number = body.number.trim();
+}
+
 /** The issue date a request body holds, as text until the route parses it; today when it holds none. */
 function issueDate(value: Date | string | null | undefined): Date {
   const date = new Date(value ?? helioNow());
@@ -80,6 +85,7 @@ export async function fillInvoiceDefaults(
 ): Promise<void> {
   const settings = await currentSettings(tenantId);
   const issuedAt = issueDate(body.issuedAt);
+  trimNumber(body);
   body.number ||= await takeInvoiceNumber(tenantId, issuedAt);
   body.dueAt ||= new Date(
     issuedAt.getTime() + settings.paymentTermsDays * DAY_MS,
@@ -98,7 +104,7 @@ export async function assertUniqueNumber(
   number: string | null | undefined,
   id?: string,
 ): Promise<void> {
-  if (!isText(number) || number.trim() === "") return;
+  if (!isText(number) || number === "") return;
   const taken = await GetModel(InvoiceModel, tenantId).getBy("number", number);
   if (taken.some((invoice) => invoice._id !== id)) {
     throw new HTTPResult(HTTP_BAD_REQUEST, {
