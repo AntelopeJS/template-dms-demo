@@ -30,13 +30,15 @@ void describe("liveWorkspaces", () => {
     assert.ok(!live.includes("tenant-481"));
   });
 
-  void it("stops serving a workspace ten minutes after its last use, and a deleted one at once", () => {
+  void it("stops serving a workspace ten minutes after its last use, the publisher's too, and a deleted one at once", () => {
     mock.timers.tick(60 * MINUTE_MS);
     touchWorkspace("left");
     touchWorkspace("deleted");
     forgetWorkspace("deleted");
+    assert.deepStrictEqual(liveWorkspaces(), ["left"]);
+    touchWorkspace(DEFAULT_TENANT_ID);
     assert.deepStrictEqual(liveWorkspaces(), [DEFAULT_TENANT_ID, "left"]);
     mock.timers.tick(11 * MINUTE_MS);
-    assert.deepStrictEqual(liveWorkspaces(), [DEFAULT_TENANT_ID]);
+    assert.deepStrictEqual(liveWorkspaces(), []);
   });
 });

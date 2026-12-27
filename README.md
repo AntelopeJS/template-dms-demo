@@ -63,7 +63,8 @@ The local module lives in [`src/`](./src):
   cards and grouped displays, `Form`, `Tab`, `KpiCard`, `ChartCard`,
   `StatGroup`, `NavCardGrid`, `Meter`, …). The service desk and fleet
   monitoring are live pages fed by small simulators, which serve the
-  publisher's workspace and the 20 others used last, in the past ten minutes.
+  workspaces used in the past ten minutes: the publisher's and the 20 others
+  used last.
   Set `HELIO_SIMULATORS=off` in the environment (or `.env`) before `pnpm dev`
   to stop them.
 - Every Helio table lives in the DMS's tenant schema, so each workspace has its

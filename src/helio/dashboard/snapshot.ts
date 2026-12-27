@@ -8,6 +8,8 @@ import { PageHelioPipeline } from "../crm/pipeline-page";
 import { OPEN_DEAL_STAGES } from "../crm/deal-controller";
 import { InvoiceModel } from "../finance/database";
 import { SiteModel } from "../monitoring/database";
+import { loadFleet } from "../monitoring/fleet";
+import { energyKwh } from "../monitoring/solar";
 import { ProjectModel } from "../projects/database";
 import { PageHelioProjects } from "../projects/list-page";
 import { QuoteModel } from "../sales/database";
@@ -19,6 +21,7 @@ import { TeamMemberModel } from "../team/database";
 import { HELIO_PAGES } from "./links";
 import { toTime } from "./period";
 import { helioNow } from "../shared/clock";
+import { startOfLocalDay } from "../shared/office-time";
 
 const SOON_DAYS = 14;
 const CLOSING_DAYS = 30;
@@ -259,7 +262,7 @@ async function operationsCards(tenantId: string): Promise<NavCardItem[]> {
 async function financeCards(tenantId: string): Promise<NavCardItem[]> {
   const [invoices, sites] = await Promise.all([
     GetModel(InvoiceModel, tenantId).getAll(),
-    GetModel(SiteModel, tenantId).getAll(),
+    loadFleet(tenantId),
   ]);
   const toCollect = invoices
     .filter(
@@ -268,8 +271,9 @@ async function financeCards(tenantId: string): Promise<NavCardItem[]> {
         (invoice.status === "sent" || invoice.status === "overdue"),
     )
     .reduce((sum, invoice) => sum + invoice.amountDue, 0);
-  const offline = sites.filter((site) => site.inverterStatus === "offline");
-  const todayKwh = sites.reduce((sum, site) => sum + site.todayKwh, 0);
+  const offline = sites.filter((site) => site.status === "offline");
+  const now = helioNow();
+  const todayKwh = energyKwh(sites, startOfLocalDay(now), now, now);
   return [
     {
       id: "invoices",

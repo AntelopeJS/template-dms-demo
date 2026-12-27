@@ -72,4 +72,24 @@ void describe("monitoring simulator", () => {
     forgetWorkspace("t2");
     assert.deepStrictEqual(reported, [DEFAULT_TENANT_ID]);
   });
+
+  void it("runs no round of the publisher's workspace ten minutes after its last use", async () => {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+    storeRows(SiteModel, []);
+    storeRows(CustomerModel, []);
+    const reported: unknown[] = [];
+    mock.method(
+      realtime,
+      "PublishMessage",
+      async (...[, , options]: Parameters<typeof realtime.PublishMessage>) => {
+        reported.push(options?.tenantId);
+      },
+    );
+    touchWorkspace(DEFAULT_TENANT_ID);
+    mock.timers.tick(11 * 60_000);
+    (await simulator).startMonitoringSimulator();
+    await roundErrorsAfterOneInterval();
+    assert.deepStrictEqual(reported, []);
+  });
 });
