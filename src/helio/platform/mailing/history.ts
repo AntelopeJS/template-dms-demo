@@ -53,6 +53,8 @@ interface HistoryEntry {
   sentAt: Date;
   mail: HelioMail;
   source: string;
+  /** The unpaid invoice this first reminder is about, when it has no reminder on record. */
+  remindedInvoice?: string;
 }
 
 /** A send of the history, with what happened to it. */
@@ -224,6 +226,8 @@ async function billingHistory(
         sentAt: remindedAt,
         mail: invoiceReminderMail(invoice, customer, 1, remindedAt),
         source: MAIL_SOURCES.invoiceReminder,
+        remindedInvoice:
+          invoice.paidAt || invoice.remindedAt ? undefined : invoice._id,
       });
     }
     return entries;
@@ -276,6 +280,8 @@ export interface HistoryImport {
   reported: number;
   /** Projects whose installation date the history already confirmed. */
   confirmedProjects: Array<{ projectId: string; sentAt: Date }>;
+  /** Unpaid invoices the history sent a first reminder of, not stamped yet. */
+  remindedInvoices: Array<{ invoiceId: string; sentAt: Date }>;
 }
 
 /**
@@ -326,5 +332,8 @@ export async function importMailHistory(
       projectId,
       sentAt,
     })),
+    remindedInvoices: entries.flatMap(({ remindedInvoice, sentAt }) =>
+      remindedInvoice ? [{ invoiceId: remindedInvoice, sentAt }] : [],
+    ),
   };
 }
