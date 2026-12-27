@@ -64,9 +64,8 @@ export const isBlank = (value: JsonValue | undefined): boolean =>
 
 /**
  * A data API route whose body gets the values `fill` writes in before the
- * route runs. A guard only gets a parsed copy of the body, so defaults that
- * need the database (the next number, the settings) are written here and the
- * amended object is handed on (the data API takes a parsed body since
+ * route runs. Defaults that need the database (the settings) are written here
+ * and the amended object is handed on (the data API takes a parsed body since
  * interface-data-api#43); the route's permission check, guard and
  * validation then see them as sent. `fill` also gets the caller's workspace,
  * whose rows it reads: a caller who may not add a row goes to the route as they

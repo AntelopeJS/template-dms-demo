@@ -14,6 +14,7 @@ import {
   assertPlanned,
   assertQuoteOfCustomer,
   assertUniqueCode,
+  fillProjectCode,
 } from "./project-rules";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
@@ -236,6 +237,7 @@ export class PageHelioProjects extends PageController(
         const tenantId = getRequestTenantId(ctx);
         assertPlanned(body.plannedStart, body.plannedEnd);
         assertEndAfterStart(body.plannedStart, body.plannedEnd);
+        await fillProjectCode(tenantId, body);
         await assertUniqueCode(tenantId, body.code);
         await assertQuoteOfCustomer(tenantId, body.customer, body.quote);
       },
