@@ -442,3 +442,10 @@ export type CustomerRow = {
 };
 
 export const customerController: ControllerClass<CustomerRow> = customerDataAPI;
+
+/** The filter of a form's customer picker: an archived customer takes no new record. */
+export const ACTIVE_CUSTOMERS = {
+  accessorKey: "isArchived",
+  mode: "ne",
+  value: "true",
+} as const;

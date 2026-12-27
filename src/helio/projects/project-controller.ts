@@ -22,7 +22,7 @@ import {
   Select,
   TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
-import { customerController } from "../crm/controller";
+import { ACTIVE_CUSTOMERS, customerController } from "../crm/controller";
 import { quoteController } from "../sales/controller";
 import { DAY_MS } from "../shared/seed";
 import { teamController } from "../team/controller";
@@ -187,6 +187,7 @@ class projectDataAPI extends DataController(
     type: new DefaultDataTypes.RelationType({
       dataApiController: customerController,
       keyMapping: { label: "name", value: "_id" },
+      filter: ACTIVE_CUSTOMERS,
       placeholder: "$helio.projects.placeholders.customer",
     }),
     filterable: true,

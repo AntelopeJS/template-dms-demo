@@ -25,7 +25,11 @@ import {
   Select,
   TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
-import { customerController, LEAD_SOURCES } from "./customer-controller";
+import {
+  ACTIVE_CUSTOMERS,
+  customerController,
+  LEAD_SOURCES,
+} from "./customer-controller";
 import { Deal, type DealStage, DealModel } from "./database";
 import { isKickoffNextStep, kickoffNextStep } from "./kickoff-step";
 import { salesRepController } from "./sales-rep-controller";
@@ -199,6 +203,7 @@ class dealDataAPI extends DataController(
     type: new DefaultDataTypes.RelationType({
       dataApiController: customerController,
       keyMapping: { label: "name", value: "_id" },
+      filter: ACTIVE_CUSTOMERS,
       placeholder: "$helio.crm.deals.placeholders.customer",
       addForm: {
         displayName: "$helio.crm.deals.addCustomer.title",

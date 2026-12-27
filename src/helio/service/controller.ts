@@ -34,7 +34,7 @@ import {
   TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
-import { customerController } from "../crm/controller";
+import { ACTIVE_CUSTOMERS, customerController } from "../crm/controller";
 import { mailTicketsResolved } from "../platform/mailing/send";
 import { siteController } from "../monitoring/controller";
 import { assertCanWriteTickets } from "./access";
@@ -145,6 +145,7 @@ class ticketDataAPI extends DataController(
     type: new DefaultDataTypes.RelationType({
       dataApiController: customerController,
       keyMapping: { label: "name", value: "_id" },
+      filter: ACTIVE_CUSTOMERS,
       placeholder: "$helio.service.tickets.placeholders.customer",
     }),
     filterable: true,
