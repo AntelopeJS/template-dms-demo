@@ -30,6 +30,7 @@ void describe("the kick-off of a signed quote", () => {
     };
     assert.strictEqual(await plan("Q-1"), "deal");
     assert.strictEqual(deal.kickoffQuote, "Q-1");
+    assert.match(deal.nextStep ?? "", /kick-off call.*appel de lancement/i);
     assert.strictEqual(await plan("Q-2"), "none");
   });
 });

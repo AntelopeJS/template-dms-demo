@@ -2,6 +2,7 @@ import type { ActionType } from "@antelopejs/interface-dms-automation";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import { CustomerModel, DealModel } from "../../crm/database";
+import { kickoffSearchText } from "../../crm/kickoff-step";
 import { type Invoice, InvoiceModel } from "../../finance/database";
 import { daysLate } from "../../finance/due";
 import { INVOICES_TOPIC } from "../../finance/table";
@@ -282,6 +283,7 @@ const planKickoff: ActionType<{ quoteId?: string }, KickoffOutput> = {
     }
     await GetModel(DealModel, DEFAULT_TENANT_ID).update(quote.deal, {
       kickoffQuote: quote.number,
+      nextStep: kickoffSearchText(quote.number),
       lastActivityAt: new Date(helioNow()),
     });
     ctx.log("info", "no project yet: the deal carries the kick-off");

@@ -23,6 +23,17 @@ export function kickoffNextStep(
 }
 
 /**
+ * What a deal carrying the kick-off of `quoteNumber` stores as its next step:
+ * the sentence in every language, so that the search box, which reads the
+ * stored fields, finds it. The deal shows the reader's own instead.
+ */
+export function kickoffSearchText(quoteNumber: string): string {
+  return Object.values(KICKOFF_STEP)
+    .map((sentence) => sentence(quoteNumber))
+    .join(" ");
+}
+
+/**
  * Whether `text` is the kick-off next step of `quoteNumber` in a language
  * Helio writes in: a form sending it back unchanged has not typed a new one.
  */
