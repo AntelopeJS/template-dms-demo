@@ -87,3 +87,8 @@ export function addLocalTime(ms: number, delta: number): number {
   const moved = ms + delta;
   return moved + offsetAt(ms) - offsetAt(moved);
 }
+
+/** Whether the local day of `day` is over at `now`: a site ends, and a payment is due, on a day and not at an hour. */
+export function isDayOver(day: number, now: number): boolean {
+  return startOfLocalDay(day, 1) <= now;
+}

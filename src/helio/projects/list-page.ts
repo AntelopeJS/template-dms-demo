@@ -77,7 +77,7 @@ const PROJECT_VIEWS: TableViewView[] = [
     display: "table",
     filters: [
       NOT_DONE,
-      { accessorKey: "plannedEnd", mode: "less_than", value: "{{now}}" },
+      { accessorKey: "plannedEnd", mode: "less_than", value: "{{now-1d}}" },
     ],
     sort: [{ field: "plannedEnd", desc: false }],
   },

@@ -15,6 +15,7 @@ import type { TeamMember } from "../team/database";
 import { ProjectModel, ProjectTaskModel } from "./database";
 import type { Project, ProjectTask } from "./database";
 import { helioNow } from "../shared/clock";
+import { isDayOver } from "../shared/office-time";
 import { callerPermissions, mayRun } from "../shared/table-access";
 
 /** The rows of other tables the caller may read, on the page as in their table. */
@@ -187,7 +188,9 @@ export function addressLine(project: Project): string {
   return [street, town].filter(Boolean).join(", ");
 }
 
-/** Whether the planned end passed while the project is not finished. */
+/** Whether the day of the planned end is over while the project is not finished. */
 export function isLate(project: Project, now = helioNow()): boolean {
-  return project.status !== "done" && project.plannedEnd.getTime() < now;
+  return (
+    project.status !== "done" && isDayOver(project.plannedEnd.getTime(), now)
+  );
 }
