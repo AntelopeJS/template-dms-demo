@@ -81,13 +81,17 @@ const MILESTONE_TEXTS: Record<
   },
 };
 
-/** The statuses of a project that has started on site at some point. */
-const STARTED_STATUSES = new Set([
-  "in_progress",
-  "inspection",
-  "done",
-  "on_hold",
-]);
+/**
+ * The statuses of a project that has started on site at some point. A paused
+ * one may have been stopped before: its log says whether it started.
+ */
+const STARTED_STATUSES = new Set(["in_progress", "inspection", "done"]);
+
+/** The helio_activity rows about a project's records, by {@link logKey}. */
+type LoggedEvents = ReadonlyMap<string, Activity>;
+
+const logKey = ({ type, ref }: Pick<Milestone, "type" | "ref">): string =>
+  `${type}:${ref}`;
 
 function quoteMilestones(bundle: ProjectBundle): Milestone[] {
   const { quote } = bundle;
@@ -107,13 +111,19 @@ function quoteMilestones(bundle: ProjectBundle): Milestone[] {
   return events;
 }
 
-function siteMilestones(bundle: ProjectBundle): Milestone[] {
-  const { project } = bundle;
+function siteMilestones(
+  { project }: ProjectBundle,
+  logged: LoggedEvents,
+): Milestone[] {
   const base = { ref: project._id, actor: project.leadTechnician };
   const events: Milestone[] = [];
-  if (STARTED_STATUSES.has(project.status)) {
-    events.push({ ...base, type: "project_started", at: project.plannedStart });
-  }
+  const start: Milestone = {
+    ...base,
+    type: "project_started",
+    at: project.plannedStart,
+  };
+  const wasPaused = project.status === "on_hold" && logged.has(logKey(start));
+  if (STARTED_STATUSES.has(project.status) || wasPaused) events.push(start);
   if (project.status === "done") {
     events.push({ ...base, type: "project_done", at: project.plannedEnd });
   }
@@ -141,14 +151,8 @@ function invoiceMilestones(bundle: ProjectBundle): Milestone[] {
   });
 }
 
-/**
- * The helio_activity rows about this project's records, by `${type}:${ref}`:
- * they lend their actor and date to the matching milestone.
- */
-function loggedEvents(
-  bundle: ProjectBundle,
-  rows: Activity[],
-): Map<string, Activity> {
+/** The rows that lend their actor and date to the matching milestone. */
+function loggedEvents(bundle: ProjectBundle, rows: Activity[]): LoggedEvents {
   const refs = [
     bundle.project._id,
     bundle.quote?._id,
@@ -167,10 +171,9 @@ function loggedEvents(
 function toItem(
   milestone: Milestone,
   bundle: ProjectBundle,
-  logged?: Activity,
+  logged: Activity | undefined,
 ): ActivityFeedItem {
   const texts = MILESTONE_TEXTS[milestone.type];
-  const at = logged?.at ?? milestone.at;
   const actor = bundle.team.get(logged?.actor ?? milestone.actor ?? "");
   const meta: ActivityFeedItem["meta"] = [];
   if (milestone.amount !== undefined) {
@@ -188,13 +191,13 @@ function toItem(
     });
   }
   return {
-    id: `${milestone.type}:${milestone.ref}`,
+    id: logKey(milestone),
     icon: texts.icon,
     tone: logged?.tone ?? texts.tone,
     title: texts.title,
     params: { number: milestone.number ?? "" },
     meta,
-    date: at.toISOString(),
+    date: milestone.at.toISOString(),
     to: milestone.link,
   };
 }
@@ -217,17 +220,15 @@ export async function projectActivity(
   const now = helioNow();
   const items = [
     ...quoteMilestones(bundle),
-    ...siteMilestones(bundle),
+    ...siteMilestones(bundle, logged),
     ...invoiceMilestones(bundle),
   ]
-    .filter((milestone) => milestone.at.getTime() <= now)
-    .map((milestone) =>
-      toItem(
-        milestone,
-        bundle,
-        logged.get(`${milestone.type}:${milestone.ref}`),
-      ),
-    )
+    .map((milestone) => {
+      const log = logged.get(logKey(milestone));
+      return { milestone: { ...milestone, at: log?.at ?? milestone.at }, log };
+    })
+    .filter(({ milestone }) => milestone.at.getTime() <= now)
+    .map(({ milestone, log }) => toItem(milestone, bundle, log))
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   return { items, count: items.length };
 }
