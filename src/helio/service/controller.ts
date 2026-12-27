@@ -46,7 +46,7 @@ import {
   type TicketPriority,
   type TicketStatus,
 } from "./database";
-import { withTicketNumber } from "./numbering";
+import { NUMBER_MAX_LENGTH, withTicketNumber } from "./numbering";
 import { BUILT_IN_LEVELS, type ServiceLevels, slaDueAt } from "./sla";
 import {
   SERVICE_TOPIC,
@@ -110,7 +110,7 @@ class ticketDataAPI extends DataController(
     name: "$helio.service.tickets.columns.number",
     type: new DefaultDataTypes.StringType({
       placeholder: "$helio.service.tickets.placeholders.number",
-      maxLength: 12,
+      maxLength: NUMBER_MAX_LENGTH,
     }),
     filterable: true,
     display: new DefaultDisplays.MonoDisplay(),

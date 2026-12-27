@@ -1,4 +1,4 @@
-import type { RequestContext } from "@antelopejs/interface-api";
+import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import type { DataControllerCallback } from "@antelopejs/interface-data-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { nextNumber } from "../settings/number-pattern";
@@ -15,20 +15,54 @@ import { resolveRequestTenantId } from "@antelopejs/interface-dms/request-tenant
 /** How a ticket number is written, as a pattern of `nextNumber`. */
 const NUMBER_PATTERN = "T-{SEQ:1}";
 
+/** The longest number a ticket may carry. */
+export const NUMBER_MAX_LENGTH = 12;
+
 /**
  * The next free number, after the highest one already used. Numbers follow
  * each other from T-1001, the oldest seeded ticket, so a new ticket from the
- * form or the simulator never needs its number guessed.
+ * form or the simulator never needs its number guessed. A number of the full
+ * length is left out of the count, as the one after it could be too long.
  */
 export async function nextTicketNumber(tenantId: string): Promise<string> {
   const tickets = await GetModel(TicketModel, tenantId).getAll();
-  const numbers = tickets.map((ticket) => ticket.number);
+  const numbers = tickets
+    .map((ticket) => ticket.number)
+    .filter((number) => number.length < NUMBER_MAX_LENGTH);
   return nextNumber(
     NUMBER_PATTERN,
     new Date(helioNow()),
     numbers,
     NUMBER_PATTERN,
   );
+}
+
+const normalizedNumber = (number: string): string =>
+  number.trim().toLowerCase();
+
+/**
+ * Refuses (400) a number another ticket already carries, but for its case and
+ * the spaces around it: the notification of an urgent ticket opens the desk on
+ * its number. `ownId` is the ticket an edit writes.
+ */
+export async function assertUniqueNumber(
+  tenantId: string,
+  number: string | null | undefined,
+  ownId?: string,
+): Promise<void> {
+  if (!number) return;
+  const tickets = await GetModel(TicketModel, tenantId).getAll();
+  const isTaken = tickets.some(
+    (ticket) =>
+      ticket._id !== ownId &&
+      normalizedNumber(ticket.number) === normalizedNumber(number),
+  );
+  if (isTaken) {
+    throw new HTTPResult(400, {
+      message: "$helio.service.rules.numberTaken",
+      field: "number",
+    });
+  }
 }
 
 /**
