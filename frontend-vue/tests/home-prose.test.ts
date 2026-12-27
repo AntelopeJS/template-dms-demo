@@ -196,6 +196,15 @@ describe("HomeProse drawing", () => {
     expect(article.textContent).toContain("pixel");
   });
 
+  it("draws a code span as it is written, entities included", async () => {
+    await mount("Write `&lt;b&gt;` for &lt;b&gt;.");
+
+    expect(host.querySelector("article code")?.textContent).toBe("&lt;b&gt;");
+    expect(host.querySelector("article p")?.textContent).toBe(
+      "Write &lt;b&gt; for <b>.",
+    );
+  });
+
   it("draws a heading nested in a list item as its text, without an anchor", async () => {
     await mount("- ## Nested");
 
