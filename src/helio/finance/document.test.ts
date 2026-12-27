@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { companyIdentity } from "../settings/company";
 import { buildDefaultSettings } from "../settings/defaults";
 import { Invoice } from "./database";
-import { renderInvoiceDocument } from "./document";
+import { renderInvoiceDocument, structuredReference } from "./document";
 
 const settings = buildDefaultSettings("default");
 const invoice = Object.assign(new Invoice(), {
@@ -107,5 +107,27 @@ void describe("the company of an invoice document", () => {
     const html = print({ company });
     assert.match(html, /to account BE71 0961 2345 6769\.</);
     assert.match(html, /contact@helio\.example<\/p>/);
+  });
+});
+
+void describe("the structured reference of an invoice", () => {
+  void it("differs from one number of a pattern to the next", () => {
+    for (const [first, second] of [
+      ["F-2026-1000", "F-2026-10000"],
+      ["F-2026-1", "F-2026-10"],
+      ["F-2026-12-000001", "F-2026-12-000002"],
+      ["F-2026-00000001", "F-2026-00000002"],
+    ] as const)
+      assert.notStrictEqual(
+        structuredReference(first),
+        structuredReference(second),
+      );
+  });
+
+  void it("stays the one already given for a number of the default pattern", () => {
+    assert.strictEqual(
+      structuredReference("F-2026-1000"),
+      "+++202/6100/00084+++",
+    );
   });
 });

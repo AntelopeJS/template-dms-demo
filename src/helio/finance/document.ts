@@ -55,12 +55,21 @@ const fill = (template: string, values: ReadonlyMap<string, string>): string =>
     (match, key: string) => values.get(key) ?? match,
   );
 
+/** The digits of a number like F-2026-0001, whose reference has always ended with two zeros. */
+const DEFAULT_DIGITS = 8;
+
 /**
  * The Belgian structured reference (+++123/4567/89012+++) of an invoice
- * number: ten digits from the number, then their remainder modulo 97.
+ * number: ten digits from the number, then their remainder modulo 97. They are
+ * its last ten, which the sequence changes from one invoice to the next; a
+ * number of the default pattern keeps the reference its customers were given.
  */
 export function structuredReference(number: string): string {
-  const digits = number.replace(/\D/g, "").padEnd(10, "0").slice(0, 10);
+  const typed = number.replace(/\D/g, "");
+  const digits =
+    typed.length === DEFAULT_DIGITS
+      ? typed.padEnd(10, "0")
+      : typed.slice(-10).padStart(10, "0");
   const check = Number(BigInt(digits) % 97n) || 97;
   const all = `${digits}${String(check).padStart(2, "0")}`;
   return `+++${all.slice(0, 3)}/${all.slice(3, 7)}/${all.slice(7)}+++`;
