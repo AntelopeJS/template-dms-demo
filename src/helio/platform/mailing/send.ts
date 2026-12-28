@@ -174,7 +174,7 @@ export async function mailTicketReceived(
   }
 }
 
-/** The "resolved" notice of each ticket among `ids`, read once resolved. */
+/** The "resolved" notice of each ticket among `ids`, read once resolved. Like the acknowledgement, none for a monitoring alert. */
 export async function mailTicketsResolved(
   tenantId: string,
   ids: string[],
@@ -183,8 +183,9 @@ export async function mailTicketsResolved(
   for (const id of ids) {
     try {
       const ticket = await model.get(id);
-      const customer = ticket && (await customerOf(tenantId, ticket.customer));
-      if (!ticket || !customer) continue;
+      if (!ticket || ticket.channel === "monitoring_alert") continue;
+      const customer = await customerOf(tenantId, ticket.customer);
+      if (!customer) continue;
       await sendHelioMail(
         tenantId,
         ticketResolvedMail(ticket, customer),

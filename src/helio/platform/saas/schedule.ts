@@ -26,10 +26,11 @@ function periodAt(
   index: number,
 ): BillingPeriod {
   const months = monthsPerPeriod(workspace);
+  const fromAnchor = index - (workspace.periodsBeforeAnchor ?? 0);
   return {
     index,
-    start: addMonths(anchor, index * months),
-    end: addMonths(anchor, (index + 1) * months),
+    start: addMonths(anchor, fromAnchor * months),
+    end: addMonths(anchor, (fromAnchor + 1) * months),
   };
 }
 

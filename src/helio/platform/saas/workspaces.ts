@@ -29,6 +29,8 @@ export interface SeedWorkspace {
   trialDaysLeft?: number;
   /** A churned workspace was billed this many periods before it left. */
   billedPeriods?: number;
+  /** Periods billed before the date its billing calendar is anchored on. */
+  periodsBeforeAnchor?: number;
   billing: SeedBillingProfile;
 }
 

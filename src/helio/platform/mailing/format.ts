@@ -74,12 +74,13 @@ export function formatDateTime(date: Date, locale: MailLocale): string {
   }).format(date);
 }
 
-/** A postal address on one line: "Rue de la Gare 12, 4000 Liège". */
+/** A postal address on one line: "Rue de la Gare 12 bte 3, 4000 Liège". */
 export function formatAddress(
   address: Customer["address"] | undefined,
 ): string {
   if (!address) return "";
-  const street = [address.streetName, address.houseNumber]
+  const box = address.boxNumber && `bte ${address.boxNumber}`;
+  const street = [address.streetName, address.houseNumber, box]
     .filter(Boolean)
     .join(" ");
   const city = [address.postalCode, address.city].filter(Boolean).join(" ");

@@ -167,8 +167,8 @@ export type Channel =
 export const CAMPAIGNS = {
   autumnBattery: { start: 24, end: 0 },
   newsletters: [
-    { day: 52, campaign: "newsletter-septembre" },
-    { day: 21, campaign: "newsletter-octobre" },
+    { day: 52, campaign: "newsletter-autoconsommation" },
+    { day: 21, campaign: "newsletter-batterie" },
   ],
   fair: { start: 40, end: 37 },
 } as const;
@@ -268,12 +268,12 @@ function paid(rng: Rng, day: number): Acquisition {
   };
 }
 
+/** A visit from the last newsletter sent by that day; before the first one, no mail brings anybody and the visit is direct. */
 function email(rng: Rng, day: number): Acquisition {
-  const sent =
-    CAMPAIGNS.newsletters.find((n) => day <= n.day && day > n.day - 6) ??
-    CAMPAIGNS.newsletters[1];
+  const sent = CAMPAIGNS.newsletters.filter((n) => day <= n.day).pop();
+  if (!sent) return { landing: rng.weighted(DIRECT_LANDINGS) };
   const landing: PageId =
-    sent.campaign === "newsletter-octobre"
+    sent.campaign === "newsletter-batterie"
       ? rng.pick(["offer", "offer", "blogPrime"])
       : rng.pick(["blogProsumer", "projectCase", "simulator"]);
   return {
@@ -286,7 +286,7 @@ function offline(rng: Rng): Acquisition {
   return {
     landing: rng.pick(["simulator", "home"]),
     query:
-      "utm_source=salon-energie-namur&utm_medium=qr&utm_campaign=salon-energie-2026",
+      "utm_source=salon-energie-namur&utm_medium=qr&utm_campaign=salon-energie",
   };
 }
 

@@ -16,6 +16,9 @@ const LOG_PREFIX = "[helio:saas]";
 /** When the catalogue was first published, relative to the first boot. */
 const CATALOGUE_AGE_DAYS = 540;
 const MS_PER_DAY = 86_400_000;
+const UPKEEP_INTERVAL_MS = MS_PER_DAY / 2;
+
+let upkeepTimer: ReturnType<typeof setInterval> | undefined;
 
 /**
  * Seeds the SaaS showcase: Helio sold as a vertical ERP to solar and
@@ -54,7 +57,7 @@ export async function provisionSaasShowcase(): Promise<void> {
 
 /**
  * The demo clock: moves the installer workspaces' dates on, writes the invoices
- * Helio SRL got since the last boot, and adds to the plans the pages a Helio
+ * Helio SRL got since the last run, and adds to the plans the pages a Helio
  * domain registered since. A failure is logged, never thrown: the showcase must
  * not keep the DMS from serving.
  */
@@ -72,15 +75,23 @@ async function upkeepShowcase(): Promise<void> {
 
 /**
  * Hands the installer workspaces to the onboarding owner, and keeps them
- * current on every boot. `DATABASE_INITIALIZED` is a sticky hook, so the
- * upkeep also runs at once after a hot reload of this module. It is not
- * awaited: the DMS start waits for its hook handlers, and the upkeep must not
- * delay the dashboard.
+ * current on every boot, then twice a day while the backend runs.
+ * `DATABASE_INITIALIZED` is a sticky hook, so the upkeep also runs at once
+ * after a hot reload of this module. It is not awaited: the DMS start waits for
+ * its hook handlers, and the upkeep must not delay the dashboard.
  */
 export function registerSaasShowcase(): void {
   registerOwnerLink();
   RegisterHook(Hook.DATABASE_INITIALIZED, () => {
     void upkeepShowcase();
+    stopSaasShowcase();
+    upkeepTimer = setInterval(() => void upkeepShowcase(), UPKEEP_INTERVAL_MS);
+    upkeepTimer.unref();
     return undefined;
   });
+}
+
+/** Stops the upkeep of the installer workspaces; safe to call when it is not running. */
+export function stopSaasShowcase(): void {
+  clearInterval(upkeepTimer);
 }

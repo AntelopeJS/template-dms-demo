@@ -7,7 +7,7 @@ import {
   startHelioAutomation,
 } from "./helio/platform/automation";
 import { registerHelioProvisioning } from "./helio/platform/provisioning";
-import { registerSaasShowcase } from "./helio/platform/saas";
+import { registerSaasShowcase, stopSaasShowcase } from "./helio/platform/saas";
 import {
   startMonitoringSimulator,
   stopMonitoringSimulator,
@@ -53,17 +53,19 @@ export async function start(): Promise<void> {
 }
 
 /**
- * Stops the service desk and telemetry simulators, which run on timers started
- * in the `DATABASE_INITIALIZED` hook: once the module is gone, only the
+ * Stops the service desk and telemetry simulators and the upkeep of the SaaS
+ * showcase, which run on timers started in the `DATABASE_INITIALIZED` hook: once the module is gone, only the
  * workspace a round was writing is finished.
  */
 export function destroy(): void {
   stopServiceSimulator();
   stopMonitoringSimulator();
+  stopSaasShowcase();
 }
 
-/** Stops the simulators, like `destroy()`. */
+/** Stops the timers, like `destroy()`. */
 export function stop(): void {
   stopServiceSimulator();
   stopMonitoringSimulator();
+  stopSaasShowcase();
 }

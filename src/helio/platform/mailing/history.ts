@@ -251,12 +251,14 @@ async function serviceHistory(
   const tickets = await GetModel(TicketModel, tenantId).getAll();
   return tickets.flatMap((ticket) => {
     const customer = customers.get(ticket.customer);
-    if (!customer || ticket._id.startsWith(SIMULATED_TICKET)) return [];
-    const entries: HistoryEntry[] = [];
     if (
-      ticket.channel !== "monitoring_alert" &&
-      inWindow(ticket.createdAt, now)
-    ) {
+      !customer ||
+      ticket.channel === "monitoring_alert" ||
+      ticket._id.startsWith(SIMULATED_TICKET)
+    )
+      return [];
+    const entries: HistoryEntry[] = [];
+    if (inWindow(ticket.createdAt, now)) {
       entries.push({
         importId: `helio:ticket-received:${ticket._id}`,
         sentAt: later(ticket.createdAt, 1),
@@ -319,7 +321,9 @@ export async function importMailHistory(
     ...installations,
     ...(await billingHistory(tenantId, customers, now)),
     ...(await serviceHistory(tenantId, customers, now)),
-  ].sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime());
+  ]
+    .filter(({ sentAt }) => sentAt.getTime() <= now)
+    .sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime());
   const sends = entries.map(toImportedSend);
   const result = await ImportSends({
     tenantId,

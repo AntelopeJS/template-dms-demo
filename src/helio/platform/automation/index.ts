@@ -2,6 +2,7 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { UserModel } from "@antelopejs/interface-dms/auth/db";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
+import { TenantModel } from "@antelopejs/interface-dms/db";
 import { Hook, RegisterHook } from "@antelopejs/interface-dms/hooks";
 import {
   DeclareProcedure,
@@ -22,19 +23,21 @@ import { helioTriggerTypes } from "./triggers";
 export { fireQuoteAccepted, fireTicketOpened } from "./events";
 
 /**
- * Adds the Helio triggers and actions to the procedure builder. Call it from
- * construct(): the registrations are queued until the automation module
- * attaches and removed with this module on unload.
+ * Adds the Helio triggers and actions to the procedure builder, and gives the
+ * first owner their first runs. Call it from construct(): the registrations are
+ * queued until the automation module attaches and removed with this module on
+ * unload.
  */
 export function registerHelioAutomationNodes(): void {
   for (const trigger of helioTriggerTypes) RegisterTriggerType(trigger);
   for (const action of [...serviceActionTypes, ...businessActionTypes]) {
     RegisterActionType(action);
   }
+  registerOwnerFirstRuns();
 }
 
 /**
- * Runs a procedure created just now once, so its run history is not empty and
+ * Runs a new procedure once, so its run history is not empty and
  * the reminders and confirmations due today go out.
  */
 async function firstRun(id: string): Promise<void> {
@@ -46,39 +49,42 @@ async function firstRun(id: string): Promise<void> {
   }
 }
 
-/** Ids of the procedures whose first run is held back until the platform has an owner to notify. */
-const awaitingOwner = new Set<string>();
-let ownerHookRegistered = false;
+/** Settled once this start has declared the procedures. */
+let declared: Promise<void> = Promise.resolve();
+/** Whether this start held back the first runs that need an owner. */
+let isAwaitingOwner = false;
 
-async function hasOwner(): Promise<boolean> {
-  return (await GetModel(UserModel).getOwners()).length > 0;
+/**
+ * The first runs of the procedures that notify the owners, once the onboarding
+ * creates the first one. Until then "Find the managers" would answer nobody and
+ * the notification fail. An owner who comes before the end of the provisioning
+ * is found by `runHelioFirstRuns`. What is stored tells the first owner, so a
+ * restart before the onboarding loses no run.
+ */
+async function firstRunsForOwner(): Promise<void> {
+  const [owners, tenant] = await Promise.all([
+    GetModel(UserModel).getOwners(),
+    GetModel(TenantModel).get(DEFAULT_TENANT_ID),
+  ]);
+  if (owners.length !== 1) return;
+  if (tenant?.provisioningPending && !isAwaitingOwner) return;
+  isAwaitingOwner = false;
+  await declared;
+  for (const id of FIRST_RUN_PROCEDURES)
+    if (OWNER_NOTIFYING_PROCEDURES.has(id)) await firstRun(id);
 }
 
 /**
- * Runs a procedure that notifies the owners once there is one. On a fresh
- * install the procedures are created at the first start, before the
- * onboarding: run then, "Find the managers" would answer nobody and the
- * notification fail. The onboarding adds the account it creates as owner of
- * the default workspace, which fires `Hook.MEMBER_ADDED`: the held-back runs
- * go then, not awaited because the onboarding request waits for its hook
- * handlers.
+ * The onboarding adds the account it creates as owner of the default
+ * workspace, which fires `Hook.MEMBER_ADDED`. The runs are not awaited: the
+ * onboarding request waits for its hook handlers.
  */
-async function firstRunWithOwner(id: string): Promise<void> {
-  if (await hasOwner()) {
-    await firstRun(id);
-    return;
-  }
-  awaitingOwner.add(id);
-  Logging.Info(`[helio] first run of ${id} waits for the onboarding`);
-  if (ownerHookRegistered) return;
-  ownerHookRegistered = true;
+function registerOwnerFirstRuns(): void {
   RegisterHook(Hook.MEMBER_ADDED, ({ tenantId, isTenantOwner }) => {
-    if (tenantId !== DEFAULT_TENANT_ID || !isTenantOwner) return undefined;
-    const ids = [...awaitingOwner];
-    awaitingOwner.clear();
-    void (async () => {
-      for (const pending of ids) await firstRun(pending);
-    })();
+    if (tenantId === DEFAULT_TENANT_ID && isTenantOwner)
+      firstRunsForOwner().catch((error: unknown) => {
+        Logging.Warn(`[helio] first runs for the owner: ${String(error)}`);
+      });
     return undefined;
   });
 }
@@ -121,32 +127,19 @@ async function waitForActionTypes(): Promise<void> {
   );
 }
 
-/** Declares the shipped procedures once their action types are known, and resolves to the ids of the first-run ones it just created. */
-async function declareProcedures(): Promise<string[]> {
+/** Declares the shipped procedures once their action types are known. */
+async function declareProcedures(): Promise<void> {
   await waitForActionTypes();
   const outcomes: string[] = [];
-  const created: string[] = [];
   for (const declaration of HELIO_PROCEDURES) {
-    const declared = await DeclareProcedure(declaration);
-    outcomes.push(`${declared.id}=${declared.status}`);
-    for (const issue of declared.issues) {
-      Logging.Warn(
-        `[helio] ${declared.id}: ${issue.severity} ${issue.message}`,
-      );
-    }
-    if (
-      declared.status === "created" &&
-      FIRST_RUN_PROCEDURES.has(declared.id)
-    ) {
-      created.push(declared.id);
+    const { id, status, issues } = await DeclareProcedure(declaration);
+    outcomes.push(`${id}=${status}`);
+    for (const issue of issues) {
+      Logging.Warn(`[helio] ${id}: ${issue.severity} ${issue.message}`);
     }
   }
   Logging.Info(`[helio] procedures: ${outcomes.join(", ")}`);
-  return created;
 }
-
-/** The first-run procedures this start created and has not run yet. */
-let pendingFirstRuns: Promise<string[]> = Promise.resolve([]);
 
 /**
  * Declares the five procedures shipped as code, in the background; call it
@@ -155,25 +148,26 @@ let pendingFirstRuns: Promise<string[]> = Promise.resolve([]);
  * at provisioning; their first runs wait for it, in `runHelioFirstRuns`.
  */
 export function startHelioAutomation(): void {
-  pendingFirstRuns = declareProcedures().catch((error: unknown) => {
+  declared = declareProcedures().catch((error: unknown) => {
     Logging.Warn(`[helio] automation setup failed: ${String(error)}`);
-    return [];
   });
 }
 
 /**
- * Runs once each procedure `startHelioAutomation` just created and ships with
- * a first run. A provisioning step after the mailing one: the DMS registers
- * its action types before it provisions the default tenant, so a first run
- * started as soon as the procedures are declared sends e-mails whose
- * templates are not written yet. Never throws.
+ * Runs each procedure that ships with a first run; one that notifies the owners
+ * waits for the onboarding when nobody is there yet. A provisioning step after
+ * the mailing one: the DMS registers its action types before it provisions the
+ * default tenant, so a first run started as soon as the procedures are declared
+ * sends e-mails whose templates are not written yet. A provisioning tried again
+ * runs them again: a reminder or a confirmation already sent is not sent twice.
+ * Never throws.
  */
 export async function runHelioFirstRuns(): Promise<void> {
-  const ids = await pendingFirstRuns;
-  pendingFirstRuns = Promise.resolve([]);
-  for (const id of ids) {
-    await (OWNER_NOTIFYING_PROCEDURES.has(id)
-      ? firstRunWithOwner(id)
-      : firstRun(id));
+  await declared;
+  isAwaitingOwner = (await GetModel(UserModel).getOwners()).length === 0;
+  for (const id of FIRST_RUN_PROCEDURES) {
+    if (isAwaitingOwner && OWNER_NOTIFYING_PROCEDURES.has(id))
+      Logging.Info(`[helio] first run of ${id} waits for the onboarding`);
+    else await firstRun(id);
   }
 }
