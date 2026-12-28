@@ -2,8 +2,10 @@ import { DefaultLayout } from "@antelopejs/interface-dms/base/layouts";
 import { TableView } from "@antelopejs/interface-dms/base/table-view";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { QuickAction } from "@antelopejs/interface-dms/quick-actions";
+import { onSaleProductController } from "../catalog/controller";
 import { helioSalesCategory } from "../category";
 import { helioQuickActions } from "../shared/quick-actions";
+import { servePickerWith } from "../shared/table-access";
 import { quoteRowActions } from "./actions";
 import { syncQuoteCustomerNames } from "./customer-names";
 import { assertVatRate } from "./vat-rate";
@@ -149,6 +151,8 @@ export class PageHelioQuotes extends PageController(
     },
   });
 }
+
+servePickerWith(onSaleProductController, PageHelioQuotes.table);
 
 QuickAction("helio-new-quote", {
   category: helioQuickActions,

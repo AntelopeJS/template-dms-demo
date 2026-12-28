@@ -229,3 +229,6 @@ export type ProductCategoryRow = {
 
 export const productCategoryController: ControllerClass<ProductCategoryRow> =
   productCategoryDataAPI;
+
+/** ControllerClass-typed alias of `productFamilyDataAPI` for the catalog page (see the TS2742 note above). */
+export const productFamilyController: ControllerClass = productFamilyDataAPI;
