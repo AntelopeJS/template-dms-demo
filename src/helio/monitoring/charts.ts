@@ -14,7 +14,7 @@ import {
   sparklineBucket,
   type TimeRange,
 } from "./period";
-import { energyKwh } from "./solar";
+import { energyKwh, irradiance, sharedIrradiance } from "./solar";
 
 const HOUR_MS = 60 * 60 * 1000;
 const HEATMAP_DAYS = 7;
@@ -160,15 +160,23 @@ export function heatmapSeries(sites: readonly FleetSite[], now: number) {
   } satisfies { series: Series[] };
 }
 
-/** A site's energy per sparkline bucket over the range, oldest first. */
+/** The sparkline buckets of the range that started by `now`, oldest first. */
+export function sparklineBuckets(range: TimeRange, now: number): Bucket[] {
+  return chartBuckets(range, sparklineBucket(range)).filter(
+    ({ from }) => from <= now,
+  );
+}
+
+/** A site's energy in each of the buckets. */
 export function sparkline(
   site: FleetSite,
-  range: TimeRange,
+  buckets: Bucket[],
   now: number,
+  sunAt = irradiance,
 ): number[] {
-  return chartBuckets(range, sparklineBucket(range))
-    .filter(({ from }) => from <= now)
-    .map(({ from, to }) => round1(energyKwh([site], from, to, now)));
+  return buckets.map(({ from, to }) =>
+    round1(energyKwh([site], from, to, now, sunAt)),
+  );
 }
 
 const periodLink = (key: string) =>
@@ -204,8 +212,10 @@ export function topProducers(
   now: number,
 ) {
   const elapsed = Math.min(period.to, now) - period.from;
+  const buckets = sparklineBuckets(period, now);
+  const sunAt = sharedIrradiance();
   const items = sites.map((site): TopListItem => {
-    const value = round1(energyKwh([site], period.from, period.to, now));
+    const value = round1(energyKwh([site], period.from, period.to, now, sunAt));
     const { compare } = period;
     const previous = compare
       ? energyKwh(
@@ -213,6 +223,7 @@ export function topProducers(
           compare.from,
           compare.from + elapsed,
           Math.min(compare.to, now),
+          sunAt,
         )
       : 0;
     return {
@@ -228,7 +239,7 @@ export function topProducers(
         params: { value: { type: "number", value: Math.round(value) } },
       },
       delta: compare ? (deltaPercent(value, previous) ?? null) : null,
-      sparkline: sparkline(site, period, now),
+      sparkline: sparkline(site, buckets, now, sunAt),
       icon: "i-ph-solar-panel",
       to: siteLink(site.id),
     };
