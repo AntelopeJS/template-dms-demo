@@ -6,6 +6,8 @@ import {
 import {
   Access,
   AccessMode,
+  Filter,
+  type FilterValue,
   Listable,
   Mandatory,
   ModelReference,
@@ -24,12 +26,21 @@ import {
 } from "@antelopejs/interface-dms/base/table-view";
 import { ACTIVE_CUSTOMERS, customerController } from "../crm/controller";
 import { quoteController } from "../sales/controller";
+import { startOfLocalDay } from "../shared/office-time";
 import { DAY_MS } from "../shared/seed";
 import { teamController } from "../team/controller";
 import { Project, ProjectModel } from "./database";
 import { CODE_MAX_LENGTH, withoutCodeOnDuplicate } from "./project-rules";
 import { projectTaskCounts } from "./task-counts";
 import { WorkspaceId, WorkspaceModel } from "../shared/workspace";
+
+const PLANNED_END = new DefaultDataTypes.DateType();
+
+/** The start of the office's day a filter value falls on; a value that is no date is left for the type to refuse. */
+function officeDay(value: FilterValue[0]): FilterValue[0] {
+  const at = Date.parse(String(value));
+  return Number.isNaN(at) ? value : new Date(startOfLocalDay(at)).toISOString();
+}
 
 /** What Helio installs. Exported for the tabs, filters and charts. */
 export const PROJECT_TYPES = [
@@ -314,12 +325,23 @@ class projectDataAPI extends DataController(
   @Access(AccessMode.ReadWrite)
   declare plannedStart: Date;
 
+  /** Before an instant means before its day at the office: the "Late" view then holds the projects `isLate` does. */
   @Listable()
   @Sortable()
   @Exported()
+  @Filter((...[context, proxy, key, value, mode, row]) =>
+    PLANNED_END.filter(
+      context,
+      proxy,
+      key,
+      mode === "less_than" ? officeDay(value) : value,
+      mode,
+      row,
+    ),
+  )
   @Column({
     name: "$helio.projects.columns.plannedEnd",
-    type: new DefaultDataTypes.DateType(),
+    type: PLANNED_END,
     filterable: true,
     display: new DefaultDisplays.RelativeDateDisplay({ style: "day" }),
     size: 140,

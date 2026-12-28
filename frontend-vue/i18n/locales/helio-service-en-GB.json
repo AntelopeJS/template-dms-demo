@@ -151,7 +151,7 @@
         "category": "Service desk",
         "categoryDescription": "After-sales tickets that need attention",
         "urgentSubject": "Urgent tickets",
-        "urgentSubjectDescription": "A customer opened an urgent ticket (4-hour SLA)",
+        "urgentSubjectDescription": "A customer opened an urgent ticket",
         "urgent": {
           "title": "Urgent ticket {number}",
           "description": "{customer}: {subject}"

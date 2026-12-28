@@ -1,13 +1,16 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { HelioSettingsModel } from "../settings/database";
-import { pickerDay } from "../settings/defaults";
 import { type DateRange, settingsId } from "../settings/types";
 import { isNumber } from "../shared/json";
+import {
+  addLocalTime,
+  localTime,
+  startOfLocalDay,
+} from "../shared/office-time";
 import type { TicketPriority } from "./database";
 import { SLA_HOURS } from "./options";
 
 const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
 
 interface Closure {
   range?: DateRange;
@@ -31,28 +34,23 @@ const valid = (hours: number | undefined, fallback: number): number =>
 
 /**
  * The moment a ticket created during the winter closure is counted from: the
- * morning after the closure, at the start of the workday. The closure days are
- * stored at UTC midnight, the date picker's way. Undefined outside the closure.
+ * morning after the closure, at the start of the workday, by the office's clock.
+ * The closure days are stored at UTC midnight, the date picker's way. Undefined
+ * outside the closure.
  */
 function reopening(
   { range, workdayStart }: Closure,
   createdAt: Date,
 ): Date | undefined {
   if (!range?.start || !range.end) return undefined;
-  const day = pickerDay(createdAt).getTime();
+  const day = Date.parse(localTime(createdAt.getTime()).date);
   const end = new Date(range.end).getTime();
   if (day < new Date(range.start).getTime() || day > end) return undefined;
-  const after = new Date(end + DAY_MS);
-  const morning = new Date(
-    after.getUTCFullYear(),
-    after.getUTCMonth(),
-    after.getUTCDate(),
-  );
-  return new Date(morning.getTime() + workdayStart);
+  return new Date(addLocalTime(startOfLocalDay(end, 1), workdayStart));
 }
 
 /**
- * When a ticket of `priority` created at `createdAt` must be answered. A
+ * When a ticket of `priority` created at `createdAt` must be resolved. A
  * ticket created during the winter closure is counted from the reopening.
  */
 export function slaDueAt(

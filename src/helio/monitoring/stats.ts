@@ -5,6 +5,7 @@ import {
   currentPowerKw,
   type FleetSite,
   lastSeenAt,
+  perKwp,
   round1,
 } from "./fleet";
 import { MONITORING_PAGE_PATH } from "./links";
@@ -103,9 +104,7 @@ export function fleetStats(sites: readonly FleetSite[], now: number) {
         detail: {
           key: "$helio.monitoring.stats.powerDetail",
           params: {
-            share: percent(
-              capacity > 0 ? Math.round((power / capacity) * 100) / 100 : 0,
-            ),
+            share: percent(Math.round(perKwp(power, capacity) * 100) / 100),
           },
         },
       },
@@ -211,6 +210,6 @@ export function siteRecord(
     capacityKwp: round1(site.capacityKwp),
     powerKw: round1(currentPowerKw(site, now)),
     todayKwh: Math.round(today),
-    yieldKwhPerKwp: round1(today / site.capacityKwp),
+    yieldKwhPerKwp: round1(perKwp(today, site.capacityKwp)),
   };
 }

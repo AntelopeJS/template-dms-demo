@@ -8,7 +8,6 @@ import {
   sitePowerKw,
   statusFactor,
 } from "./solar";
-import { helioNow } from "../shared/clock";
 import { rowName } from "../shared/row-id";
 
 const MINUTE_MS = 60 * 1000;
@@ -25,7 +24,7 @@ export interface FleetSite extends SiteProfile {
   customerName: string;
   project?: string;
   status: InverterStatus;
-  /** The stored last report: what an offline inverter last said. */
+  /** The stored last report: what an offline inverter last said, or its commissioning when it never reported. */
   storedLastSeen: number;
 }
 
@@ -51,7 +50,8 @@ export async function loadFleet(tenantId: string): Promise<FleetSite[]> {
   return sites
     .map((site): FleetSite => {
       const index = rosterIndex(rowName(tenantId, site._id));
-      const lastSeen = time(site.lastSeenAt, helioNow());
+      const activeFrom = time(site.commissionedAt, 0);
+      const lastSeen = time(site.lastSeenAt, activeFrom);
       return {
         id: site._id,
         index,
@@ -63,7 +63,7 @@ export async function loadFleet(tenantId: string): Promise<FleetSite[]> {
         status: site.inverterStatus,
         capacityKwp: site.capacityKwp,
         factor: orientationFactor(index) * statusFactor(site.inverterStatus),
-        activeFrom: time(site.commissionedAt, 0),
+        activeFrom,
         activeUntil: site.inverterStatus === "offline" ? lastSeen : Infinity,
         storedLastSeen: lastSeen,
       };
@@ -82,6 +82,11 @@ export function lastSeenAt(site: FleetSite, now: number): number {
   if (site.status === "online") return tick - (site.index % 5) * 1000;
   const period = 4 * MINUTE_MS;
   return Math.floor(now / period) * period - (site.index % 7) * 9000;
+}
+
+/** `value` for each kWp of peak power; 0 without any, as a site can be saved with none. */
+export function perKwp(value: number, capacityKwp: number): number {
+  return capacityKwp > 0 ? value / capacityKwp : 0;
 }
 
 /** The site's current output in kW, to one decimal. */

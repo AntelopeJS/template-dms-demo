@@ -321,6 +321,7 @@ export const fleetTable = TableView.fromSource({
       {
         label: "$helio.monitoring.table.actions.project",
         icon: "i-ph-hard-hat",
+        rule: { field: "project", notEquals: "" },
         target: {
           type: "page",
           url: "/helio/operations/project/{{row.project}}",
