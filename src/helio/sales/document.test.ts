@@ -4,7 +4,7 @@ import { DEFAULT_COMPANY } from "../settings/company";
 import { Quote } from "./database";
 import { renderQuoteDocument } from "./document";
 
-const printed = (vatRate: number): string => {
+const printed = (vatRate: number, company = DEFAULT_COMPANY): string => {
   const quote = Object.assign(new Quote(), {
     number: "Q-2026-0001",
     status: "sent" as const,
@@ -18,7 +18,7 @@ const printed = (vatRate: number): string => {
   return renderQuoteDocument({
     quote,
     language: "en",
-    company: DEFAULT_COMPANY,
+    company,
     skus: new Map([["prod-new", "SKU-NEW"]]),
   });
 };
@@ -26,6 +26,14 @@ const printed = (vatRate: number): string => {
 void describe("the quote document", () => {
   void it("prints the reference the catalog gives a product", () => {
     assert.match(printed(0.21), /\(SKU-NEW\) Tj/);
+  });
+
+  void it("cuts the company's lines short of the customer panel and the page number", () => {
+    const long = "Helio Installations de la Région de Liège ".repeat(3);
+    const pdf = printed(0.21, { ...DEFAULT_COMPANY, name: long, street: long });
+    const cut = [...pdf.matchAll(/\((Helio Inst[^)]*)\) Tj/g)];
+    assert.strictEqual(cut.length, 3);
+    for (const [, text = ""] of cut) assert.match(text, /\\205$/);
   });
 
   void it("asks for the certificate of the 6 % rate, whole, at that rate only", () => {

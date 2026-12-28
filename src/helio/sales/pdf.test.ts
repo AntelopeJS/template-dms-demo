@@ -26,6 +26,14 @@ void describe("fitText", () => {
     );
   });
 
+  void it("keeps room for the ellipsis Helvetica draws, a whole em wide", () => {
+    const [w, ellipsis] = [0.944, 1];
+    assert.strictEqual(
+      fitText("W".repeat(80), (9 * w + ellipsis) * SIZE - 1, SIZE, "bold"),
+      `${"W".repeat(8)}…`,
+    );
+  });
+
   void it("cuts a very long text without measuring it again for each character", () => {
     const started = performance.now();
     assert.strictEqual(
