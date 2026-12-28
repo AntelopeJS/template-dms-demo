@@ -197,6 +197,39 @@ async function checkReason(office: Member): Promise<void> {
   ]);
 }
 
+/** The "Late" view holds a project from the midnight after its last day at the office, as the banner of its page does. */
+async function checkLateView(office: Member): Promise<void> {
+  const { context, tenant } = office;
+  const table = helioTable("helio_projects");
+  const project = await rowOf(office, table, "status = 'in_progress'");
+  const isListed = async (plannedEnd: string) => {
+    await execute(
+      context,
+      "psql moves the planned end of a project",
+      `update ${table} set "plannedEnd" = ${plannedEnd} where _instance = ${literal(tenant)} and _id = ${literal(project)}`,
+    );
+    const { step, body } = await read(
+      office,
+      `/api/helio/projects/list?limit=100&filter_plannedEnd=${encodeURIComponent("less_than:{{now}}")}`,
+    );
+    const isLate = items(pick(body, "results")).some(
+      (row) => text(pick(row, "_id")) === project,
+    );
+    return { step, isLate };
+  };
+  const midnight =
+    "date_trunc('day', now() at time zone 'Europe/Brussels') at time zone 'Europe/Brussels'";
+  const ended = await isListed(`${midnight} - interval '1 minute'`);
+  const ending = await isListed(midnight);
+  context.expect(ending.step, [
+    equal(
+      "a project is late once its last day is over, and not on that day",
+      [ended.isLate, ending.isLate],
+      [true, false],
+    ),
+  ]);
+}
+
 /** An invoice named three times by one request is reminded, and its customer mailed, once. */
 async function checkReminders(office: Member): Promise<void> {
   const table = helioTable("helio_invoices");
@@ -334,6 +367,7 @@ const memberRules: Journey = {
     await checkQuoteRace(office);
     await checkReason(office);
     await checkReminders(office);
+    await checkLateView(office);
     await checkRefusedCreation(context, backend);
     await checkProjectCodes(office);
     await checkSuspended(office);
