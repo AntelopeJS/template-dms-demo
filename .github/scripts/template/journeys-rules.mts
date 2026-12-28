@@ -286,20 +286,8 @@ async function checkInvoiceNumberRace(office: Member): Promise<void> {
     paymentMethod: "transfer",
     amountExcl: pick(body, "amountExcl") ?? null,
   };
-  const created = await Promise.all(
-    ["first", "second"].map((name) =>
-      call(
-        office.context,
-        office.api,
-        `${name} invoice`,
-        "/api/helio/invoices/new",
-        {
-          token: office.token,
-          body: invoice,
-        },
-      ),
-    ),
-  );
+  const create = () => post(office, "/api/helio/invoices/new", invoice);
+  const created = await Promise.all([create(), create()]);
   office.context.expect("two invoices take one number", [
     equal(
       "only one of two invoices created at once keeps the number both type",
