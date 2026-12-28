@@ -197,35 +197,33 @@ async function checkReason(office: Member): Promise<void> {
   ]);
 }
 
-/** The "Late" view holds a project from the midnight after its last day at the office, as the banner of its page does. */
-async function checkLateView(office: Member): Promise<void> {
+/** A product an import files straight under a family is listed in that family, as its figure counts it. */
+async function checkProductFamily(office: Member): Promise<void> {
   const { context, tenant } = office;
-  const table = helioTable("helio_projects");
-  const project = await rowOf(office, table, "status = 'in_progress'");
-  const isListed = async (plannedEnd: string) => {
-    await execute(
-      context,
-      "psql moves the planned end of a project",
-      `update ${table} set "plannedEnd" = ${plannedEnd} where _instance = ${literal(tenant)} and _id = ${literal(project)}`,
-    );
-    const { step, body } = await read(
-      office,
-      `/api/helio/projects/list?limit=100&filter_plannedEnd=${encodeURIComponent("less_than:{{now}}")}`,
-    );
-    const isLate = items(pick(body, "results")).some(
-      (row) => text(pick(row, "_id")) === project,
-    );
-    return { step, isLate };
-  };
-  const midnight =
-    "date_trunc('day', now() at time zone 'Europe/Brussels') at time zone 'Europe/Brussels'";
-  const ended = await isListed(`${midnight} - interval '1 minute'`);
-  const ending = await isListed(midnight);
-  context.expect(ending.step, [
+  const table = helioTable("helio_products");
+  const product = await rowOf(office, table, "category like '%cat-panels-%'");
+  const family = await rowOf(
+    office,
+    helioTable("helio_product_categories"),
+    "_id like '%cat-services'",
+  );
+  await execute(
+    context,
+    "psql files a product under the services family",
+    `update ${table} set category = ${literal(family)} where _instance = ${literal(tenant)} and _id = ${literal(product)}`,
+  );
+  const listed = await read(
+    office,
+    "/api/helio/products/list?limit=100&filter_family=is:cat-services",
+  );
+  const ids = items(pick(listed.body, "results")).map((row) =>
+    text(pick(row, "_id")),
+  );
+  context.expect(listed.step, [
     equal(
-      "a project is late once its last day is over, and not on that day",
-      [ended.isLate, ending.isLate],
-      [true, false],
+      "a product filed straight under a family is in that family's view",
+      ids.includes(product),
+      true,
     ),
   ]);
 }
@@ -269,6 +267,39 @@ async function checkRefusedCreation(
       "a member who may not add projects is refused without reading them",
       [refused.status, refused.seconds < HELD_SECONDS / 2],
       [403, true],
+    ),
+  ]);
+}
+
+/** The "Late" view holds a project from the midnight after its last day at the office, as the banner of its page does. */
+async function checkLateView(office: Member): Promise<void> {
+  const { context, tenant } = office;
+  const table = helioTable("helio_projects");
+  const project = await rowOf(office, table, "status = 'in_progress'");
+  const isListed = async (plannedEnd: string) => {
+    await execute(
+      context,
+      "psql moves the planned end of a project",
+      `update ${table} set "plannedEnd" = ${plannedEnd} where _instance = ${literal(tenant)} and _id = ${literal(project)}`,
+    );
+    const { step, body } = await read(
+      office,
+      `/api/helio/projects/list?limit=100&filter_plannedEnd=${encodeURIComponent("less_than:{{now}}")}`,
+    );
+    const isLate = items(pick(body, "results")).some(
+      (row) => text(pick(row, "_id")) === project,
+    );
+    return { step, isLate };
+  };
+  const midnight =
+    "date_trunc('day', now() at time zone 'Europe/Brussels') at time zone 'Europe/Brussels'";
+  const ended = await isListed(`${midnight} - interval '1 minute'`);
+  const ending = await isListed(midnight);
+  context.expect(ending.step, [
+    equal(
+      "a project is late once its last day is over, and not on that day",
+      [ended.isLate, ending.isLate],
+      [true, false],
     ),
   ]);
 }
@@ -367,8 +398,9 @@ const memberRules: Journey = {
     await checkQuoteRace(office);
     await checkReason(office);
     await checkReminders(office);
-    await checkLateView(office);
+    await checkProductFamily(office);
     await checkRefusedCreation(context, backend);
+    await checkLateView(office);
     await checkProjectCodes(office);
     await checkSuspended(office);
   },

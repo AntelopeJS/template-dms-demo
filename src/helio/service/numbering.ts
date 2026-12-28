@@ -25,7 +25,9 @@ export const NUMBER_MAX_LENGTH = 12;
  * is a ticket an older import stored without one.
  */
 export async function nextTicketNumber(tenantId: string): Promise<string> {
-  const tickets = await GetModel(TicketModel, tenantId).getAll();
+  const tickets = await GetModel(TicketModel, tenantId)
+    .table.pluck("number")
+    .run();
   const numbers = tickets
     .map((ticket) => ticket.number)
     .filter(isText)
@@ -52,7 +54,9 @@ export async function assertUniqueNumber(
   ownId?: string,
 ): Promise<void> {
   if (!number) return;
-  const tickets = await GetModel(TicketModel, tenantId).getAll();
+  const tickets = await GetModel(TicketModel, tenantId)
+    .table.pluck("_id", "number")
+    .run();
   const isTaken = tickets.some(
     (ticket) =>
       ticket._id !== ownId &&
