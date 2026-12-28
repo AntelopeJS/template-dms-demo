@@ -24,13 +24,13 @@ import { helioQuickActions } from "../shared/quick-actions";
 import { TEAM_ROLES, teamController } from "./controller";
 import { TeamMemberModel } from "./database";
 import {
+  OPEN_TICKET_STATUSES,
   availabilityMeter,
   onSiteMeter,
   siteLoad,
   teamStats,
   ticketCoverageMeter,
   ticketLoad,
-  type WorkloadRows,
 } from "./workload";
 import { helioNow } from "../shared/clock";
 import { WorkspaceId } from "../shared/workspace";
@@ -39,15 +39,14 @@ import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 const PAGE_SLUG = "/helio/operations/team";
 const route = (path: string) => pageRoutePath(PAGE_SLUG, path);
 
-/** The team, the tickets and the projects: a few hundred rows in all. */
-async function loadRows(tenantId: string): Promise<WorkloadRows> {
-  const [members, tickets, projects] = await Promise.all([
-    GetModel(TeamMemberModel, tenantId).getAll(),
-    GetModel(TicketModel, tenantId).getAll(),
-    GetModel(ProjectModel, tenantId).getAll(),
-  ]);
-  return { members, tickets, projects, now: new Date(helioNow()) };
-}
+const readMembers = (tenantId: string) =>
+  GetModel(TeamMemberModel, tenantId).getAll();
+
+const readOpenTickets = (tenantId: string) =>
+  GetModel(TicketModel, tenantId).getBy("status", ...OPEN_TICKET_STATUSES);
+
+const readProjects = (tenantId: string) =>
+  GetModel(ProjectModel, tenantId).getAll();
 
 /**
  * The team directory: who works at Helio, in which role and region, who can
@@ -344,32 +343,56 @@ export class PageHelioTeam extends PageController(
    */
   @Get("/workload/stats")
   async workloadStats() {
-    return { items: teamStats(await loadRows(this.tenantId)) };
+    const [members, tickets, projects] = await Promise.all([
+      readMembers(this.tenantId),
+      readOpenTickets(this.tenantId),
+      readProjects(this.tenantId),
+    ]);
+    const now = new Date(helioNow());
+    return { items: teamStats({ members, tickets, projects, now }) };
   }
 
   @Get("/workload/tickets")
   async workloadTickets() {
-    return { items: ticketLoad(await loadRows(this.tenantId)) };
+    const [members, tickets] = await Promise.all([
+      readMembers(this.tenantId),
+      readOpenTickets(this.tenantId),
+    ]);
+    const now = new Date(helioNow());
+    return { items: ticketLoad({ members, tickets, now }) };
   }
 
   @Get("/workload/sites")
   async workloadSites() {
-    return { items: siteLoad(await loadRows(this.tenantId)) };
+    const [members, projects] = await Promise.all([
+      readMembers(this.tenantId),
+      readProjects(this.tenantId),
+    ]);
+    const now = new Date(helioNow());
+    return { items: siteLoad({ members, projects, now }) };
   }
 
   @Get("/workload/on-site")
   async workloadOnSite() {
-    return onSiteMeter(await loadRows(this.tenantId));
+    const [members, projects] = await Promise.all([
+      readMembers(this.tenantId),
+      readProjects(this.tenantId),
+    ]);
+    return onSiteMeter({ members, projects, now: new Date(helioNow()) });
   }
 
   @Get("/workload/availability")
   async workloadAvailability() {
-    return availabilityMeter(await loadRows(this.tenantId));
+    return availabilityMeter({ members: await readMembers(this.tenantId) });
   }
 
   @Get("/workload/coverage")
   async workloadCoverage() {
-    return ticketCoverageMeter(await loadRows(this.tenantId));
+    const [members, tickets] = await Promise.all([
+      readMembers(this.tenantId),
+      readOpenTickets(this.tenantId),
+    ]);
+    return ticketCoverageMeter({ members, tickets });
   }
 }
 

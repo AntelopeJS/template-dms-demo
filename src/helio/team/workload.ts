@@ -3,7 +3,7 @@ import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
 import type { TopListItem } from "@antelopejs/interface-dms/base/top-list-card";
 import type { ComposedText } from "@antelopejs/interface-dms/base/types/composed-text";
 import type { Project } from "../projects/database";
-import type { Ticket } from "../service/database";
+import type { Ticket, TicketStatus } from "../service/database";
 import { isDayOver, localTime } from "../shared/office-time";
 import type { TeamMember } from "./database";
 
@@ -19,7 +19,12 @@ export interface WorkloadRows {
   now: Date;
 }
 
-const OPEN_TICKET_STATUSES = new Set(["new", "open", "waiting"]);
+/** The statuses of a ticket the desk still has to handle. */
+export const OPEN_TICKET_STATUSES: readonly TicketStatus[] = [
+  "new",
+  "open",
+  "waiting",
+];
 
 /** A project keeps its crew busy while it runs and until the inspection is signed off. */
 const RUNNING_PROJECT_STATUSES = new Set(["in_progress", "inspection"]);
@@ -37,7 +42,7 @@ const PROJECTS_URL = "/helio/operations/projects";
 const count = (value: number) => ({ type: "count", value }) as const;
 
 const isOpen = (ticket: Ticket): boolean =>
-  OPEN_TICKET_STATUSES.has(ticket.status);
+  OPEN_TICKET_STATUSES.includes(ticket.status);
 
 /**
  * A ticket nobody holds, the rule of the desk's "Unassigned" view: removing a
@@ -60,7 +65,7 @@ const isWeekend = (date: Date): boolean =>
   [0, 6].includes(localTime(date.getTime()).weekday);
 
 /** Projects running now: on site, started, their last day not yet over. */
-function runningSites(rows: WorkloadRows): Project[] {
+function runningSites(rows: Pick<WorkloadRows, "projects" | "now">): Project[] {
   const now = rows.now.getTime();
   return rows.projects.filter(
     (project) =>
@@ -74,7 +79,7 @@ function runningSites(rows: WorkloadRows): Project[] {
  * Projects whose crew is on site today. Crews do not work at weekends, so a
  * site spanning one stands still on Saturday and Sunday.
  */
-function sitesToday(rows: WorkloadRows): Project[] {
+function sitesToday(rows: Pick<WorkloadRows, "projects" | "now">): Project[] {
   return isWeekend(rows.now) ? [] : runningSites(rows);
 }
 
@@ -83,7 +88,10 @@ function sitesToday(rows: WorkloadRows): Project[] {
  * or at a weekend the running ones that resume on Monday (nobody is on site,
  * but the projects are not over).
  */
-function onSiteDetail(rows: WorkloadRows, key: string): ComposedText {
+function onSiteDetail(
+  rows: Pick<WorkloadRows, "projects" | "now">,
+  key: string,
+): ComposedText {
   if (isWeekend(rows.now)) {
     return {
       key: `${key}_weekend`,
@@ -93,7 +101,9 @@ function onSiteDetail(rows: WorkloadRows, key: string): ComposedText {
   return { key, params: { count: count(sitesToday(rows).length) } };
 }
 
-function peopleOnSite(rows: WorkloadRows): Set<string> {
+function peopleOnSite(
+  rows: Pick<WorkloadRows, "projects" | "now">,
+): Set<string> {
   const onSite = new Set<string>();
   for (const project of sitesToday(rows)) {
     for (const id of projectPeople(project)) onSite.add(id);
@@ -181,7 +191,9 @@ function avatarOf(member: TeamMember): TopListItem["avatar"] {
  * Open tickets per holder, the busiest first: every technician, plus anyone
  * else the desk handed a ticket to (billing questions go to the office).
  */
-export function ticketLoad(rows: WorkloadRows): TopListItem[] {
+export function ticketLoad(
+  rows: Pick<WorkloadRows, "members" | "tickets" | "now">,
+): TopListItem[] {
   const now = rows.now.getTime();
   const open = rows.tickets.filter(isOpen);
   return rows.members
@@ -220,7 +232,9 @@ function isActiveSoon(project: Project, now: number): boolean {
  * Projects per technician over the next two weeks (running, in inspection or
  * starting soon), as lead or in the crew, busiest first.
  */
-export function siteLoad(rows: WorkloadRows): TopListItem[] {
+export function siteLoad(
+  rows: Pick<WorkloadRows, "members" | "projects" | "now">,
+): TopListItem[] {
   const now = rows.now.getTime();
   const active = rows.projects.filter((project) => isActiveSoon(project, now));
   return rows.members
@@ -249,7 +263,9 @@ export function siteLoad(rows: WorkloadRows): TopListItem[] {
 }
 
 /** Technicians on a site today out of the whole field team. */
-export function onSiteMeter(rows: WorkloadRows): MeterProps {
+export function onSiteMeter(
+  rows: Pick<WorkloadRows, "members" | "projects" | "now">,
+): MeterProps {
   const techIds = new Set(rows.members.filter(isTechnician).map((m) => m._id));
   const onSite = [...peopleOnSite(rows)].filter((id) => techIds.has(id));
   return {
@@ -260,7 +276,9 @@ export function onSiteMeter(rows: WorkloadRows): MeterProps {
 }
 
 /** Who the open tickets sit with: technicians, the office, or nobody yet. */
-export function ticketCoverageMeter(rows: WorkloadRows): MeterProps {
+export function ticketCoverageMeter(
+  rows: Pick<WorkloadRows, "members" | "tickets">,
+): MeterProps {
   const roles = new Map(rows.members.map((m) => [m._id, m.role]));
   const open = rows.tickets.filter(isOpen);
   const tally = { technician: 0, other: 0, nobody: 0 };
@@ -301,7 +319,9 @@ export function ticketCoverageMeter(rows: WorkloadRows): MeterProps {
 }
 
 /** Members reachable now out of the whole team. */
-export function availabilityMeter(rows: WorkloadRows): MeterProps {
+export function availabilityMeter(
+  rows: Pick<WorkloadRows, "members">,
+): MeterProps {
   const online = rows.members.filter((member) => member.online).length;
   return {
     value: online,
