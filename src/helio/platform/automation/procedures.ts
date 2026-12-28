@@ -5,6 +5,14 @@ import { HELIO_TRIGGERS } from "./triggers";
 /** The webhook a monitoring platform posts its alerts to (on the API server). */
 export const MONITORING_WEBHOOK_PATH = "/hooks/helio/monitoring-alert";
 
+/**
+ * The secret the monitoring platform sends in the `x-webhook-secret` header.
+ * Without one, the procedure is created disabled: its route is public and
+ * opens tickets.
+ */
+const monitoringWebhookSecret =
+  process.env.HELIO_MONITORING_WEBHOOK_SECRET?.trim();
+
 const NOTIFY = "dms.send-notification";
 const MANAGERS = "helio.find-managers";
 
@@ -88,13 +96,14 @@ const overdueInvoiceReminders: ProcedureDeclaration = {
 const monitoringAlertTicket: ProcedureDeclaration = {
   id: "helio.monitoring-alert-ticket",
   name: "Alerte de supervision (webhook) → ouvrir un ticket SAV",
-  description: `La plateforme de supervision envoie { siteId, alert, severity, message } à ${MONITORING_WEBHOOK_PATH} : un ticket est ouvert sur le site (un par problème en cours), urgent si l'alerte est critique.`,
-  enabled: true,
+  description: `La plateforme de supervision envoie { siteId, alert, severity, message } à ${MONITORING_WEBHOOK_PATH} : un ticket est ouvert sur le site (un par problème en cours), urgent si l'alerte est critique. Le déclencheur a besoin d'un secret, envoyé dans l'en-tête x-webhook-secret : sans lui, la procédure reste désactivée.`,
+  enabled: Boolean(monitoringWebhookSecret),
   graph: graph(
     [
       node("alert", "trigger", "webhook", [0, 0], {
         path: MONITORING_WEBHOOK_PATH,
         method: "POST",
+        ...(monitoringWebhookSecret && { secret: monitoringWebhookSecret }),
       }),
       node("ticket", "action", "helio.create-ticket", [1, 0]),
       node("log", "action", "log.message", [2, 0], { level: "info" }),

@@ -20,7 +20,11 @@ const DOCUMENTED = [
   "checks",
   "capture:start",
 ];
-const READ_IN_SOURCE = ["HELIO_NOW", "HELIO_SIMULATORS"];
+const READ_IN_SOURCE = [
+  "HELIO_MONITORING_WEBHOOK_SECRET",
+  "HELIO_NOW",
+  "HELIO_SIMULATORS",
+];
 
 const lintRejects: Journey = {
   title:

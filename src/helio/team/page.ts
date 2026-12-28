@@ -1,5 +1,6 @@
 import { Get } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
+import type { User } from "@antelopejs/interface-dms/auth/db";
 import { Card } from "@antelopejs/interface-dms/base/card";
 import { Grid, GridRow } from "@antelopejs/interface-dms/base/grid";
 import { DefaultLayout } from "@antelopejs/interface-dms/base/layouts";
@@ -10,6 +11,7 @@ import {
   TableView,
 } from "@antelopejs/interface-dms/base/table-view";
 import { TopListCard } from "@antelopejs/interface-dms/base/top-list-card";
+import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import {
   PageController,
   RegisterPage,
@@ -339,10 +341,12 @@ export class PageHelioTeam extends PageController(
   /**
    * Figures of the blocks above, read again on every visit by this and the other
    * `/workload/*` routes: they follow the tickets and projects as the other
-   * pages change them.
+   * pages change them. Each asks for the block it feeds.
    */
   @Get("/workload/stats")
-  async workloadStats() {
+  async workloadStats(
+    @AuthUserWithPermission(PageHelioTeam.stats) _user: User,
+  ) {
     const [members, tickets, projects] = await Promise.all([
       readMembers(this.tenantId),
       readOpenTickets(this.tenantId),
@@ -353,7 +357,12 @@ export class PageHelioTeam extends PageController(
   }
 
   @Get("/workload/tickets")
-  async workloadTickets() {
+  async workloadTickets(
+    @AuthUserWithPermission(
+      PageHelioTeam.workload.targetChild("row", "tickets"),
+    )
+    _user: User,
+  ) {
     const [members, tickets] = await Promise.all([
       readMembers(this.tenantId),
       readOpenTickets(this.tenantId),
@@ -363,7 +372,10 @@ export class PageHelioTeam extends PageController(
   }
 
   @Get("/workload/sites")
-  async workloadSites() {
+  async workloadSites(
+    @AuthUserWithPermission(PageHelioTeam.workload.targetChild("row", "sites"))
+    _user: User,
+  ) {
     const [members, projects] = await Promise.all([
       readMembers(this.tenantId),
       readProjects(this.tenantId),
@@ -373,7 +385,12 @@ export class PageHelioTeam extends PageController(
   }
 
   @Get("/workload/on-site")
-  async workloadOnSite() {
+  async workloadOnSite(
+    @AuthUserWithPermission(
+      PageHelioTeam.workload.targetChild("row", "capacity", "onSite"),
+    )
+    _user: User,
+  ) {
     const [members, projects] = await Promise.all([
       readMembers(this.tenantId),
       readProjects(this.tenantId),
@@ -382,12 +399,22 @@ export class PageHelioTeam extends PageController(
   }
 
   @Get("/workload/availability")
-  async workloadAvailability() {
+  async workloadAvailability(
+    @AuthUserWithPermission(
+      PageHelioTeam.workload.targetChild("row", "capacity", "availability"),
+    )
+    _user: User,
+  ) {
     return availabilityMeter({ members: await readMembers(this.tenantId) });
   }
 
   @Get("/workload/coverage")
-  async workloadCoverage() {
+  async workloadCoverage(
+    @AuthUserWithPermission(
+      PageHelioTeam.workload.targetChild("row", "capacity", "coverage"),
+    )
+    _user: User,
+  ) {
     const [members, tickets] = await Promise.all([
       readMembers(this.tenantId),
       readOpenTickets(this.tenantId),

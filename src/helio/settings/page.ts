@@ -81,7 +81,9 @@ export class PageHelioSettings extends PageController(
   declare tenantId: string;
 
   @Get("/values")
-  getValues(): Promise<SettingsFormValues> {
+  getValues(
+    @AuthUserWithPermission(PageHelioSettings.form) _user: User,
+  ): Promise<SettingsFormValues> {
     return readSettings(this.tenantId);
   }
 
@@ -90,12 +92,15 @@ export class PageHelioSettings extends PageController(
   putValues(
     @Context() ctx: RequestContext,
     @JSONBody() body: JsonObject,
+    @AuthUserWithPermission(PageHelioSettings.form) _user: User,
   ): Promise<SettingsFormValues> {
     return saveSettings(ctx, this.tenantId, body, PageHelioSettings.form);
   }
 
   @Post("/api-key/rotate")
-  rotateKey(): Promise<{ value: string }> {
+  rotateKey(
+    @AuthUserWithPermission(PageHelioSettings.form) _user: User,
+  ): Promise<{ value: string }> {
     return rotateApiKey(this.tenantId);
   }
 
@@ -104,7 +109,9 @@ export class PageHelioSettings extends PageController(
    * for the company name as it is stored right now.
    */
   @Get("/danger-zone")
-  async dangerZoneContent(): Promise<BannerContent> {
+  async dangerZoneContent(
+    @AuthUserWithPermission(PageHelioSettings.dangerZone) _user: User,
+  ): Promise<BannerContent> {
     const companyName = await readCompanyName(this.tenantId);
     return {
       tone: "error",
@@ -156,7 +163,9 @@ export class PageHelioSettings extends PageController(
   }
 
   @Post("/reset")
-  reset(): Promise<{ ok: true }> {
+  reset(
+    @AuthUserWithPermission(PageHelioSettings.dangerZone) _user: User,
+  ): Promise<{ ok: true }> {
     return resetSettings(this.tenantId);
   }
 }

@@ -41,7 +41,7 @@ function typeLabel(type: string): string {
 
 function memberItem(
   id: string | undefined,
-  team: Map<string, TeamMember>,
+  { access, team }: Pick<ProjectBundle, "access" | "team">,
 ): Pick<KeyValueListItem, "value" | "to" | "type" | "detail"> {
   const member = id ? team.get(id) : undefined;
   if (!member) return { value: "$helio.projects.detail.facts.unassigned" };
@@ -49,7 +49,7 @@ function memberItem(
     value: member.name,
     type: "link",
     to: recordLink("member", member._id),
-    detail: member.phone,
+    detail: access.team ? member.phone : undefined,
   };
 }
 
@@ -63,7 +63,8 @@ function crewNames(project: Project, team: Map<string, TeamMember>): string {
 /**
  * The project's facts: who, what, where, when, for how much. A battery or a
  * charger has no peak power, so its capacity is a dash, not "0 kWp". The quote
- * is left out for a caller who may not list quotes, not shown as missing.
+ * is left out for a caller who may not list quotes, not shown as missing, and
+ * so is the lead technician's phone for a caller who may not list the team.
  */
 export function projectFacts(
   bundle: Pick<
@@ -116,7 +117,7 @@ export function projectFacts(
     {
       id: "lead",
       label: "$helio.projects.columns.leadTechnician",
-      ...memberItem(project.leadTechnician, team),
+      ...memberItem(project.leadTechnician, bundle),
     },
     {
       id: "crew",

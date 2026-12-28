@@ -12,8 +12,9 @@ import {
   loadInvoices,
   type ProjectBundle,
 } from "./detail-data";
-import { customerContact, invoicingMeter } from "./detail-facts";
+import { customerContact, invoicingMeter, projectFacts } from "./detail-facts";
 import { Project, type ProjectStatus } from "./database";
+import { TeamMember } from "../team/database";
 
 const TENANT = "default";
 
@@ -42,7 +43,7 @@ const invoiceOf = (_id: string, status: InvoiceStatus, amountExcl: number) =>
   });
 
 const bundleOf = (changes: Partial<ProjectBundle>): ProjectBundle => ({
-  access: { customers: true, quotes: true, invoices: true },
+  access: { customers: true, quotes: true, invoices: true, team: true },
   project,
   tasks: [],
   invoices: [],
@@ -80,6 +81,28 @@ void describe("the contact of a project page", () => {
       ({ id }) => id === "phone",
     );
     assert.deepStrictEqual([phone?.value, phone?.to], [null, undefined]);
+  });
+});
+
+void describe("the lead technician of a project page", () => {
+  void it("shows the phone only to a caller who may list the team", () => {
+    const lead = Object.assign(new TeamMember(), {
+      _id: "team-05",
+      name: "Jan Peeters",
+      phone: "+32 470 00 00 05",
+    });
+    const leadFor = (mayListTeam: boolean) => {
+      const { access, ...bundle } = bundleOf({
+        team: new Map([[lead._id, lead]]),
+      });
+      const fact = projectFacts({
+        ...bundle,
+        access: { ...access, team: mayListTeam },
+      }).find(({ id }) => id === "lead");
+      return [fact?.value, fact?.detail];
+    };
+    assert.deepStrictEqual(leadFor(true), [lead.name, lead.phone]);
+    assert.deepStrictEqual(leadFor(false), [lead.name, undefined]);
   });
 });
 
