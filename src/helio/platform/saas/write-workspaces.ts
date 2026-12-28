@@ -22,7 +22,11 @@ import {
 } from "./rows";
 import { findPlan } from "./plans";
 import { dunningSince, nextRenewal } from "./schedule";
-import { type SeedWorkspace, stripeSubscriptionIdOf } from "./workspaces";
+import {
+  type SeedWorkspace,
+  stripeSubscriptionIdOf,
+  WORKSPACES,
+} from "./workspaces";
 import { helioUuid } from "../../shared/clock";
 
 const MEMBER_ROLE_SUFFIX = "member";
@@ -61,6 +65,26 @@ function memberRole(
     createdAt: at,
     updatedAt: at,
   };
+}
+
+/**
+ * Adds to the member role of each installer workspace the ids registered since
+ * it was written, so an invited colleague gets the pages the plan got. A role
+ * an owner edited is left as it is: its `updatedAt` left the creation date,
+ * which this write, made on the table itself, does not move.
+ */
+export async function grantMemberRoles(permissions: string[]): Promise<void> {
+  for (const { id } of WORKSPACES) {
+    const stored = GetModel(RoleModel, id).table.get(memberRoleId(id));
+    const role = await stored.run();
+    if (!role) continue;
+    const { createdAt, updatedAt } = role;
+    if (new Date(updatedAt).getTime() !== new Date(createdAt).getTime())
+      continue;
+    const held = new Set([...role.permissions, ...permissions]);
+    if (held.size === role.permissions.length) continue;
+    await stored.update({ permissions: [...held] }).run();
+  }
 }
 
 function paidUsagePeriods(
