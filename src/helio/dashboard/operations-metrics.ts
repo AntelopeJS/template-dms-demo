@@ -1,6 +1,7 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { type Project, ProjectModel } from "../projects/database";
 import { PROJECT_TYPES } from "../projects/project-controller";
+import { NOT_STARTED } from "../projects/project-rules";
 import { TicketModel } from "../service/database";
 import { localTime } from "../shared/office-time";
 import { monthLabel, type ReaderLanguage, weekdayLabel } from "./locale";
@@ -19,9 +20,9 @@ import type {
   KpiPayload,
 } from "./sales-metrics";
 
-/** The projects that are not paused: a paused project has no date to stand on. */
-function scheduled(projects: readonly Project[]): Project[] {
-  return projects.filter((project) => project.status !== "on_hold");
+/** The projects whose worksite has started: one still booked after its planned start has not. */
+function started(projects: readonly Project[]): Project[] {
+  return projects.filter((project) => !NOT_STARTED.has(project.status));
 }
 
 function countIn(projects: readonly Project[], range: TimeRange): number {
@@ -35,7 +36,7 @@ export async function installations(
   period: Period,
   language: ReaderLanguage,
 ): Promise<ChartCardPayload> {
-  const projects = scheduled(await GetModel(ProjectModel, tenantId).getAll());
+  const projects = started(await GetModel(ProjectModel, tenantId).getAll());
   const months = monthBuckets(period.range).map((month) => ({
     ...month,
     label: monthLabel(month.from, language),
