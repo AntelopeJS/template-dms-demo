@@ -1,4 +1,6 @@
 import { helioNow } from "./clock";
+import { atLocalHour } from "./office-time";
+
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How long one build of the sample rows serves the workspaces opened. */
@@ -76,13 +78,11 @@ export function createRng(seed: number): Rng {
 }
 
 /**
- * A date `days` days from now (negative for the past), at a given hour. Fixture
- * dates are built relative to now so the dashboard always looks current.
+ * A date `days` days from now (negative for the past), at a given hour of the
+ * office's clock. Fixture dates are built relative to now so the dashboard always looks current.
  */
 export function daysFromNow(days: number, hour = 10): Date {
-  const date = new Date(helioNow() + days * DAY_MS);
-  date.setHours(hour, 0, 0, 0);
-  return date;
+  return new Date(atLocalHour(helioNow(), hour, days));
 }
 
 /** Rounds a 0-1 ratio, such as a probability, to two decimals. */

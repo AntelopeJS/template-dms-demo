@@ -52,6 +52,7 @@ import {
 } from "./table";
 import { attachment } from "../shared/attachment";
 import { helioNow } from "../shared/clock";
+import { atLocalHour } from "../shared/office-time";
 import { WorkspaceId } from "../shared/workspace";
 
 const HTTP_NOT_FOUND = 404;
@@ -138,7 +139,7 @@ export class PageHelioInvoices extends PageController(
    * The confirmation dialog of the payment form, worded for one invoice or for
    * the selection: `?ids=` holds the row's own id from its menu, but on the
    * selection bar it is empty or an unresolved row token, which is ignored.
-   * The payment date defaults to noon of today, so a date-only field reads the
+   * The payment date defaults to noon of today at the office, so a date-only field reads the
    * same day in every time zone.
    */
   @Get("mark-paid-confirm")
@@ -146,8 +147,7 @@ export class PageHelioInvoices extends PageController(
     @MultiParameter("ids") ids: string[],
     @AuthUserWithPermission(invoiceEditAction) _user: User,
   ): ConfirmDialogSerialized {
-    const today = new Date(helioNow());
-    today.setHours(12, 0, 0, 0);
+    const today = new Date(atLocalHour(helioNow(), 12));
     const invoiceIds = (ids ?? []).filter((id) => id && !id.includes("{{"));
     const count = Math.max(invoiceIds.length, 1);
     return serializeConfirmDialog({

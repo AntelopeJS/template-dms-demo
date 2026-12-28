@@ -1,4 +1,5 @@
 import { findCustomerFacts } from "../projects/crm-facts";
+import { localTime } from "../shared/office-time";
 import { teamIdsByRole } from "../shared/roster";
 import type { Rng } from "../shared/seed";
 import { regionOfProvince, techniciansOf } from "../team/regions";
@@ -24,23 +25,22 @@ export function isTechnical(category: TicketCategory): boolean {
   return TECHNICAL.includes(category);
 }
 
-/** Monday to Friday, 8:00 to 18:00: the hours the office answers. */
+/** Monday to Friday, 8:00 to 18:00 by the office's clock: the hours it answers. */
 export function isBusinessHours(date: Date): boolean {
-  const day = date.getDay();
-  const hour = date.getHours();
+  const { weekday: day, hour } = localTime(date.getTime());
   return day >= 1 && day <= 5 && hour >= 8 && hour < 18;
 }
 
 /**
- * How likely a ticket of this channel arrives at that moment, from 0 to 1.
+ * How likely a ticket of this channel arrives at that moment of the office's
+ * clock, from 0 to 1.
  * Inverters raise alerts while they produce (daylight) and rarely at night;
  * the phone line is staffed on weekdays, with a Saturday-morning on-call;
  * customers write by e-mail or through the portal mostly during the day,
  * some in the evening and at weekends.
  */
 export function slotWeight(channel: TicketChannel, date: Date): number {
-  const hour = date.getHours();
-  const day = date.getDay();
+  const { weekday: day, hour } = localTime(date.getTime());
   const weekday = day >= 1 && day <= 5;
   const daytime = hour >= 8 && hour < 18;
   if (channel === "monitoring_alert") return daytime ? 1 : 0.15;

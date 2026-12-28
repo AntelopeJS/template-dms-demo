@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { SLA_HOURS } from "../service/options";
+import { localTime } from "../shared/office-time";
 import { rowId } from "../shared/row-id";
 import { daysFromNow } from "../shared/seed";
 import {
@@ -60,14 +61,12 @@ const ALERT_PAYLOAD_TEMPLATE = `{
 }`;
 
 /**
- * The calendar day of `date` at UTC midnight, the way the form's date picker
- * stores a day. A day stamped at local midnight (23:00 UTC the day before in
+ * The office's calendar day of `date` at UTC midnight, the way the form's date
+ * picker stores a day. A day stamped at local midnight (23:00 UTC the day before in
  * Brussels) would show one day early.
  */
 export function pickerDay(date: Date): Date {
-  return new Date(
-    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
-  );
+  return new Date(localTime(date.getTime()).date);
 }
 
 /**
