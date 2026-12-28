@@ -271,6 +271,39 @@ async function checkRefusedCreation(
   ]);
 }
 
+/** The "Late" view holds a project from the midnight after its last day at the office, as the banner of its page does. */
+async function checkLateView(office: Member): Promise<void> {
+  const { context, tenant } = office;
+  const table = helioTable("helio_projects");
+  const project = await rowOf(office, table, "status = 'in_progress'");
+  const isListed = async (plannedEnd: string) => {
+    await execute(
+      context,
+      "psql moves the planned end of a project",
+      `update ${table} set "plannedEnd" = ${plannedEnd} where _instance = ${literal(tenant)} and _id = ${literal(project)}`,
+    );
+    const { step, body } = await read(
+      office,
+      `/api/helio/projects/list?limit=100&filter_plannedEnd=${encodeURIComponent("less_than:{{now}}")}`,
+    );
+    const isLate = items(pick(body, "results")).some(
+      (row) => text(pick(row, "_id")) === project,
+    );
+    return { step, isLate };
+  };
+  const midnight =
+    "date_trunc('day', now() at time zone 'Europe/Brussels') at time zone 'Europe/Brussels'";
+  const ended = await isListed(`${midnight} - interval '1 minute'`);
+  const ending = await isListed(midnight);
+  context.expect(ending.step, [
+    equal(
+      "a project is late once its last day is over, and not on that day",
+      [ended.isLate, ending.isLate],
+      [true, false],
+    ),
+  ]);
+}
+
 /** A code typed as "CH-1e30" is no number of the sequence, so the codes after it stay free. */
 async function checkProjectCodes(office: Member): Promise<void> {
   const { context, tenant } = office;
@@ -367,6 +400,7 @@ const memberRules: Journey = {
     await checkReminders(office);
     await checkProductFamily(office);
     await checkRefusedCreation(context, backend);
+    await checkLateView(office);
     await checkProjectCodes(office);
     await checkSuspended(office);
   },

@@ -26,8 +26,13 @@ void describe("the number of a ticket", () => {
   void it("is given to each row of an imported file that leaves it empty", async () => {
     storeRows(TicketModel, [ticketOf("t1", "T-1009")]);
     storeRows(HelioSettingsModel, []);
-    const { number } = await guardNew(ticketController, ticketOf("t2", ""));
-    assert.strictEqual(number, "T-1010");
+    for (const empty of ["", "   "]) {
+      const { number } = await guardNew(
+        ticketController,
+        ticketOf("t2", empty),
+      );
+      assert.strictEqual(number, "T-1010");
+    }
   });
 
   void it("follows the others past a ticket stored without one", async () => {

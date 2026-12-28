@@ -112,7 +112,7 @@
       },
       "form": {
         "newTitle": "Nouveau ticket",
-        "newDescription": "Enregistrez une demande client. Le numéro et le délai de réponse sont fixés automatiquement.",
+        "newDescription": "Enregistrez une demande client. Le numéro et le délai de résolution sont fixés automatiquement.",
         "editTitle": "Modifier le ticket",
         "detailsTitle": "Détail du ticket"
       },
@@ -151,7 +151,7 @@
         "category": "Service après-vente",
         "categoryDescription": "Les tickets SAV qui demandent votre attention",
         "urgentSubject": "Tickets urgents",
-        "urgentSubjectDescription": "Un client a ouvert un ticket urgent (réponse sous 4 heures)",
+        "urgentSubjectDescription": "Un client a ouvert un ticket urgent",
         "urgent": {
           "title": "Ticket urgent {number}",
           "description": "{customer} : {subject}"

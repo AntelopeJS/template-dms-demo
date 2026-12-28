@@ -28,7 +28,11 @@ import { logTicketReopened, ticketClosed } from "./activity";
 import { ticketHolders } from "./assignees";
 import { ticketController } from "./controller";
 import { TicketModel } from "./database";
-import { assertUniqueNumber, fillTicketDefaults } from "./numbering";
+import {
+  assertUniqueNumber,
+  fillTicketDefaults,
+  trimNumber,
+} from "./numbering";
 import { SERVICE_DESK_PATH, SERVICE_TOPIC } from "./options";
 import { assertSiteOfCustomer } from "./site-rule";
 import { readServiceLevels } from "./sla";
@@ -181,6 +185,7 @@ export class PageHelioService extends PageController(
       edit: async function (ctx, { id, body, current }) {
         const tenantId = getRequestTenantId(ctx);
         this.serviceLevels = await readServiceLevels(tenantId);
+        trimNumber(body);
         await assertUniqueNumber(tenantId, body.number, id);
         if (body.customer !== undefined || body.site !== undefined) {
           await assertSiteOfCustomer(

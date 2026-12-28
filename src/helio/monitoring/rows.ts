@@ -1,7 +1,13 @@
 import type { CellSubline } from "@antelopejs/interface-dms/base/table-view";
 import type { ComposedText } from "@antelopejs/interface-dms/base/types";
 import { sparkline, sparklineBuckets } from "./charts";
-import { currentPowerKw, type FleetSite, lastSeenAt, round1 } from "./fleet";
+import {
+  currentPowerKw,
+  type FleetSite,
+  lastSeenAt,
+  perKwp,
+  round1,
+} from "./fleet";
 import type { Period } from "./period";
 import { startOfLocalDay } from "../shared/office-time";
 import { energyKwh, irradiance, sharedIrradiance } from "./solar";
@@ -89,7 +95,7 @@ export function siteRow(
       params: {
         share: {
           type: "number",
-          value: Math.round((power / site.capacityKwp) * 100) / 100,
+          value: Math.round(perKwp(power, site.capacityKwp) * 100) / 100,
           format: "percent",
         },
       },

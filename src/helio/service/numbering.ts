@@ -85,6 +85,11 @@ async function afterCreate(tenantId: string, id: string): Promise<void> {
   fireTicketOpened(tenantId, ticket);
 }
 
+/** Drops the spaces around the number a request body holds: one of spaces alone is then empty. */
+export function trimNumber(body: Partial<Pick<Ticket, "number">>): void {
+  if (isText(body.number)) body.number = body.number.trim();
+}
+
 /**
  * Fills in what the body of a new ticket leaves empty: the number, and the
  * holder when it names nobody (see defaultHolderFor). The table's `new` guard
@@ -96,6 +101,7 @@ export async function fillTicketDefaults(
   tenantId: string,
   body: Partial<Pick<Ticket, "number" | "assignee" | "priority">>,
 ): Promise<void> {
+  trimNumber(body);
   body.number ||= await nextTicketNumber(tenantId);
   body.assignee ||= await defaultHolderFor(tenantId, body.priority);
 }

@@ -1,4 +1,4 @@
-import { DAY_MS, type Rng } from "../shared/seed";
+import type { Rng } from "../shared/seed";
 import { helioNow } from "../shared/clock";
 
 /**
@@ -10,8 +10,9 @@ const MONTH_WEIGHTS = [2, 4, 7, 9, 10, 10, 8, 7, 9, 7, 4, 2] as const;
 
 /** Midnight of the day `offset` days from today (negative for the past). */
 export function dayAt(offset: number): Date {
-  const date = new Date(helioNow() + offset * DAY_MS);
+  const date = new Date(helioNow());
   date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() + offset);
   return date;
 }
 
