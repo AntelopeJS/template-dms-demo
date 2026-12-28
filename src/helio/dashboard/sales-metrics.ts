@@ -71,8 +71,7 @@ export async function billedInvoices(tenantId: string): Promise<Invoice[]> {
  * page lists so the dashboard figures match it.
  */
 export async function acceptedQuotes(tenantId: string): Promise<Quote[]> {
-  const quotes = await GetModel(QuoteModel, tenantId).getAll();
-  return quotes.filter((quote) => quote.status === "accepted");
+  return GetModel(QuoteModel, tenantId).getBy("status", "accepted");
 }
 
 /** A figure summed over the period, its comparison and its sparkline. */
