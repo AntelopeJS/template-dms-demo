@@ -7,15 +7,15 @@ const MAX_LIVE_WORKSPACES = 20;
 
 /** When a member last used each live workspace, least recent first. */
 const lastUsed = new Map<string, number>();
-let isPublisherLive = false;
+let publisherUsedAt = -Infinity;
 
 /**
  * Notes that a workspace is in use now. Past `MAX_LIVE_WORKSPACES`, the one
- * used least recently stops being live. The publisher's stays live from then on.
+ * used least recently stops being live. The publisher's never counts toward it.
  */
 export function touchWorkspace(tenantId: string): void {
   if (tenantId === DEFAULT_TENANT_ID) {
-    isPublisherLive = true;
+    publisherUsedAt = Date.now();
     return;
   }
   lastUsed.delete(tenantId);
@@ -31,13 +31,16 @@ export function forgetWorkspace(tenantId: string): void {
 }
 
 /**
- * The workspaces the simulators serve: the publisher's, once it holds its
- * data, and those a member used in the last `LIVE_FOR_MS`. A workspace nobody
- * looks at costs no background work, however many there are.
+ * The workspaces the simulators serve: those a member used in the last
+ * `LIVE_FOR_MS`, the publisher's first. A workspace nobody looks at costs no
+ * background work, however many there are.
  */
 export function liveWorkspaces(): string[] {
   const since = Date.now() - LIVE_FOR_MS;
   for (const [tenantId, at] of lastUsed)
     if (at < since) lastUsed.delete(tenantId);
-  return [...(isPublisherLive ? [DEFAULT_TENANT_ID] : []), ...lastUsed.keys()];
+  return [
+    ...(publisherUsedAt >= since ? [DEFAULT_TENANT_ID] : []),
+    ...lastUsed.keys(),
+  ];
 }
