@@ -24,6 +24,16 @@ const HTTP_CONFLICT = 409;
  */
 const ACCOUNTS = teamIdsByRole("office")[0] ?? "";
 
+/** The rows of `model` that `ids` names, by id, in one query, or none when no id is left. */
+async function readById<T extends { _id: string }>(
+  model: { getBy(index: "_id", ...ids: string[]): Promise<T[]> },
+  ids: string[],
+): Promise<Map<string, T>> {
+  const named = [...new Set(ids)].filter(Boolean);
+  const rows = named.length > 0 ? await model.getBy("_id", ...named) : [];
+  return new Map(rows.map((row) => [row._id, row]));
+}
+
 /**
  * Logs invoice events to the dashboard's activity feed, each named
  * "F-2026-0315 · customer".
@@ -33,18 +43,19 @@ export async function logInvoiceEvents(
   type: "invoice_paid" | "invoice_overdue",
   invoices: readonly Invoice[],
 ): Promise<void> {
-  const customers = GetModel(CustomerModel, tenantId);
-  const entries = await Promise.all(
-    invoices.map(async (invoice): Promise<ActivityEntry> => {
-      const customer = await customers.get(invoice.customer);
-      return {
-        type,
-        actor: rowId(tenantId, ACCOUNTS),
-        subject: [invoice.number, customer?.name].filter(Boolean).join(" · "),
-        record: { kind: "invoice", id: invoice._id },
-      };
-    }),
+  const customers = await readById(
+    GetModel(CustomerModel, tenantId),
+    invoices.map((invoice) => invoice.customer),
   );
+  const entries = invoices.map((invoice): ActivityEntry => {
+    const customer = customers.get(invoice.customer);
+    return {
+      type,
+      actor: rowId(tenantId, ACCOUNTS),
+      subject: [invoice.number, customer?.name].filter(Boolean).join(" · "),
+      record: { kind: "invoice", id: invoice._id },
+    };
+  });
   await logActivity(tenantId, ...entries);
 }
 
@@ -110,13 +121,10 @@ async function pickInvoices(
   ids: string[],
   accepts: (invoice: Invoice) => boolean,
 ): Promise<Invoice[]> {
-  const model = GetModel(InvoiceModel, tenantId);
-  const invoices = await Promise.all(
-    [...new Set(ids)].filter(Boolean).map((id) => model.get(id)),
-  );
-  return invoices.filter(
-    (invoice): invoice is Invoice => !!invoice && accepts(invoice),
-  );
+  const invoices = await readById(GetModel(InvoiceModel, tenantId), ids);
+  return [...new Set(ids)]
+    .map((id) => invoices.get(id))
+    .filter((invoice): invoice is Invoice => !!invoice && accepts(invoice));
 }
 
 /**
