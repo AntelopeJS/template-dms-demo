@@ -27,7 +27,8 @@
         "timing": "Postponed",
         "financing": "Financing refused",
         "roof": "Roof unsuitable",
-        "noResponse": "No response"
+        "noResponse": "No response",
+        "notGiven": "Not given yet"
       },
       "customers": {
         "columns": {
@@ -127,7 +128,7 @@
           "openDeals": "This customer still has deals in progress.",
           "notArchived": "Only archived customers can be deleted: archive them first.",
           "notFound": "This customer no longer exists.",
-          "vatFormat": "Invalid VAT number: BE followed by 10 digits (e.g. BE0123.456.749), or the number of another EU country."
+          "vatFormat": "Invalid VAT number. A Belgian one is BE and 10 digits: the first is 0 or 1, and the last two check the others (e.g. BE0123.456.749). The number of another EU country is accepted too."
         },
         "newCustomer": "New customer"
       },

@@ -10,9 +10,8 @@ export interface CatalogStatLinks {
   toReorder: string;
 }
 
-/** Whether a product is held in stock. A service is not: its form stores the two empty fields as null. */
-const isStocked = (product: Product): boolean =>
-  isNumber(product.stock) && isNumber(product.stockMin);
+/** Whether a product is held in stock. A service is not: its form stores the empty field as null. */
+const isStocked = (product: Product): boolean => isNumber(product.stock);
 
 const isLow = (product: Product): boolean =>
   isStocked(product) &&
@@ -20,7 +19,7 @@ const isLow = (product: Product): boolean =>
   (product.stock ?? 0) < (product.stockMin ?? 0);
 
 const marginOf = ({ price, cost }: Product): number =>
-  price ? (price - (cost ?? 0)) / price : 0;
+  (price - (cost ?? 0)) / price;
 
 /**
  * A product's family is the parent of its range (a product filed straight
@@ -107,11 +106,14 @@ function toReorderItem(products: Product[], links: CatalogStatLinks) {
   } satisfies StatGroupItem;
 }
 
-/** The average margin of the hardware on sale whose purchase cost is known. */
+/** The average margin of the hardware sold at a price and whose purchase cost is known. */
 function marginItem(products: Product[]) {
   const hardware = products.filter(
     (product) =>
-      product.isActive && isStocked(product) && isNumber(product.cost),
+      product.isActive &&
+      isStocked(product) &&
+      isNumber(product.cost) &&
+      product.price > 0,
   );
   const average =
     hardware.reduce((sum, product) => sum + marginOf(product), 0) /

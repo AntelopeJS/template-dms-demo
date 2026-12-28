@@ -184,7 +184,10 @@ const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
     return {
       reminded: reminded.length,
       amountDue,
-      summary: `${reminded.map(({ number }) => number).join(", ")} · ${money(amountDue)}`,
+      summary:
+        reminded.length > 0
+          ? `${reminded.map(({ number }) => number).join(", ")} · ${money(amountDue)}`
+          : "",
     };
   },
 };

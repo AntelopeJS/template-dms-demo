@@ -309,7 +309,7 @@ export const LAST_NAMES = [
 export const MAIL_DOMAINS = [
   "mail.example",
   "courriel.example",
-  "example.be",
+  "messagerie.example",
   "boite.example",
   "example.com",
   "webmail.example",

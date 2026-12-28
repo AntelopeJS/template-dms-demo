@@ -55,7 +55,7 @@
         },
         "form": {
           "new": "Nouvelle facture",
-          "newDescription": "Laissez le numéro vide : le suivant de l'année est attribué à l'enregistrement.",
+          "newDescription": "Laissez le numéro vide : le suivant de la série est attribué à l'enregistrement.",
           "edit": "Modifier la facture",
           "details": "Détail de la facture"
         },

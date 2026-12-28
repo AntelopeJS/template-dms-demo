@@ -27,7 +27,8 @@
         "timing": "Projet reporté",
         "financing": "Financement refusé",
         "roof": "Toiture inadaptée",
-        "noResponse": "Sans réponse"
+        "noResponse": "Sans réponse",
+        "notGiven": "Pas encore précisé"
       },
       "customers": {
         "columns": {
@@ -127,7 +128,7 @@
           "openDeals": "Ce client a encore des affaires en cours.",
           "notArchived": "Seuls les clients archivés peuvent être supprimés : archivez-les d'abord.",
           "notFound": "Ce client n'existe plus.",
-          "vatFormat": "Numéro de TVA invalide : BE suivi de 10 chiffres (ex. BE0123.456.749), ou le numéro d'un autre pays de l'UE."
+          "vatFormat": "Numéro de TVA invalide. Un numéro belge s'écrit BE et 10 chiffres : le premier est 0 ou 1, et les deux derniers contrôlent les autres (ex. BE0123.456.749). Le numéro d'un autre pays de l'UE est aussi accepté."
         },
         "newCustomer": "Nouveau client"
       },

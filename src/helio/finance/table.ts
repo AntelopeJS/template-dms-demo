@@ -266,8 +266,8 @@ const NOT_ARCHIVED = { field: "isArchived", notEquals: true } as const;
  * `?customer=<id>` query parameter, set from the customers page, narrows the
  * list and shows as a chip. A copy would carry the original's number, so rows
  * are not duplicated and a new invoice starts blank; the quick view already
- * shows an invoice, so no bottom sheet comes besides it. The guards keep numbers unique, and an invoice marked paid from
- * its form reaches the activity feed, as one paid through the "Mark as paid"
+ * shows an invoice, so no bottom sheet comes besides it. The guards keep numbers unique, and an invoice created paid or
+ * marked paid from its form reaches the activity feed, as one paid through the "Mark as paid"
  * action does.
  */
 export const invoicesTable = TableView(invoiceController, {
@@ -377,6 +377,9 @@ export const invoicesTable = TableView(invoiceController, {
       await fillInvoiceDefaults(tenantId, body);
       await assertUniqueNumber(tenantId, body.number);
       await assertVatRate(tenantId, body.customer, body.vatRate);
+      return body.status === "paid"
+        ? ({ _id }) => logInvoicePaid(tenantId, _id)
+        : undefined;
     },
     edit: async (ctx, { id, body, current }) => {
       const tenantId = getRequestTenantId(ctx);
