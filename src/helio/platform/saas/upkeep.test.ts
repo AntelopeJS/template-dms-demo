@@ -20,13 +20,9 @@ import { type SeedWorkspace, WORKSPACES } from "./workspaces";
 
 const CREATED_AT = new Date(2026, 0, 15, 9);
 
-/** Stores a workspace of the seed created on 15 January 2026, and answers its invoices. */
-function storeWorkspace(
-  workspace: SeedWorkspace,
-  status: TenantSubscription["status"],
-): Invoice[] {
+/** Stores a workspace of the seed created on 15 January 2026, but its subscription, and answers its invoices. */
+function storeTenant({ id }: SeedWorkspace): Invoice[] {
   void RegisterSchema(CORE_SCHEMA_NAME);
-  const { id } = workspace;
   const invoices: Invoice[] = [];
   storeRows(InvoiceModel, invoices);
   storeTable(GetModel(InvoiceModel, id).table, invoices);
@@ -36,11 +32,20 @@ function storeWorkspace(
   storeRows(TenantModel, [
     Object.assign(new Tenant(), { _id: id, createdAt: CREATED_AT }),
   ]);
-  storeRows(TenantSubscriptionModel, [
-    Object.assign(new TenantSubscription(), { _id: id, status }),
-  ]);
   mock.method(billing, "RecomputeTenantBillingState", async () => undefined);
   return invoices;
+}
+
+/** Stores a workspace with its subscription, and answers its invoices. */
+function storeWorkspace(
+  workspace: SeedWorkspace,
+  status: TenantSubscription["status"],
+): Invoice[] {
+  const { id: _id } = workspace;
+  storeRows(TenantSubscriptionModel, [
+    Object.assign(new TenantSubscription(), { _id, status }),
+  ]);
+  return storeTenant(workspace);
 }
 
 const seeded = (status: SeedWorkspace["status"]): SeedWorkspace => {
@@ -49,7 +54,59 @@ const seeded = (status: SeedWorkspace["status"]): SeedWorkspace => {
   return workspace;
 };
 
+/** What the database does with a revision-checked write of `row`. */
+interface Mutation {
+  expectedRevision: string;
+  nextRevision: string;
+  patch: Partial<TenantSubscription>;
+}
+
 afterEach(() => mock.restoreAll());
+
+void describe("the subscription of an installer workspace", () => {
+  const upkeepWhile = async (change: Partial<TenantSubscription>) => {
+    const workspace = seeded("past_due");
+    storeTenant(workspace);
+    const { id } = workspace;
+    const stored = Object.assign(new TenantSubscription(), {
+      _id: id,
+      status: "past_due",
+      revision: "read",
+    });
+    mock.method(TenantSubscriptionModel.prototype, "get", async () =>
+      Object.assign(new TenantSubscription(), stored),
+    );
+    mock.method(
+      GetModel(TenantSubscriptionModel, id).table,
+      "atomicMutation",
+      (_id: string, { expectedRevision, nextRevision, patch }: Mutation) => ({
+        run: async () => {
+          if (stored.revision !== expectedRevision) return "conflict";
+          Object.assign(stored, patch, { revision: nextRevision });
+          return "applied";
+        },
+      }),
+    );
+    mock.method(InvoiceModel.prototype, "findOpenIssuedBefore", async () => {
+      Object.assign(stored, change);
+      return [];
+    });
+    await upkeepWorkspace(workspace, new Date(2026, 1, 16));
+    return stored;
+  };
+
+  void it("stays cancelled when an operator cancels it during the upkeep", async () => {
+    const cancelled = { status: "cancelled", revision: "operator" } as const;
+    const { status, pastDueSince } = await upkeepWhile(cancelled);
+    assert.deepStrictEqual([status, pastDueSince], ["cancelled", undefined]);
+  });
+
+  void it("is moved on when nobody changed it", async () => {
+    const { status, pastDueSince } = await upkeepWhile({});
+    assert.strictEqual(status, "past_due");
+    assert.ok(pastDueSince);
+  });
+});
 
 void describe("the invoices of an installer workspace", () => {
   void it("stop while an operator holds it suspended", async () => {

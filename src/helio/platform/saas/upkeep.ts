@@ -65,17 +65,22 @@ export function freshnessPatch(
   }
 }
 
+/**
+ * Writes the patch of `freshnessPatch` against the subscription it was made
+ * from: one an operator changed since is left as they put it, until the next
+ * upkeep reads it.
+ */
 async function refreshSubscription(
   workspace: SeedWorkspace,
   subscription: TenantSubscription,
   anchor: Date,
   now: Date,
 ): Promise<void> {
-  if (subscription.domainTransition) return;
+  if (subscription.domainTransition || subscription.deletionStartedAt) return;
   const patch = freshnessPatch(workspace, subscription, anchor, now);
   if (patch)
-    await GetModel(TenantSubscriptionModel, workspace.id).update(
-      workspace.id,
+    await GetModel(TenantSubscriptionModel, workspace.id).mutateRevision(
+      subscription,
       patch,
     );
 }
