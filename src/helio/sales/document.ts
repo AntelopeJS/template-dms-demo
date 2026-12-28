@@ -167,17 +167,21 @@ function drawParties(page: PdfPage, f: Formatters, input: QuoteDocumentInput) {
     issuer.phone,
     issuer.email,
   ].filter(Boolean);
-  page.text(LEFT, 116, issuer.name, {
+  const boxX = 318;
+  const companyWidth = boxX - LEFT - 14;
+  page.text(LEFT, 116, fitText(issuer.name, companyWidth, 9.5, "bold"), {
     size: 9.5,
     font: "bold",
     color: INK,
   });
   company.forEach((line, i) => {
-    page.text(LEFT, 130 + i * 12, line, { size: 8.5, color: MUTED });
+    page.text(LEFT, 130 + i * 12, fitText(line, companyWidth, 8.5, "regular"), {
+      size: 8.5,
+      color: MUTED,
+    });
   });
 
   const { customer } = input;
-  const boxX = 318;
   const boxWidth = RIGHT - boxX;
   page.rect(boxX, 100, boxWidth, 100, PANEL);
   page.text(boxX + 14, 117, f.texts.customer, {
@@ -381,7 +385,12 @@ function drawFooters(
     .join("  ·  ");
   doc.pages.forEach((page, i) => {
     page.line(LEFT, PAGE_HEIGHT - 44, RIGHT, HAIRLINE);
-    page.text(LEFT, PAGE_HEIGHT - 30, line, { size: 7, color: MUTED });
+    page.text(
+      LEFT,
+      PAGE_HEIGHT - 30,
+      fitText(line, RIGHT - LEFT - 60, 7, "regular"),
+      { size: 7, color: MUTED },
+    );
     page.text(RIGHT, PAGE_HEIGHT - 30, f.texts.page(i + 1, doc.pages.length), {
       size: 7,
       color: MUTED,

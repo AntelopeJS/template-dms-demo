@@ -37,6 +37,23 @@ const BOLD_WIDTHS = [
   500, 389, 280, 389, 584,
 ];
 const DEFAULT_WIDTH = 556;
+/** The characters outside ASCII much wider than that, as wide in both weights. */
+const WIDE_CHARS: ReadonlyMap<string, number> = new Map([
+  ["…", 1000],
+  ["—", 1000],
+  ["‰", 1000],
+  ["™", 1000],
+  ["Œ", 1000],
+  ["Æ", 1000],
+  ["œ", 944],
+  ["æ", 889],
+  ["¼", 834],
+  ["½", 834],
+  ["¾", 834],
+  ["Ø", 778],
+  ["©", 737],
+  ["®", 737],
+]);
 
 /** WinAnsi codes of the characters it places outside Latin-1. */
 const WIN_ANSI_EXTRA: ReadonlyMap<string, number> = new Map([
@@ -103,6 +120,8 @@ function charWidth(char: string, font: FontStyle): number {
   const code = winAnsiCode(char) ?? 63;
   if (code >= 32 && code <= 126) return table[code - 32] ?? DEFAULT_WIDTH;
   if (code === 160) return table[0] ?? DEFAULT_WIDTH;
+  const wide = WIDE_CHARS.get(char);
+  if (wide !== undefined) return wide;
   const baseCode = baseLetter(char).codePointAt(0) ?? 0;
   return baseCode >= 32 && baseCode <= 126
     ? (table[baseCode - 32] ?? DEFAULT_WIDTH)

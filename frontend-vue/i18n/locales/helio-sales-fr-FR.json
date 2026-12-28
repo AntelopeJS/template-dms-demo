@@ -130,6 +130,8 @@
           "impactLocked": "Le devis ne pourra plus être modifié",
           "blockedTitle": "Le devis {number} a déjà été envoyé",
           "blockedDescription": "Seul un brouillon peut être envoyé. Dupliquez-le pour envoyer une nouvelle version.",
+          "noCustomerTitle": "Le devis {number} n'a plus de client à qui l'envoyer",
+          "noCustomerDescription": "Le client de ce devis a été supprimé. Modifiez le devis et choisissez un autre client.",
           "success": "Devis envoyé au client"
         },
         "accept": {
@@ -156,6 +158,8 @@
           "notSent": "Ce devis n'est pas en attente de signature.",
           "noPortalLink": "Un brouillon n'a pas encore de lien de portail : envoyez-le d'abord.",
           "reasonTooLong": "Le motif est un texte de 200 caractères au plus.",
+          "dealOfOtherCustomer": "Cette opportunité appartient à un autre client. Choisissez une opportunité de ce client ou laissez le champ vide.",
+          "customerDeleted": "Le client de ce devis a été supprimé. Choisissez-en un autre avant de l'envoyer.",
           "businessVat": "Un client entreprise est facturé à 21 % : le taux de 6 % ne vaut que pour une habitation privée de plus de 10 ans."
         },
         "quickAction": "Nouveau devis"
