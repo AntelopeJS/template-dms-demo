@@ -38,13 +38,11 @@ const GIT_IDENTITY = [
   "commit.gpgsign=false",
 ];
 
-/** What every journey of one `node --test` process shares: its scratch root, the offline template source and one PostgreSQL container. */
+/** What every journey of one `node --test` process shares: its scratch root, the offline template source and the name of its PostgreSQL container. */
 export interface Run {
   dir: string;
   manifestUrl: string;
   postgresContainer: string;
-  /** The URL of the run's PostgreSQL server, without a database: `JourneyContext.databaseUrl` names one. */
-  databaseUrl: string;
   /** The folders `prepared` kept, by key. */
   prepared: Map<string, string>;
 }
@@ -228,22 +226,28 @@ export const MODE: Mode = (() => {
 
 const dir = mkdtempSync(join(tmpdir(), "template-dms-demo-tests-"));
 const postgresContainer = `template-dms-demo-tests-${process.pid}`;
-let started: Promise<Run> | undefined;
+let started: Run | undefined;
+let postgres: Promise<string> | undefined;
 
 after(() => {
-  if (started !== undefined)
+  if (postgres !== undefined)
     spawnSync("docker", ["rm", "-f", postgresContainer], { stdio: "ignore" });
   rmSync(dir, { recursive: true, force: true });
 });
 
-/** The run of this process, started by the first journey; its folder and container go once every test ended. */
-export function currentRun(): Promise<Run> {
-  started ??= (async () => ({
+/** The run of this process, started by the first journey; its folder goes once every test ended. */
+export function currentRun(): Run {
+  started ??= {
     dir,
     manifestUrl: seedSources(dir),
     postgresContainer,
-    databaseUrl: await startPostgres(postgresContainer),
     prepared: new Map(),
-  }))();
+  };
   return started;
+}
+
+/** The URL of the run's PostgreSQL server, without a database: started by the first journey that uses one, removed once every test ended. */
+export function postgresUrl(): Promise<string> {
+  postgres ??= startPostgres(postgresContainer);
+  return postgres;
 }

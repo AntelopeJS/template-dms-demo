@@ -9,7 +9,7 @@ const TOTAL = Object.values(JOURNEY_SECONDS).reduce((sum, s) => sum + s, 0);
 const LONGEST = Math.max(...Object.values(JOURNEY_SECONDS));
 
 void test("every journey runs in exactly one shard, whatever the shard count", () => {
-  for (let count = 1; count <= 8; count += 1) {
+  for (let count = 1; count <= 12; count += 1) {
     const runs = KEYS.flatMap((key) =>
       Array.from({ length: count }, (_, index) =>
         inShard(key, { index: index + 1, count }) ? [key] : [],
@@ -20,7 +20,7 @@ void test("every journey runs in exactly one shard, whatever the shard count", (
 });
 
 void test("no shard exceeds an even share by more than one journey", () => {
-  for (let count = 1; count <= 8; count += 1)
+  for (let count = 1; count <= 12; count += 1)
     for (const keys of shardPlan(JOURNEY_SECONDS, count)) {
       const load = keys.reduce((sum, key) => sum + (SECONDS.get(key) ?? 0), 0);
       assert.ok(

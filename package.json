@@ -34,7 +34,7 @@
   },
   "dependencies": {
     "@antelopejs/core": "~1.27.1",
-    "@antelopejs/interface-api": "~0.4.1",
+    "@antelopejs/interface-api": "~0.4.2",
     "@antelopejs/interface-api-util": "~0.4.1",
     "@antelopejs/interface-auth": "~0.3.0",
     "@antelopejs/interface-core": "~0.5.6",
@@ -48,7 +48,7 @@
     "@antelopejs/interface-dms-media": "~0.11.0",
     "@antelopejs/interface-dms-saas": "~0.18.0",
     "@antelopejs/interface-file-storage": "~0.1.11",
-    "@openai/codex": "0.179.0"
+    "@openai/codex": "0.180.0"
   },
   "devDependencies": {
     "@antelopejs/agent-skills": "~0.13.1",
