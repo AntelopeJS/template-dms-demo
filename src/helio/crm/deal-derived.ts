@@ -37,7 +37,9 @@ const CLOSED_PROBABILITY: Partial<Record<DealStage, number>> = {
  * nothing), and a controller with a `@Computed` field answers its `get` route
  * with every relation set to null (the kanban, which saves the row it read,
  * then fails on the mandatory customer). Every write of the pipeline table
- * brings the stored values back in step through {@link syncDerivedFields}.
+ * brings the stored values back in step: a creation those of its own deal
+ * ({@link syncCreatedDeal}), an edit those of every deal
+ * ({@link syncDerivedFields}).
  */
 interface DerivedFields {
   probability: number;
@@ -85,6 +87,17 @@ export async function syncDerivedFields(tenantId: string): Promise<void> {
   );
 }
 
+/** Writes the derived fields of the deal just created, and of no other. */
+async function syncCreatedDeal(tenantId: string, id: string): Promise<void> {
+  const model = GetModel(DealModel, tenantId);
+  const deal = await model.get(id);
+  if (!deal) return;
+  const customer = await GetModel(CustomerModel, tenantId).get(deal.customer);
+  const names = new Map(customer ? [[customer._id, customer.name]] : []);
+  const derived = derive(deal, names);
+  if (isStale(deal, derived)) await model.update(id, derived);
+}
+
 /**
  * The probability a deal entering `stage` takes: the stage's default, unless
  * the same write set one of its own (`sent` differs from `before`), in which
@@ -128,12 +141,13 @@ export function afterDealNew(
     : undefined;
   body.probability = ofStage ?? sent;
   return async ({ _id, lastActivityAt }) => {
-    if (_id && !lastActivityAt) {
+    if (!_id) return;
+    if (!lastActivityAt) {
       await GetModel(DealModel, tenantId).update(_id, {
         lastActivityAt: new Date(helioNow()),
       });
     }
-    await syncDerivedFields(tenantId);
+    await syncCreatedDeal(tenantId, _id);
   };
 }
 
