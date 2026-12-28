@@ -41,7 +41,9 @@ export function storeRows<T extends Row>(model: StoredModel<T>, rows: T[]) {
     async (field: keyof T, ...values: unknown[]) =>
       rows.filter((row) => values.includes(row[field])),
   );
-  mock.method(prototype, "insert", async (row: T) => rows.push(row));
+  mock.method(prototype, "insert", async (row: T | T[]) =>
+    rows.push(...(Array.isArray(row) ? row : [row])),
+  );
   mock.method(prototype, "delete", async (id: string) =>
     rows.splice(0, rows.length, ...rows.filter((row) => row._id !== id)),
   );

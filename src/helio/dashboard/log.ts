@@ -25,6 +25,8 @@ export interface ActivityEntry {
   record: { kind: ActivityRecordKind; id: string };
 }
 
+const ROWS_PER_INSERT = 1000;
+
 let sequence = 0;
 
 /**
@@ -44,9 +46,9 @@ export async function logActivity(
   try {
     const model = GetModel(ActivityModel, tenantId);
     const at = new Date(helioNow());
-    for (const entry of entries) {
+    const rows = entries.map((entry) => {
       sequence += 1;
-      await model.insert({
+      return {
         _id: rowId(tenantId, `act-${at.getTime().toString(36)}-${sequence}`),
         at,
         actor: entry.actor,
@@ -54,7 +56,10 @@ export async function logActivity(
         subject: entry.subject,
         link: activityLink(entry.record.kind, entry.record.id),
         tone: ACTIVITY_TONES[entry.type],
-      });
+      };
+    });
+    for (let start = 0; start < rows.length; start += ROWS_PER_INSERT) {
+      await model.insert(rows.slice(start, start + ROWS_PER_INSERT));
     }
     await PublishMessage(ACTIVITY_TOPIC, "activity.logged", {
       payload: { count: entries.length },
