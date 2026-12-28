@@ -119,7 +119,8 @@
         "errors": {
           "alreadyIssued": "An issued invoice cannot be a draft again: cancel it instead.",
           "notFound": "This invoice no longer exists. Reload the list to see the current invoices.",
-          "numberTaken": "Another invoice already has this number."
+          "numberTaken": "Another invoice already has this number.",
+          "referenceTaken": "Another invoice is paid with the reference this number gives, which holds its digits alone. Change a digit."
         }
       },
       "nav": {

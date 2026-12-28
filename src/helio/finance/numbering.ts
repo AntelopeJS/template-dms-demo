@@ -10,6 +10,7 @@ import { isBlank } from "../shared/body-defaults";
 import { isText } from "../shared/json";
 import { DAY_MS } from "../shared/seed";
 import { type Invoice, InvoiceModel } from "./database";
+import { structuredReference } from "./document";
 import { helioNow } from "../shared/clock";
 
 const HTTP_BAD_REQUEST = 400;
@@ -38,6 +39,8 @@ function heldNumbers(tenantId: string): Map<string, number> {
  * `date` (`F-{YYYY}-{SEQ:4}` by default: F-2026-0001, F-2026-0002, ...). It
  * is held for a minute, so an invoice created at the same time takes the one
  * after it; a creation refused later gives its number back once the hold ends.
+ * A number whose structured reference another invoice has is passed over: the
+ * reference holds digits alone, so FA-2026-0001 would share F-2026-0001's.
  * The holds are this process's: several servers need a unique index as well.
  */
 async function takeInvoiceNumber(
@@ -49,11 +52,14 @@ async function takeInvoiceNumber(
     GetModel(InvoiceModel, tenantId).getAll(),
   ]);
   const held = heldNumbers(tenantId);
+  const used = [...invoices.map((invoice) => invoice.number), ...held.keys()];
+  const references = new Set(used.map(structuredReference));
   const number = nextNumber(
     settings.invoiceNumberPattern,
     date,
-    [...invoices.map((invoice) => invoice.number), ...held.keys()],
+    used,
     DEFAULT_INVOICE_PATTERN,
+    (candidate) => !references.has(structuredReference(candidate)),
   );
   held.set(number, Date.now() + HOLD_MS);
   return number;
@@ -68,6 +74,35 @@ export function trimNumber(body: Partial<Pick<Invoice, "number">>): void {
 function issueDate(value: Date | string | null | undefined): Date {
   const date = new Date(value ?? helioNow());
   return Number.isNaN(date.getTime()) ? new Date(helioNow()) : date;
+}
+
+/**
+ * Refuses a typed number whose structured reference another invoice is paid
+ * with (`id`: the invoice being edited, absent on a creation). An invoice may
+ * keep the number it already has.
+ */
+export async function assertFreeReference(
+  tenantId: string,
+  number: string | null | undefined,
+  id?: string,
+): Promise<void> {
+  if (!isText(number) || number === "") return;
+  const invoices = await GetModel(InvoiceModel, tenantId).getAll();
+  if (invoices.some((each) => each._id === id && each.number === number))
+    return;
+  const reference = structuredReference(number);
+  const isTaken = invoices.some(
+    (each) =>
+      each._id !== id &&
+      each.number !== number &&
+      structuredReference(each.number) === reference,
+  );
+  if (isTaken) {
+    throw new HTTPResult(HTTP_BAD_REQUEST, {
+      message: "$helio.finance.invoices.errors.referenceTaken",
+      field: "number",
+    });
+  }
 }
 
 /** The fields of a new invoice that `fillInvoiceDefaults` reads or fills. */
@@ -88,6 +123,7 @@ export async function fillInvoiceDefaults(
   const settings = await currentSettings(tenantId);
   const issuedAt = issueDate(body.issuedAt);
   trimNumber(body);
+  await assertFreeReference(tenantId, body.number);
   body.number ||= await takeInvoiceNumber(tenantId, issuedAt);
   body.dueAt ||= new Date(
     pickerDay(issuedAt).getTime() + settings.paymentTermsDays * DAY_MS,

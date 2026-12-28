@@ -18,6 +18,7 @@ import {
   PAYMENT_METHODS,
 } from "./controller";
 import {
+  assertFreeReference,
   assertUniqueNumber,
   fillInvoiceDefaults,
   trimNumber,
@@ -385,6 +386,7 @@ export const invoicesTable = TableView(invoiceController, {
       const tenantId = getRequestTenantId(ctx);
       trimNumber(body);
       await assertUniqueNumber(tenantId, body.number, id);
+      await assertFreeReference(tenantId, body.number, id);
       const row = { ...current, ...body };
       if (row.status === "draft" && current.status !== "draft") {
         throw new HTTPResult(400, {
