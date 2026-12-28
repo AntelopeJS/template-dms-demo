@@ -1,4 +1,9 @@
-import { Controller, type ControllerClass } from "@antelopejs/interface-api";
+import {
+  Controller,
+  type ControllerClass,
+  Parameter,
+  type QueryValue,
+} from "@antelopejs/interface-api";
 import {
   DataController,
   RegisterDataController,
@@ -32,6 +37,7 @@ import {
 } from "./customer-controller";
 import { Deal, type DealStage, DealModel } from "./database";
 import { isKickoffNextStep, kickoffNextStep } from "./kickoff-step";
+import { LOST_REASON_NOT_GIVEN, withLostReason } from "./lost-reason";
 import { salesRepController } from "./sales-rep-controller";
 import { helioNow } from "../shared/clock";
 import { WorkspaceModel } from "../shared/workspace";
@@ -132,6 +138,11 @@ export const LOST_REASONS = [
     label: "$helio.crm.lostReasons.noResponse",
     icon: "i-ph-phone-slash",
   },
+  {
+    value: LOST_REASON_NOT_GIVEN,
+    label: "$helio.crm.lostReasons.notGiven",
+    icon: "i-ph-question",
+  },
 ] as const;
 
 const LOST_REASON_LABELS: ReadonlyMap<string, string> = new Map(
@@ -152,7 +163,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 @RegisterDataController()
 class dealDataAPI extends DataController(
   Deal,
-  TableViewRoutes.All,
+  { ...TableViewRoutes.All, edit: withLostReason(TableViewRoutes.Edit) },
   Controller("/api/helio/deals"),
 ) {
   @ModelReference()
@@ -162,6 +173,10 @@ class dealDataAPI extends DataController(
   /** The signed-in reader, whose profile language words the kick-off next step. */
   @IfAuthUser()
   declare reader?: User;
+
+  /** What the row is read for: `duplicate` when it fills the form of a copy. */
+  @Parameter("action", "query")
+  declare action: QueryValue;
 
   @Select()
   @Listable()
@@ -397,7 +412,8 @@ class dealDataAPI extends DataController(
   /**
    * The deal's next step. The kick-off call a signed quote planned reads in
    * the reader's language, in the form and the quick view too; a next step
-   * typed over it replaces it (`afterDealEdit`).
+   * typed over it replaces it (`afterDealEdit`). A copy of the deal starts
+   * without that call, planned for a quote it does not carry.
    */
   @Searchable()
   @Listable(["nextStep", "kickoffQuote"])
@@ -413,9 +429,9 @@ class dealDataAPI extends DataController(
   @Access(AccessMode.ReadWrite)
   get nextStep(): string | undefined {
     const { nextStep, kickoffQuote } = this.table;
-    return kickoffQuote
-      ? kickoffNextStep(kickoffQuote, this.reader?.language)
-      : nextStep;
+    if (!kickoffQuote) return nextStep;
+    if (this.action === "duplicate") return undefined;
+    return kickoffNextStep(kickoffQuote, this.reader?.language);
   }
   set nextStep(value: string | undefined) {
     if (isKickoffNextStep(value, this.table.kickoffQuote)) return;

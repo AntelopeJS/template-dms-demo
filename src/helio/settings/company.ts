@@ -16,7 +16,7 @@ import {
  */
 export interface CompanyIdentity {
   name: string;
-  /** "Rue de l'Énergie 12" */
+  /** "Rue de l'Énergie 12", or "Rue de l'Énergie 12 bte 3" */
   street: string;
   /** "4040 Herstal" */
   city: string;
@@ -67,9 +67,10 @@ function formatPhone(phone: string): string {
 /** The printed identity of a settings document. */
 export function companyIdentity(source: IdentitySource): CompanyIdentity {
   const { address } = source;
+  const box = address.boxNumber && `bte ${address.boxNumber}`;
   return {
     name: source.companyName,
-    street: [address.streetName, address.houseNumber, address.boxNumber]
+    street: [address.streetName, address.houseNumber, box]
       .filter(Boolean)
       .join(" "),
     city: `${address.postalCode} ${address.city}`,

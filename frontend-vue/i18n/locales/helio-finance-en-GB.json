@@ -55,7 +55,7 @@
         },
         "form": {
           "new": "New invoice",
-          "newDescription": "Leave the number empty: the next one of the year is assigned on save.",
+          "newDescription": "Leave the number empty: the next one of the series is assigned on save.",
           "edit": "Edit invoice",
           "details": "Invoice details"
         },

@@ -115,7 +115,8 @@ export async function loadDocumentData(
 
 function addressLines(address: DefaultDataTypes.Address | undefined): string[] {
   if (!address) return [];
-  const street = [address.streetName, address.houseNumber, address.boxNumber]
+  const box = address.boxNumber && `bte ${address.boxNumber}`;
+  const street = [address.streetName, address.houseNumber, box]
     .filter(Boolean)
     .join(" ");
   return [street, `${address.postalCode} ${address.city}`].filter(

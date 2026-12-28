@@ -145,18 +145,19 @@ export function fitText(
   size: number,
   font: FontStyle,
 ): string {
+  const composed = text.normalize("NFC");
   const isFitting = (width: number) => (width * size) / 1000 <= maxWidth;
   const ellipsis = charWidth("…", font);
   let width = 0;
   let end = 0;
   let kept = 0;
-  for (const char of text) {
+  for (const char of composed) {
     width += charWidth(char, font);
-    if (!isFitting(width)) return `${text.slice(0, kept).trimEnd()}…`;
+    if (!isFitting(width)) return `${composed.slice(0, kept).trimEnd()}…`;
     end += char.length;
     if (isFitting(width + ellipsis)) kept = end;
   }
-  return text;
+  return composed;
 }
 
 /** The text as a PDF literal string, in WinAnsi. */
