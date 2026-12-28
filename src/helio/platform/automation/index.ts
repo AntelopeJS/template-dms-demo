@@ -8,6 +8,7 @@ import {
   DeclareProcedure,
   InvokeProcedure,
   ListActionTypes,
+  type ProcedureDeclaration,
   RegisterActionType,
   RegisterTriggerType,
 } from "@antelopejs/interface-dms-automation";
@@ -127,15 +128,28 @@ async function waitForActionTypes(): Promise<void> {
   );
 }
 
+/** Declares one procedure, or logs why the automation module refuses it: the others are declared all the same. */
+async function declareProcedure(declaration: ProcedureDeclaration) {
+  try {
+    return await DeclareProcedure(declaration);
+  } catch (error) {
+    Logging.Warn(`[helio] ${declaration.id} refused: ${String(error)}`);
+    return undefined;
+  }
+}
+
 /** Declares the shipped procedures once their action types are known. */
 async function declareProcedures(): Promise<void> {
   await waitForActionTypes();
   const outcomes: string[] = [];
   for (const declaration of HELIO_PROCEDURES) {
-    const { id, status, issues } = await DeclareProcedure(declaration);
-    outcomes.push(`${id}=${status}`);
-    for (const issue of issues) {
-      Logging.Warn(`[helio] ${id}: ${issue.severity} ${issue.message}`);
+    const declared = await declareProcedure(declaration);
+    if (!declared) continue;
+    outcomes.push(`${declared.id}=${declared.status}`);
+    for (const issue of declared.issues) {
+      Logging.Warn(
+        `[helio] ${declared.id}: ${issue.severity} ${issue.message}`,
+      );
     }
   }
   Logging.Info(`[helio] procedures: ${outcomes.join(", ")}`);

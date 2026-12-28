@@ -298,7 +298,8 @@ export function channelWeights(
   const newsletter = CAMPAIGNS.newsletters.find(
     (n) => day <= n.day && day > n.day - 6,
   );
-  const fairOn = day <= CAMPAIGNS.fair.start && day >= CAMPAIGNS.fair.end;
+  const { fair } = CAMPAIGNS;
+  const scans = day < fair.end ? 0.3 : 12;
   return [
     ["organic", 38],
     ["direct", 22],
@@ -306,7 +307,7 @@ export function channelWeights(
     ["referral", 9],
     ["paid", campaignOn ? 22 : 5],
     ["email", newsletter ? 26 - (newsletter.day - day) * 4 : 1],
-    ["offline", fairOn ? 12 : 0.3],
+    ["offline", day > fair.start ? 0 : scans],
   ];
 }
 
