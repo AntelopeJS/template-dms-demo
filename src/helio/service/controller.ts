@@ -515,10 +515,11 @@ class ticketDataAPI extends DataController(
    * empty: an id naming no ticket is skipped.
    */
   private async loadTickets(ids: string[]): Promise<Ticket[]> {
-    const rows = await Promise.all(
-      ids.filter(Boolean).map((id) => this.model.get(id)),
-    );
-    return rows.filter((row): row is Ticket => row !== undefined);
+    const named = ids.filter(Boolean);
+    if (named.length === 0) return [];
+    const rows = await this.model.getBy("_id", ...named);
+    const byId = new Map(rows.map((row) => [row._id, row]));
+    return named.flatMap((id) => byId.get(id) ?? []);
   }
 
   /**
