@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
@@ -27,8 +28,6 @@ export interface ActivityEntry {
 
 const ROWS_PER_INSERT = 1000;
 
-let sequence = 0;
-
 /**
  * Writes what users do to helio_activity, so the dashboard's activity feed
  * reflects the business as it moves: a quote sent or accepted, a deal won, a
@@ -46,18 +45,15 @@ export async function logActivity(
   try {
     const model = GetModel(ActivityModel, tenantId);
     const at = new Date(helioNow());
-    const rows = entries.map((entry) => {
-      sequence += 1;
-      return {
-        _id: rowId(tenantId, `act-${at.getTime().toString(36)}-${sequence}`),
-        at,
-        actor: entry.actor,
-        type: entry.type,
-        subject: entry.subject,
-        link: activityLink(entry.record.kind, entry.record.id),
-        tone: ACTIVITY_TONES[entry.type],
-      };
-    });
+    const rows = entries.map((entry) => ({
+      _id: rowId(tenantId, `act-${randomUUID()}`),
+      at,
+      actor: entry.actor,
+      type: entry.type,
+      subject: entry.subject,
+      link: activityLink(entry.record.kind, entry.record.id),
+      tone: ACTIVITY_TONES[entry.type],
+    }));
     for (let start = 0; start < rows.length; start += ROWS_PER_INSERT) {
       await model.insert(rows.slice(start, start + ROWS_PER_INSERT));
     }

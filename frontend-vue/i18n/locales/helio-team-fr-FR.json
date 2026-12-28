@@ -58,7 +58,7 @@
         },
         "profile": {
           "label": "Profil",
-          "description": "Compétences utilisées pour composer les équipes de chantier et courte présentation."
+          "description": "Compétences utilisées pour composer les équipes de chantier, et courte présentation montrée aux collègues."
         }
       },
       "stats": {

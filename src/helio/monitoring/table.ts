@@ -18,6 +18,7 @@ const statusTabs = INVERTER_STATUSES.map((status) => ({
   label: status.label,
   icon: status.icon,
   iconColor: status.iconColor,
+  textColor: status.textColor,
   filter: { accessorKey: "inverterStatus", mode: "is", value: status.value },
 }));
 

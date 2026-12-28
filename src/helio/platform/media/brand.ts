@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { MediaAssetDeclaration } from "@antelopejs/interface-dms-media";
 import { type DocSpec, renderDocument } from "./pdf-layout";
 
 /** `content/helio` at the project root, from src/ or dist/ alike. */
@@ -9,7 +10,7 @@ export interface BrandFile {
   name: string;
   mimetype: string;
   alt?: string;
-  source: { filePath: string } | { bytes: Uint8Array };
+  source: MediaAssetDeclaration["source"];
 }
 
 /** A logo file shipped in the content folder: tsc copies no asset, so the hand-written SVGs live outside src and are read from disk. */
@@ -111,7 +112,7 @@ export function brandFiles(): BrandFile[] {
       slug: "brand-guide",
       name: "Charte graphique Helio.pdf",
       mimetype: "application/pdf",
-      source: { bytes: renderDocument(BRAND_GUIDE) },
+      source: { load: () => renderDocument(BRAND_GUIDE) },
     },
   ];
 }

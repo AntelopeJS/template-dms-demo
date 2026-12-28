@@ -22,15 +22,8 @@ const SETTINGS_LOGO_BINDING = "helio.settings.logo";
 
 type Tally = Partial<Record<MediaDeclarationStatus | "failed", number>>;
 
-/** A file to declare; its content is produced only when its turn comes. */
-interface PendingAsset {
-  key: string;
-  folder: MediaAssetDeclaration["folder"];
-  name: string;
-  mimetype: string;
-  alt?: string;
-  source: () => MediaAssetDeclaration["source"];
-}
+/** A file of the default tenant to declare. A rendered one is a `load`, which the library calls only for a file it does not hold. */
+type PendingAsset = Omit<MediaAssetDeclaration, "tenantId">;
 
 function documentAssets(
   folderKey: string,
@@ -41,7 +34,7 @@ function documentAssets(
     folder: { key: folderKey },
     name: doc.fileName,
     mimetype: "application/pdf",
-    source: () => ({ bytes: renderDocument(doc.spec) }),
+    source: { load: () => renderDocument(doc.spec) },
   }));
 }
 
@@ -58,7 +51,7 @@ function brandAssets(): PendingAsset[] {
     name: file.name,
     mimetype: file.mimetype,
     alt: file.alt,
-    source: () => file.source,
+    source: file.source,
   }));
   const logo = files.find((file) => file.slug === "logo");
   if (logo)
@@ -68,7 +61,7 @@ function brandAssets(): PendingAsset[] {
       name: logo.name,
       mimetype: logo.mimetype,
       alt: logo.alt,
-      source: () => logo.source,
+      source: logo.source,
     });
   return assets;
 }
@@ -86,7 +79,7 @@ function plannedContent(): PlannedContent {
     folder: { key: DATASHEET_FOLDER_KEYS[sheet.family] },
     name: sheet.fileName,
     mimetype: "application/pdf",
-    source: () => ({ bytes: renderDocument(sheet.spec) }),
+    source: { load: () => renderDocument(sheet.spec) },
   }));
   const photos: PendingAsset[] = projects.flatMap(({ photos: shots }) =>
     shots.map((shot) => ({
@@ -95,7 +88,7 @@ function plannedContent(): PlannedContent {
       name: shot.name,
       mimetype: "image/png",
       alt: shot.alt,
-      source: () => ({ bytes: renderPhoto(shot.kind, shot.seed) }),
+      source: { load: () => renderPhoto(shot.kind, shot.seed) },
     })),
   );
   return {
@@ -142,15 +135,11 @@ async function declareMedia(signal?: AbortSignal): Promise<Tally> {
     signal?.throwIfAborted();
     await declare(tally, folder.key, () => EnsureMediaFolder(folder));
   }
-  for (const { source, ...asset } of assets) {
+  for (const asset of assets) {
     await yieldToEventLoop();
     signal?.throwIfAborted();
     await declare(tally, asset.key, () =>
-      ImportMediaAsset({
-        tenantId: DEFAULT_TENANT_ID,
-        ...asset,
-        source: source(),
-      }),
+      ImportMediaAsset({ tenantId: DEFAULT_TENANT_ID, ...asset }),
     );
   }
   return tally;
