@@ -175,8 +175,10 @@ export function invoiceTotals(invoices: Invoice[]): InvoiceTotals {
 
 /** The site address on one line, as a crew types it in a GPS. */
 export function addressLine(project: Project): string {
-  const { streetName, houseNumber, postalCode, city } = project.address ?? {};
-  const street = [streetName, houseNumber].filter(Boolean).join(" ");
+  const { streetName, houseNumber, boxNumber, postalCode, city } =
+    project.address ?? {};
+  const box = boxNumber && `bte ${boxNumber}`;
+  const street = [streetName, houseNumber, box].filter(Boolean).join(" ");
   const town = [postalCode, city].filter(Boolean).join(" ");
   return [street, town].filter(Boolean).join(", ");
 }

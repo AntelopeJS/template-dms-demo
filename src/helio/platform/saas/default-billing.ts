@@ -9,13 +9,7 @@ import {
   TenantBillingInfoModel,
 } from "@antelopejs/interface-dms-saas/db";
 import { PLAN_IDS } from "./plans";
-import {
-  addDays,
-  addMonths,
-  insertMissing,
-  type RowOf,
-  type SeedRow,
-} from "./rows";
+import { addDays, insertMissing, type RowOf, type SeedRow } from "./rows";
 import { type BillingPeriod, billingPeriods } from "./schedule";
 import { invoiceIdOf, writeInvoices } from "./write-invoices";
 import type { SeedWorkspace } from "./workspaces";
@@ -43,6 +37,7 @@ const HELIO_BILLING: SeedWorkspace = {
   name: "Helio SRL",
   code: "HELIO",
   ageMonths: HISTORY_MONTHS,
+  periodsBeforeAnchor: HISTORY_MONTHS,
   ageDays: 0,
   planId: PLAN_IDS.business,
   status: "active",
@@ -62,11 +57,6 @@ const HELIO_BILLING: SeedWorkspace = {
     },
   },
 };
-
-/** When the history begins: the install date, a year of periods back. */
-function historyStart(installedAt: Date): Date {
-  return addMonths(installedAt, -HISTORY_MONTHS);
-}
 
 /** Writes the invoicing identity unless one is stored: the owner's own is never overwritten. */
 async function writeBillingInfo(): Promise<void> {
@@ -225,7 +215,7 @@ async function writeCreditNote(anchor: Date, now: Date): Promise<void> {
 export async function writeDefaultBilling(now: Date): Promise<void> {
   const tenant = await GetModel(TenantModel).get(DEFAULT_TENANT_ID);
   if (!tenant) return;
-  const anchor = historyStart(helioInstalledAt(tenant.createdAt));
+  const anchor = helioInstalledAt(tenant.createdAt);
   await writeBillingInfo();
   await writeInvoices(HELIO_BILLING, anchor, now);
   await writeCreditNote(anchor, now);

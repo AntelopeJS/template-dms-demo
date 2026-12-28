@@ -6,7 +6,12 @@ import { helioNow } from "../shared/clock";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import { Customer } from "../crm/database";
 import { countActivity, projectActivity } from "./detail-activity";
-import { invoiceTotals, loadInvoices, type ProjectBundle } from "./detail-data";
+import {
+  addressLine,
+  invoiceTotals,
+  loadInvoices,
+  type ProjectBundle,
+} from "./detail-data";
 import { customerContact, invoicingMeter } from "./detail-facts";
 import { Project, type ProjectStatus } from "./database";
 
@@ -46,6 +51,23 @@ const bundleOf = (changes: Partial<ProjectBundle>): ProjectBundle => ({
 });
 
 afterEach(() => mock.restoreAll());
+
+void describe("the address of a site", () => {
+  void it("leads the crew to the box", () => {
+    const address = {
+      streetName: "Rue des Écoles",
+      houseNumber: "10",
+      boxNumber: "11",
+      postalCode: "4400",
+      city: "Flémalle",
+      countryCode: "BE",
+    };
+    assert.strictEqual(
+      addressLine(Object.assign(new Project(), { address })),
+      "Rue des Écoles 10 bte 11, 4400 Flémalle",
+    );
+  });
+});
 
 void describe("the contact of a project page", () => {
   void it("shows a customer without a phone", () => {

@@ -39,19 +39,14 @@ function bounce(rng: Rng, sentAt: Date, email: string): ImportedSendEvent {
   };
 }
 
-/**
- * The opens and clicks of a delivered e-mail. Nothing is dated in the future:
- * an e-mail sent an hour ago had little time to be read.
- */
+/** The opens and clicks of a delivered e-mail. */
 function reading(
   rng: Rng,
   delivered: Date,
   engagement: Engagement,
-  now: number,
 ): ImportedSendEvent[] {
   if (!rng.chance(engagement.openRate)) return [];
   const opened = after(delivered, rng.int(3, 36 * 60) * MINUTE_MS);
-  if (opened.getTime() > now) return [];
   const events: ImportedSendEvent[] = [{ type: "opened", at: opened }];
   if (rng.chance(engagement.clickRate)) {
     events.push({
@@ -61,8 +56,10 @@ function reading(
     });
   }
   if (rng.chance(SECOND_OPEN_RATE)) {
-    const again = after(opened, rng.int(2, 48) * HOUR_MS);
-    if (again.getTime() <= now) events.push({ type: "opened", at: again });
+    events.push({
+      type: "opened",
+      at: after(opened, rng.int(2, 48) * HOUR_MS),
+    });
   }
   return events;
 }
@@ -72,7 +69,8 @@ function reading(
  * e-mails are delivered within the minute, many are opened in the following
  * hours, some links are clicked, and a few addresses bounce. They are drawn
  * from a PRNG seeded by the send's import id, so a re-import tells the same
- * story.
+ * story. Nothing is dated in the future: an e-mail sent an hour ago had little
+ * time to be read.
  */
 export function historyEvents(
   importId: string,
@@ -80,8 +78,19 @@ export function historyEvents(
   sentAt: Date,
   engagement: Engagement,
 ): ImportedSendEvent[] {
-  const rng = createRng(seedOf(importId));
   const now = helioNow();
+  return sendEvents(importId, email, sentAt, engagement).filter(
+    ({ at }) => at.getTime() <= now,
+  );
+}
+
+function sendEvents(
+  importId: string,
+  email: string,
+  sentAt: Date,
+  engagement: Engagement,
+): ImportedSendEvent[] {
+  const rng = createRng(seedOf(importId));
   const events: ImportedSendEvent[] = [{ type: "sent", at: sentAt }];
   if (rng.chance(HARD_BOUNCE_RATE + SOFT_BOUNCE_RATE)) {
     return [...events, bounce(rng, sentAt, email)];
@@ -91,5 +100,5 @@ export function historyEvents(
   if (rng.chance(SPAM_RATE)) {
     return [...events, { type: "spam", at: after(delivered, 2 * HOUR_MS) }];
   }
-  return [...events, ...reading(rng, delivered, engagement, now)];
+  return [...events, ...reading(rng, delivered, engagement)];
 }

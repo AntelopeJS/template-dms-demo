@@ -30,7 +30,8 @@ import {
 } from "@antelopejs/interface-dms-saas/db";
 import { helioNow } from "../../shared/clock";
 import { storeRows, storeTable } from "../../shared/stored-rows.test-helper";
-import { registerSaasShowcase } from ".";
+import { registerSaasShowcase, stopSaasShowcase } from ".";
+import { writeDefaultBilling } from "./default-billing";
 import { addMonths } from "./rows";
 import { WORKSPACES } from "./workspaces";
 
@@ -45,7 +46,35 @@ async function boot(isDone: () => boolean): Promise<void> {
   for (let turn = 0; turn < 500 && !isDone(); turn++) await nextTurn();
 }
 
-afterEach(() => mock.restoreAll());
+/** Stores the default workspace installed at `installedAt`, and answers its invoices and its other billing rows. */
+function storeDefaultWorkspace(installedAt: Date) {
+  void RegisterSchema(CORE_SCHEMA_NAME);
+  const tenant = { _id: DEFAULT_TENANT_ID, createdAt: installedAt };
+  storeRows(TenantModel, [Object.assign(new Tenant(), tenant)]);
+  storeRows(PlanModel, []);
+  mock.method(permissions, "GetPermissions", async () => ({}));
+  const invoices: Invoice[] = [];
+  storeRows(InvoiceModel, invoices);
+  storeTable(GetModel(InvoiceModel, DEFAULT_TENANT_ID).table, invoices);
+  const others: { _id: string }[] = [];
+  for (const { table } of [
+    GetModel(CreditNoteModel, DEFAULT_TENANT_ID),
+    GetModel(RefundModel, DEFAULT_TENANT_ID),
+    GetModel(TenantBillingInfoModel, DEFAULT_TENANT_ID),
+  ])
+    storeTable(table, others);
+  const issued = () =>
+    invoices
+      .filter(({ documentType }) => documentType === "invoice")
+      .map(({ issuedAt }) => issuedAt);
+  return { others, issued };
+}
+
+afterEach(() => {
+  stopSaasShowcase();
+  mock.timers.reset();
+  mock.restoreAll();
+});
 
 void describe("a new boot of the showcase", () => {
   void it("gives its owner the workspaces written after the onboarding", async () => {
@@ -79,30 +108,43 @@ void describe("a new boot of the showcase", () => {
   });
 
   void it("writes the invoices Helio SRL got since it was installed", async () => {
-    void RegisterSchema(CORE_SCHEMA_NAME);
-    const now = new Date(helioNow());
-    const installedAt = addMonths(now, -3);
-    const tenant = { _id: DEFAULT_TENANT_ID, createdAt: installedAt };
-    storeRows(TenantModel, [Object.assign(new Tenant(), tenant)]);
-    storeRows(PlanModel, []);
-    mock.method(permissions, "GetPermissions", async () => ({}));
-    const invoices: Invoice[] = [];
-    storeRows(InvoiceModel, invoices);
-    storeTable(GetModel(InvoiceModel, DEFAULT_TENANT_ID).table, invoices);
-    const others: { _id: string }[] = [];
-    for (const { table } of [
-      GetModel(CreditNoteModel, DEFAULT_TENANT_ID),
-      GetModel(RefundModel, DEFAULT_TENANT_ID),
-      GetModel(TenantBillingInfoModel, DEFAULT_TENANT_ID),
-    ])
-      storeTable(table, others);
+    const installedAt = addMonths(new Date(helioNow()), -3);
+    const { others, issued } = storeDefaultWorkspace(installedAt);
 
     await boot(() => others.length === 3);
 
-    const issued = invoices.filter(
-      ({ documentType, issuedAt }) =>
-        documentType === "invoice" && issuedAt > installedAt,
-    );
-    assert.strictEqual(issued.length, 3);
+    assert.strictEqual(issued().filter((at) => at > installedAt).length, 3);
+  });
+});
+
+void describe("a showcase left running", () => {
+  void it("gets the next invoice of Helio SRL without a restart, until it is stopped", async () => {
+    const installedAt = new Date("2026-06-15T09:00:00Z");
+    mock.timers.enable({ apis: ["Date", "setInterval"], now: installedAt });
+    const { others, issued } = storeDefaultWorkspace(installedAt);
+    const waitForAMonth = async () => {
+      for (let halfDay = 0; halfDay < 62; halfDay++) {
+        mock.timers.tick(12 * 60 * 60 * 1000);
+        for (let turn = 0; turn < 50; turn++) await nextTurn();
+      }
+    };
+    await boot(() => others.length === 3);
+    await waitForAMonth();
+    assert.strictEqual(issued().filter((at) => at > installedAt).length, 1);
+    stopSaasShowcase();
+    await waitForAMonth();
+    assert.strictEqual(issued().filter((at) => at > installedAt).length, 1);
+  });
+});
+
+void describe("the invoices of Helio SRL", () => {
+  void it("end on the install day, one of the last days of a month included", async () => {
+    const installedAt = new Date(2027, 0, 31, 9);
+    const { issued } = storeDefaultWorkspace(installedAt);
+    await writeDefaultBilling(installedAt);
+    const dates = issued();
+    assert.strictEqual(dates.length, 12);
+    assert.deepStrictEqual(dates[0], new Date(2026, 1, 28, 9));
+    assert.deepStrictEqual(dates[11], installedAt);
   });
 });

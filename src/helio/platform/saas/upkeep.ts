@@ -10,7 +10,6 @@ import { addDays } from "./rows";
 import { DUNNING_MAX_AGE_DAYS, dunningSince, nextRenewal } from "./schedule";
 import { writeInvoices } from "./write-invoices";
 import type { SeedWorkspace } from "./workspaces";
-import { helioInstalledAt } from "../../shared/clock";
 
 const LOG_PREFIX = "[helio:saas]";
 /** A trial closer to its end than this is given its remaining days back. */
@@ -87,8 +86,8 @@ async function refreshSubscription(
  * without Stripe, dates would only drift into the past: renewals behind today,
  * trials ended for weeks, a dunning that a cron turns into a suspension, a
  * churned workspace hard-deleted by a cron after its retention period. Each
- * boot moves those dates forward and publishes the billing state; logs instead
- * of failing the boot. A workspace not written yet is skipped, and one an
+ * call moves those dates forward and publishes the billing state; logs instead
+ * of failing. A workspace not written yet is skipped, and one an
  * operator suspended or cancelled is invoiced no more.
  */
 export async function upkeepWorkspace(
@@ -98,7 +97,7 @@ export async function upkeepWorkspace(
   try {
     const tenant = await GetModel(TenantModel).get(workspace.id);
     if (!tenant) return;
-    const anchor = helioInstalledAt(tenant.createdAt);
+    const anchor = new Date(tenant.createdAt);
     const subscription = await GetModel(
       TenantSubscriptionModel,
       workspace.id,

@@ -4,14 +4,16 @@ import * as mailing from "@antelopejs/interface-dms-mailing";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import { Customer, CustomerModel } from "../../crm/database";
 import { Invoice } from "../../finance/database";
+import { structuredReference } from "../../finance/document";
+import { Ticket, TicketModel } from "../../service/database";
 import { HelioSettings, HelioSettingsModel } from "../../settings/database";
 import { buildDefaultSettings } from "../../settings/defaults";
 import { settingsId } from "../../settings/types";
 import { helioNow } from "../../shared/clock";
-import { isObject } from "../../shared/json";
+import { isObject, isText } from "../../shared/json";
 import { DAY_MS } from "../../shared/seed";
 import { storeRows } from "../../shared/stored-rows.test-helper";
-import { mailInvoiceReminder } from "./send";
+import { mailInvoiceReminder, mailTicketsResolved } from "./send";
 import { BILLING_TEMPLATES } from "./templates-billing";
 
 afterEach(() => mock.restoreAll());
@@ -66,6 +68,52 @@ async function reminder(
     .join("\n")
     .replace(/\{\{[\w.]+\}\}/g, (token) => values.get(token) ?? token);
 }
+
+void describe("the notice of a resolved ticket", () => {
+  void it("goes to the customer who asked, not to the one of a monitoring alert", async () => {
+    storeRows(CustomerModel, [Object.assign(new Customer(), customer)]);
+    storeRows(TicketModel, [
+      Object.assign(new Ticket(), {
+        _id: "alert",
+        number: "T-1",
+        channel: "monitoring_alert" as const,
+        customer: customer._id,
+      }),
+      Object.assign(new Ticket(), {
+        _id: "call",
+        number: "T-2",
+        channel: "phone" as const,
+        customer: customer._id,
+      }),
+    ]);
+    const numbers: unknown[] = [];
+    mock.method(
+      mailing,
+      "SendTemplate",
+      async (_slug: string, { variables }: mailing.SendTemplateParams) => {
+        const ticket = variables?.ticket;
+        if (isObject(ticket) && "number" in ticket) numbers.push(ticket.number);
+        return { status: "sent" };
+      },
+    );
+    await mailTicketsResolved(DEFAULT_TENANT_ID, ["alert", "call"]);
+    assert.deepStrictEqual(numbers, ["T-2"]);
+  });
+});
+
+void describe("the preview of the billing templates", () => {
+  void it("shows the structured reference of its own invoice number", () => {
+    for (const { testData } of BILLING_TEMPLATES) {
+      const invoice = testData?.invoice;
+      assert.ok(isObject(invoice) && "number" in invoice);
+      assert.ok("reference" in invoice && isText(invoice.number));
+      assert.strictEqual(
+        invoice.reference,
+        structuredReference(invoice.number),
+      );
+    }
+  });
+});
 
 void describe("the reminder of an invoice", () => {
   void it("asks for the payment on the account of the settings", async () => {

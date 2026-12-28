@@ -18,7 +18,7 @@ const TEST_INVOICE = {
   total: "9 874,20 €",
   amountDue: "9 874,20 €",
   dueAt: "jeudi 15 octobre 2026",
-  reference: "+++202/6031/50097+++",
+  reference: "+++202/6031/50066+++",
   account: "BE71 0961 2345 6769 (BIC GEBABEBB)",
   url: "https://portail.helio.example/factures/F-2026-0315",
 };
