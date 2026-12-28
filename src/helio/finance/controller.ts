@@ -30,6 +30,7 @@ import { VAT_RESIDENTIAL } from "../sales/lines";
 import { DAY_MS } from "../shared/seed";
 import { Invoice, InvoiceModel, type InvoiceStatus } from "./database";
 import { daysLate } from "./due";
+import { inTurn } from "./numbering";
 import { helioNow } from "../shared/clock";
 import { WorkspaceModel } from "../shared/workspace";
 
@@ -105,7 +106,12 @@ const day = (date: Date) =>
 @RegisterDataController()
 class invoiceDataAPI extends DataController(
   Invoice,
-  TableViewRoutes.All,
+  {
+    ...TableViewRoutes.All,
+    new: inTurn(TableViewRoutes.New),
+    import: inTurn(TableViewRoutes.Import),
+    edit: inTurn(TableViewRoutes.Edit),
+  },
   Controller("/api/helio/invoices"),
 ) {
   @ModelReference()

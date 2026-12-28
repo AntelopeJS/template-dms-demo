@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { Controller, type ControllerClass } from "@antelopejs/interface-api";
+import {
+  Controller,
+  type ControllerClass,
+  type RequestContext,
+} from "@antelopejs/interface-api";
 import {
   DataController,
+  type DataControllerCallback,
   RegisterDataController,
 } from "@antelopejs/interface-data-api";
 import {
@@ -27,6 +32,7 @@ import {
   type ComposedText,
   ReadonlyBehaviorType,
 } from "@antelopejs/interface-dms/base/types";
+import { resolveRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 import { onSaleProductController } from "../catalog/controller";
 import {
   ACTIVE_CUSTOMERS,
@@ -38,6 +44,7 @@ import { isBlank, textOf, withBodyDefaults } from "../shared/body-defaults";
 import { DAY_MS } from "../shared/seed";
 import { REASON_LENGTH } from "../shared/text-limits";
 import { Quote, type QuoteLine, QuoteModel } from "./database";
+import { expireLapsedQuotes } from "./expiry";
 import { quoteTotals, VAT_RESIDENTIAL } from "./lines";
 import { takeQuoteNumber } from "./numbering";
 import { defaultVatRate } from "./vat-rate";
@@ -79,6 +86,22 @@ const lineSlot = (name: string, subField?: string) => ({
 /** Every table route but the import: a file has no column for the lines, which a quote must have. */
 const { import: _import, ...routes } = TableViewRoutes.All;
 
+/** A route that reads the status of the quotes, once the lapsed ones expired. */
+function afterExpiry(route: DataControllerCallback): DataControllerCallback {
+  return {
+    ...route,
+    func: async function (
+      this: unknown,
+      ctx: RequestContext,
+      ...rest: [params?: unknown, ...args: unknown[]]
+    ) {
+      await expireLapsedQuotes(await resolveRequestTenantId(ctx));
+      const answer: unknown = await route.func.call(this, ctx, ...rest);
+      return answer;
+    },
+  };
+}
+
 /**
  * The data API of the quotes. Not exported on purpose: emitting a .d.ts for
  * this class would require naming types from the nested
@@ -91,6 +114,15 @@ class quoteDataAPI extends DataController(
   Quote,
   {
     ...routes,
+    list: afterExpiry(routes.list),
+    countBatch: {
+      ...routes.countBatch,
+      callback: afterExpiry(routes.countBatch.callback),
+    },
+    summary: {
+      ...routes.summary,
+      callback: afterExpiry(routes.summary.callback),
+    },
     new: withBodyDefaults(TableViewRoutes.New, async (body, tenantId) => {
       if (isBlank(body.vatRate))
         body.vatRate = await defaultVatRate(
@@ -170,12 +202,17 @@ class quoteDataAPI extends DataController(
   @Access(AccessMode.ReadOnly)
   declare customerName: string;
 
+  /**
+   * The deal the quote answers, won once the customer signs. The write routes
+   * refuse another customer's (`assertDealOfCustomer`).
+   */
   @Listable()
   @Column({
     name: "$helio.sales.quotes.columns.deal",
     type: new DefaultDataTypes.RelationType({
       dataApiController: dealController,
       keyMapping: { label: "title", value: "_id" },
+      filterBy: { field: "customer", from: "customer" },
       placeholder: "$helio.sales.quotes.placeholders.deal",
       deselectable: true,
     }),

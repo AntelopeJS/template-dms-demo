@@ -130,6 +130,8 @@
           "impactLocked": "The quote can no longer be edited",
           "blockedTitle": "{number} has already been sent",
           "blockedDescription": "Only a draft can be sent. Duplicate it to send a new version.",
+          "noCustomerTitle": "{number} has no customer to receive it",
+          "noCustomerDescription": "The customer of this quote was deleted. Edit the quote and pick another one.",
           "success": "Quote sent to the customer"
         },
         "accept": {
@@ -156,6 +158,8 @@
           "notSent": "This quote is not awaiting a signature.",
           "noPortalLink": "A draft has no portal link yet: send it first.",
           "reasonTooLong": "The reason is a text of at most 200 characters.",
+          "dealOfOtherCustomer": "This deal belongs to another customer. Pick one of this customer's deals or leave the field empty.",
+          "customerDeleted": "The customer of this quote was deleted. Pick another one before you send it.",
           "businessVat": "A business customer pays 21% VAT: the 6% rate only covers a private home over 10 years old."
         },
         "quickAction": "New quote"

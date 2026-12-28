@@ -8,6 +8,7 @@ import { AuthUser } from "@antelopejs/interface-dms/auth";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import { overdueInvoicesBanner } from "../finance/banner";
+import { expireLapsedQuotes } from "../sales/expiry";
 import { activityFeed, offlineSitesBanner } from "./activity";
 import {
   installations,
@@ -59,7 +60,8 @@ export class HelioDashboardApi extends Controller("/api/helio/dashboard") {
   }
 
   @Get("kpi/conversion")
-  conversion() {
+  async conversion() {
+    await expireLapsedQuotes(this.tenantId);
     return conversionKpi(this.tenantId, this.period);
   }
 
@@ -127,7 +129,8 @@ export class HelioDashboardApi extends Controller("/api/helio/dashboard") {
   }
 
   @Get("shortcuts")
-  shortcuts() {
+  async shortcuts() {
+    await expireLapsedQuotes(this.tenantId);
     return shortcuts(this.tenantId);
   }
 }

@@ -23,6 +23,7 @@ import { readCompanyIdentity } from "../settings/company";
 import { DAY_MS } from "../shared/seed";
 import { type Quote, QuoteModel, type QuoteStatus } from "./database";
 import { renderQuoteDocument } from "./document";
+import { expireLapsedQuotes } from "./expiry";
 import { quoteAccepted, quoteSent } from "./lifecycle";
 import { documentLanguage } from "./document-texts";
 import { PORTAL_BASE_URL, QUOTE_ACTIONS_API } from "./links";
@@ -84,6 +85,7 @@ async function quoteIn(
   id: QueryValue,
   status: QuoteStatus,
 ): Promise<Quote> {
+  await expireLapsedQuotes(tenantId);
   const quote = await findQuote(tenantId, id);
   if (quote.status !== status) throw notInStatus(status);
   return quote;
@@ -134,8 +136,8 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
 
   /**
    * The "Send to customer" dialog, worded for the quote: who receives it,
-   * where, and what changes once it is sent. A quote that is no longer a draft
-   * gets a blocked dialog.
+   * where, and what changes once it is sent. A quote that is no longer a draft,
+   * or whose customer was deleted, gets a blocked dialog.
    */
   @Get("send-confirm")
   async sendConfirm(
@@ -156,13 +158,23 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
     const customer = await GetModel(CustomerModel, this.tenantId).get(
       quote.customer,
     );
+    if (!customer) {
+      return serializeConfirmDialog({
+        title: "$helio.sales.quotes.send.noCustomerTitle",
+        description: "$helio.sales.quotes.send.noCustomerDescription",
+        params: { number: quote.number },
+        icon: "i-ph-user-minus",
+        color: "warning",
+        blocked: true,
+      });
+    }
     return serializeConfirmDialog({
       title: "$helio.sales.quotes.send.title",
       description: "$helio.sales.quotes.send.description",
       params: {
         number: quote.number,
-        customer: customer?.name ?? "—",
-        email: customer?.email ?? "—",
+        customer: customer.name,
+        email: customer.email,
       },
       icon: "i-ph-paper-plane-tilt",
       color: "primary",
@@ -193,7 +205,8 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
    * A draft goes out: sent now, and valid for VALIDITY_DAYS more if its
    * validity ran out while it waited. The customer is then e-mailed the quote
    * and its portal link (Helio platform, mailing) without the route waiting for
-   * it; a failed e-mail is logged and the quote stays sent.
+   * it; a failed e-mail is logged and the quote stays sent. A quote whose
+   * customer was deleted would reach nobody: it stays a draft (409).
    */
   @Post("send")
   async send(
@@ -201,6 +214,8 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
     @AuthUserWithPermission(canEdit) _user: User,
   ): Promise<{ ok: true }> {
     const quote = await quoteIn(this.tenantId, id, "draft");
+    if (!(await GetModel(CustomerModel, this.tenantId).get(quote.customer)))
+      throw refuse(409, "$helio.sales.quotes.errors.customerDeleted");
     const now = new Date(helioNow());
     const validUntil =
       quote.validUntil && quote.validUntil > now

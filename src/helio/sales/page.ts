@@ -8,6 +8,7 @@ import { helioQuickActions } from "../shared/quick-actions";
 import { servePickerWith } from "../shared/table-access";
 import { quoteRowActions } from "./actions";
 import { syncQuoteCustomerNames } from "./customer-names";
+import { assertDealOfCustomer } from "./deal-rule";
 import { assertVatRate } from "./vat-rate";
 import { QUOTE_STATUSES, quoteController } from "./controller";
 import { loadQuoteNumbers } from "./numbering";
@@ -139,6 +140,7 @@ export class PageHelioQuotes extends PageController(
       new: async (ctx, { body }) => {
         const tenantId = getRequestTenantId(ctx);
         await assertVatRate(tenantId, body.customer, body.vatRate);
+        await assertDealOfCustomer(tenantId, body.customer, body.deal);
         await loadQuoteNumbers(tenantId);
         return () => syncQuoteCustomerNames(tenantId);
       },
@@ -146,6 +148,7 @@ export class PageHelioQuotes extends PageController(
         const tenantId = getRequestTenantId(ctx);
         const row = { ...current, ...body };
         await assertVatRate(tenantId, row.customer, row.vatRate);
+        await assertDealOfCustomer(tenantId, row.customer, row.deal);
         return () => syncQuoteCustomerNames(tenantId);
       },
     },

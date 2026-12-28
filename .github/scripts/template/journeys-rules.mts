@@ -197,6 +197,106 @@ async function checkReason(office: Member): Promise<void> {
   ]);
 }
 
+/** Midnight at the office, `days` from today, as SQL. */
+const officeDay = (days: number) =>
+  `(date_trunc('day', now() at time zone 'Europe/Brussels') + interval '${days} days') at time zone 'Europe/Brussels'`;
+
+/** A quote is signed until the end of its last day of validity, and expires after it. */
+async function checkQuoteExpiry(office: Member): Promise<void> {
+  const { context, tenant } = office;
+  const valid = async (from: string) => {
+    const quote = await rowOf(office, QUOTES, "status = 'sent'");
+    await execute(
+      context,
+      "psql moves the end of validity of a sent quote",
+      `update ${QUOTES} set "validUntil" = ${from} where _instance = ${literal(tenant)} and _id = ${literal(quote)}`,
+    );
+    return quote;
+  };
+  const lapsed = await valid(`${officeDay(0)} - interval '1 minute'`);
+  const listed = await read(office, `/api/helio/quotes/list?ids=${lapsed}`);
+  const refused = await post(
+    office,
+    `/api/helio/quote-actions/accept?id=${lapsed}`,
+    {},
+  );
+  const last = await valid(officeDay(0));
+  const signed = await post(
+    office,
+    `/api/helio/quote-actions/accept?id=${last}`,
+    {},
+  );
+  context.expect(refused.step, [
+    equal(
+      "a quote whose validity ended yesterday is listed as expired and cannot be signed",
+      [text(pick(listed.body, "results", 0, "status")), refused.status],
+      ["expired", 409],
+    ),
+    equal(
+      "a quote on its last day is signed",
+      [signed.status, await statusOf(office, QUOTES, last)],
+      [200, "accepted"],
+    ),
+  ]);
+}
+
+/** A draft whose customer was deleted since is not marked as sent: nobody would receive it. */
+async function checkOrphanQuote(office: Member): Promise<void> {
+  const { context, tenant } = office;
+  const quote = await rowOf(office, QUOTES, "status = 'draft'");
+  await execute(
+    context,
+    "psql leaves a draft without its customer",
+    `update ${QUOTES} set customer = 'deleted' where _instance = ${literal(tenant)} and _id = ${literal(quote)}`,
+  );
+  const dialog = await read(
+    office,
+    `/api/helio/quote-actions/send-confirm?id=${quote}`,
+  );
+  const sent = await post(
+    office,
+    `/api/helio/quote-actions/send?id=${quote}`,
+    {},
+  );
+  context.expect(sent.step, [
+    equal(
+      "a quote whose customer was deleted stays a draft",
+      [
+        pick(dialog.body, "blocked") ?? false,
+        sent.status,
+        await statusOf(office, QUOTES, quote),
+      ],
+      [true, 409, "draft"],
+    ),
+  ]);
+}
+
+/** Two invoices created at once with the same typed number: the first one keeps it. */
+async function checkInvoiceNumberRace(office: Member): Promise<void> {
+  const table = helioTable("helio_invoices");
+  const seeded = await rowOf(office, table, "status = 'draft'");
+  const { body } = await read(office, `/api/helio/invoices/get?id=${seeded}`);
+  const invoice = {
+    number: "TYPED-1",
+    customer: text(pick(body, "customer", "_id")),
+    status: "draft",
+    issuedAt: pick(body, "issuedAt") ?? null,
+    dueAt: pick(body, "dueAt") ?? null,
+    vatRate: pick(body, "vatRate") ?? null,
+    paymentMethod: "transfer",
+    amountExcl: pick(body, "amountExcl") ?? null,
+  };
+  const create = () => post(office, "/api/helio/invoices/new", invoice);
+  const created = await Promise.all([create(), create()]);
+  office.context.expect("two invoices take one number", [
+    equal(
+      "only one of two invoices created at once keeps the number both type",
+      created.map(({ status }) => status).sort((a, b) => a - b),
+      [200, 400],
+    ),
+  ]);
+}
+
 /** A product an import files straight under a family is listed in that family, as its figure counts it. */
 async function checkProductFamily(office: Member): Promise<void> {
   const { context, tenant } = office;
@@ -435,6 +535,9 @@ const memberRules: Journey = {
     const office = await newMember(context, backend, "office");
     await checkQuoteRace(office);
     await checkReason(office);
+    await checkQuoteExpiry(office);
+    await checkOrphanQuote(office);
+    await checkInvoiceNumberRace(office);
     await checkReminders(office);
     await checkProductFamily(office);
     await checkRefusedCreation(context, backend);
