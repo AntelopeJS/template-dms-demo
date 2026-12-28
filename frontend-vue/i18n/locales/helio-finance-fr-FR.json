@@ -145,7 +145,7 @@
         },
         "overdue": {
           "label": "En retard",
-          "detail": "{count} facture · la plus ancienne à {days} jours de retard | {count} factures · la plus ancienne à {days} jours de retard",
+          "detail": "{count} facture · la plus ancienne à {days} jour(s) de retard | {count} factures · la plus ancienne à {days} jour(s) de retard",
           "none": "Aucun retard"
         },
         "collected": {

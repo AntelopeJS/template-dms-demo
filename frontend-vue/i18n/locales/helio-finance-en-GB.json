@@ -145,7 +145,7 @@
         },
         "overdue": {
           "label": "Overdue",
-          "detail": "{count} invoice · oldest {days} days late | {count} invoices · oldest {days} days late",
+          "detail": "{count} invoice · oldest {days} day(s) late | {count} invoices · oldest {days} day(s) late",
           "none": "Nothing overdue"
         },
         "collected": {
