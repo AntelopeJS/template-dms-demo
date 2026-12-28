@@ -112,6 +112,22 @@ void describe("the company of an invoice document", () => {
   });
 });
 
+void describe("the addresses of an invoice document", () => {
+  void it("name the box, which else reads as a second house number", () => {
+    const address = {
+      ...settings.address,
+      streetName: "Rue X",
+      houseNumber: "1",
+      boxNumber: "3",
+    };
+    const html = print({
+      company: companyIdentity({ ...settings, address }),
+      customer: { name: "Alice Martin", kind: "residential", address },
+    });
+    assert.strictEqual(html.match(/Rue X 1 bte 3</g)?.length, 2);
+  });
+});
+
 void describe("the account of an invoice document", () => {
   void it("is the one of the settings alone", () => {
     const iban = "BE68 5390 0754 7034";

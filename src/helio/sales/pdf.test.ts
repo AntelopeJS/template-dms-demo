@@ -17,6 +17,14 @@ void describe("fitText", () => {
     assert.strictEqual(fitText("WWWWWWWW", room - 0.01, SIZE, FONT), "WWW…");
   });
 
+  void it("measures a text whose accents are characters of their own as it is drawn", () => {
+    const name = "Hélène Hélène";
+    assert.strictEqual(
+      fitText(name.normalize("NFD"), width(name), SIZE, FONT),
+      name,
+    );
+  });
+
   void it("leaves no space before the ellipsis and splits no character", () => {
     assert.strictEqual(fitText("WW  WWWW", width("WW  …"), SIZE, FONT), "WW…");
     assert.strictEqual(fitText("☀☀☀☀", width("☀☀…"), SIZE, FONT), "☀☀…");

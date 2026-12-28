@@ -94,6 +94,12 @@ void describe("the reminder of the overdue invoices", () => {
     assert.strictEqual(invoice.reminderCount, 1);
   });
 
+  void it("sums up nothing when no invoice was due one", async () => {
+    storeInvoice({ _id: "F-4", status: "sent", dueAt: daysAgo(-5) });
+    const { reminded, summary } = await remindOverdue.execute({}, run);
+    assert.deepStrictEqual([reminded, summary], [0, ""]);
+  });
+
   void it("counts the days since the last one on the calendar", async () => {
     mock.timers.enable({
       apis: ["Date"],

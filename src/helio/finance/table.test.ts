@@ -5,8 +5,11 @@ import { afterEach, describe, it, mock } from "node:test";
 import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import { GetMetadata } from "@antelopejs/interface-core";
 import { DataAPIMeta } from "@antelopejs/interface-data-api/metadata";
+import { GetModel } from "@antelopejs/interface-database-decorators";
 import { TableViewMeta } from "@antelopejs/interface-dms/base/table-view";
+import * as realtime from "@antelopejs/interface-dms/realtime";
 import { Customer, CustomerModel } from "../crm/database";
+import { type Activity, ActivityModel } from "../dashboard/database";
 import { HelioSettings, HelioSettingsModel } from "../settings/database";
 import { buildDefaultSettings } from "../settings/defaults";
 import { settingsId } from "../settings/types";
@@ -106,6 +109,27 @@ void describe("a new invoice", () => {
       success: true,
       data: body.number,
     });
+  });
+
+  void it("reaches the activity feed when it is created paid, as when it is paid later", async () => {
+    storeInvoices(
+      { number: "F-2026-0001", customer: "c1", status: "paid" },
+      { number: "F-2026-0002", customer: "c1", status: "sent" },
+    );
+    const logged: Activity[] = [];
+    storeRows(ActivityModel, logged);
+    mock.method(realtime, "PublishMessage", async () => undefined);
+    for (const { _id, status } of await GetModel(
+      InvoiceModel,
+      "default",
+    ).getAll()) {
+      const afterWrite = await add({ customer: "c1", status });
+      await afterWrite?.({ _id, status });
+    }
+    assert.deepStrictEqual(
+      logged.map(({ type, link }) => [type, link.includes("i1")]),
+      [["invoice_paid", true]],
+    );
   });
 
   void it("is refused to a business at the rate of a home renovation", async () => {
