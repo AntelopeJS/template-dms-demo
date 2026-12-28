@@ -108,7 +108,10 @@ function startCapture(line: string, delayMs: number, stopMs = 0): Capture {
 async function printedReady(capture: Capture): Promise<void> {
   const deadline = Date.now() + NO_EXIT_MS;
   while (!/^ready /m.test(capture.output())) {
-    assert.ok(Date.now() < deadline, `no ready line:\n${capture.output()}`);
+    assert.ok(
+      capture.child.exitCode === null && Date.now() < deadline,
+      `no ready line:\n${capture.output()}`,
+    );
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
@@ -129,7 +132,7 @@ async function exitCode(capture: Capture): Promise<number | null> {
 
 void describe("capture:start", () => {
   void it("prints ready only once the backend reported Helio's provisioning done", async () => {
-    const capture = startCapture(`[INFO] [helio] ${PROVISIONING_DONE}`, 5000);
+    const capture = startCapture(`[INFO] [helio] ${PROVISIONING_DONE}`, 2000);
     try {
       await printedReady(capture);
       const reported = await (await fetch(BACKEND_URL)).text();
@@ -162,7 +165,7 @@ void describe("capture:start", () => {
     const capture = startCapture(
       `[ERROR] [helio] ${PROVISIONING_INCOMPLETE}: marketing`,
       0,
-      3000,
+      1500,
     );
     assert.strictEqual(await exitCode(capture), 1, capture.output());
     await assert.rejects(
