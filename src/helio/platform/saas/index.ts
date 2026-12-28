@@ -8,7 +8,7 @@ import { linkAllWorkspaces, registerOwnerLink } from "./owner";
 import { readGrantablePermissions } from "./permissions";
 import { upkeepWorkspace } from "./upkeep";
 import { grantNewPermissions, writeCatalogue } from "./write-catalogue";
-import { writeWorkspace } from "./write-workspaces";
+import { grantMemberRoles, writeWorkspace } from "./write-workspaces";
 import { WORKSPACES } from "./workspaces";
 import { helioNow } from "../../shared/clock";
 
@@ -57,17 +57,19 @@ export async function provisionSaasShowcase(): Promise<void> {
 
 /**
  * The demo clock: moves the installer workspaces' dates on, writes the invoices
- * Helio SRL got since the last run, and adds to the plans the pages a Helio
- * domain registered since. A failure is logged, never thrown: the showcase must
- * not keep the DMS from serving.
+ * Helio SRL got since the last run, and adds to the plans and to the member
+ * roles the pages a Helio domain registered since. A failure is logged, never
+ * thrown: the showcase must not keep the DMS from serving.
  */
 async function upkeepShowcase(): Promise<void> {
   try {
-    await grantNewPermissions(await readGrantablePermissions());
+    const grantable = await readGrantablePermissions();
+    await grantNewPermissions(grantable);
     const now = new Date(helioNow());
     for (const workspace of WORKSPACES) await upkeepWorkspace(workspace, now);
     await writeDefaultBilling(now);
     await linkAllWorkspaces();
+    await grantMemberRoles(grantable);
   } catch (error) {
     Logging.Error(`${LOG_PREFIX} upkeep failed`, error);
   }
