@@ -13,6 +13,7 @@ import "./list-page";
 import { projectController } from "./project-controller";
 import {
   assertClosable,
+  assertEndAfterStart,
   assertNotInvoiced,
   assertPlanned,
   assertUniqueCode,
@@ -65,6 +66,21 @@ void describe("the dates and the closing of a project", () => {
     assert.throws(() => assertPlanned(null, day), { status: 400 });
     assert.throws(() => assertPlanned(day, null), { status: 400 });
     assert.doesNotThrow(() => assertPlanned(day, day));
+  });
+
+  void it("refuses an end the day before the start, on a server west of the office too", () => {
+    const { TZ } = process.env;
+    process.env.TZ = "America/New_York";
+    try {
+      const start = new Date("2026-10-20T00:00:00Z");
+      assert.throws(() => assertEndAfterStart(start, "2026-10-19"), {
+        status: 400,
+      });
+      assert.doesNotThrow(() => assertEndAfterStart(start, "2026-10-20"));
+    } finally {
+      if (TZ === undefined) delete process.env.TZ;
+      else process.env.TZ = TZ;
+    }
   });
 
   void it("closes a project under way or paused only", () => {

@@ -61,9 +61,26 @@ void describe("a new invoice", () => {
       customer: "c1",
       issuedAt: new Date("2026-06-01T10:00:00Z"),
       number: "F-2026-0042",
-      dueAt: new Date("2026-07-01T10:00:00Z"),
+      dueAt: new Date("2026-07-01T00:00:00Z"),
       vatRate: 0.21,
     });
+  });
+
+  void it("is due on a day of the office's calendar, across a clock change too", async () => {
+    storeInvoices();
+    const dueOf = async (issuedAt: string) => {
+      const body: Partial<Invoice> = { issuedAt: new Date(issuedAt) };
+      await add(body);
+      return body.dueAt?.toISOString();
+    };
+    assert.strictEqual(
+      await dueOf("2026-09-30T22:30:00Z"),
+      "2026-10-31T00:00:00.000Z",
+    );
+    assert.strictEqual(
+      await dueOf("2026-03-15T00:00:00Z"),
+      "2026-04-14T00:00:00.000Z",
+    );
   });
 
   void it("takes a number of its own when several are created at once", async () => {
