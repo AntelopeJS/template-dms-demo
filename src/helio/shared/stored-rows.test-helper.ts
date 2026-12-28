@@ -1,7 +1,13 @@
 import assert from "node:assert";
 import { mock } from "node:test";
-import { RegisterSchema } from "@antelopejs/interface-database-decorators";
-import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
+import {
+  GetModel,
+  RegisterSchema,
+} from "@antelopejs/interface-database-decorators";
+import {
+  DEFAULT_TENANT_ID,
+  TENANT_SCHEMA_NAME,
+} from "@antelopejs/interface-dms/constants";
 
 interface Row {
   _id: string;
@@ -28,8 +34,12 @@ interface StoredModel<T extends Row> {
 /**
  * Makes `model` answer from `rows` instead of a database, until
  * `mock.restoreAll()`. The rows are the store: a write changes them in place.
+ * A `pluck` of its table answers in the default workspace only.
  */
-export function storeRows<T extends Row>(model: StoredModel<T>, rows: T[]) {
+export function storeRows<T extends Row>(
+  model: StoredModel<T> & Parameters<typeof GetModel>[0],
+  rows: T[],
+) {
   void RegisterSchema(TENANT_SCHEMA_NAME);
   const { prototype } = model;
   const find = (id: string) => rows.find((row) => row._id === id);
@@ -50,6 +60,13 @@ export function storeRows<T extends Row>(model: StoredModel<T>, rows: T[]) {
   mock.method(prototype, "update", async (id: string, changes: Partial<T>) =>
     Object.assign(find(id) ?? {}, changes),
   );
+  const { table } = GetModel(model, DEFAULT_TENANT_ID);
+  mock.method(table, "pluck", (...fields: (keyof T)[]) => ({
+    run: async () =>
+      rows.map((row) =>
+        Object.fromEntries(fields.map((field) => [field, row[field]])),
+      ),
+  }));
 }
 
 /**
