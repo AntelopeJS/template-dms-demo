@@ -67,6 +67,19 @@ void describe("an invoice whose reference another one already had", () => {
 });
 
 void describe("a new invoice under another number pattern", () => {
+  void it("is still numbered by a pattern that ends with ten digits of its own", async () => {
+    storeInvoices({ number: "0001/BE0123456749" });
+    storeRows(HelioSettingsModel, [
+      Object.assign(new HelioSettings(), buildDefaultSettings("default"), {
+        _id: settingsId("default"),
+        invoiceNumberPattern: "{SEQ:4}/BE0123456749",
+      }),
+    ]);
+    const body: Partial<Invoice> = { customer: "c1" };
+    await add(body);
+    assert.strictEqual(body.number, "0002/BE0123456749");
+  });
+
   void it("is paid with a reference no other invoice has, once the pattern changed its letters", async () => {
     storeInvoices(
       { number: "F-2026-0001" },

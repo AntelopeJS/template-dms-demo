@@ -119,7 +119,8 @@
         "errors": {
           "alreadyIssued": "Une facture émise ne peut pas redevenir un brouillon : annulez-la plutôt.",
           "notFound": "Cette facture n'existe plus. Rechargez la liste pour voir les factures actuelles.",
-          "numberTaken": "Une autre facture porte déjà ce numéro."
+          "numberTaken": "Une autre facture porte déjà ce numéro.",
+          "referenceTaken": "Une autre facture se paie avec la communication structurée que donne ce numéro, faite de ses seuls chiffres. Changez un chiffre."
         }
       },
       "nav": {

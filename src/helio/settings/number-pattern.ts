@@ -3,6 +3,8 @@ import { localTime } from "../shared/office-time";
 const TOKEN = /\{([A-Z]+)(?::(\d+))?\}/g;
 const DEFAULT_WIDTH = 4;
 const MAX_WIDTH = 10;
+/** How many numbers in a row `nextNumber` passes over before it gives the next one anyway. */
+const MAX_SKIPPED = 100_000;
 
 type Part =
   | { kind: "text"; value: string }
@@ -71,13 +73,15 @@ const escapeRegExp = (text: string) =>
  * The sequence follows on from the highest one already used for the same date tokens, so
  * "F-{YYYY}-{SEQ:4}" starts again at F-2027-0001 on the first invoice of 2027.
  * A pattern that cannot number (see isNumberPattern) falls back to
- * `fallback`, so a document is never left without a number.
+ * `fallback`, so a document is never left without a number. A number `isFree`
+ * refuses is passed over.
  */
 export function nextNumber(
   pattern: string,
   date: Date,
   used: Iterable<string>,
   fallback: string,
+  isFree: (number: string) => boolean = () => true,
 ): string {
   const parts = parse(pattern) ?? parse(fallback);
   if (!parts) throw new Error(`Invalid numbering pattern ${fallback}`);
@@ -94,11 +98,17 @@ export function nextNumber(
     const match = matcher.exec(number ?? "");
     if (match) last = Math.max(last, Number(match[1]));
   }
-  return parts
-    .map((part) => {
-      if (part.kind === "text") return part.value;
-      if (part.kind === "date") return dateToken(part.token, date);
-      return String(last + 1).padStart(part.width, "0");
-    })
-    .join("");
+  const write = (sequence: number) =>
+    parts
+      .map((part) => {
+        if (part.kind === "text") return part.value;
+        if (part.kind === "date") return dateToken(part.token, date);
+        return String(sequence).padStart(part.width, "0");
+      })
+      .join("");
+  for (let skipped = 0; skipped < MAX_SKIPPED; skipped += 1) {
+    const number = write(last + 1 + skipped);
+    if (isFree(number)) return number;
+  }
+  return write(last + 1);
 }
