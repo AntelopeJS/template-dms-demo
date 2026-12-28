@@ -2,7 +2,7 @@ import { HTTPResult } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { defaultVatRate } from "../sales/vat-rate";
 import { currentSettings } from "../settings/current";
-import { DEFAULT_INVOICE_PATTERN } from "../settings/defaults";
+import { DEFAULT_INVOICE_PATTERN, pickerDay } from "../settings/defaults";
 import { nextNumber } from "../settings/number-pattern";
 import { isBlank } from "../shared/body-defaults";
 import { isText } from "../shared/json";
@@ -75,7 +75,7 @@ type InvoiceBody = Partial<
 
 /**
  * Fills in what the body of a new invoice leaves empty: the number, the due
- * date (the issue date plus the payment terms) and the VAT rate. The table's
+ * date (the issue day plus the payment terms) and the VAT rate. The table's
  * `new` guard runs it, for an invoice typed in as for each row of an imported
  * file.
  */
@@ -88,7 +88,7 @@ export async function fillInvoiceDefaults(
   trimNumber(body);
   body.number ||= await takeInvoiceNumber(tenantId, issuedAt);
   body.dueAt ||= new Date(
-    issuedAt.getTime() + settings.paymentTermsDays * DAY_MS,
+    pickerDay(issuedAt).getTime() + settings.paymentTermsDays * DAY_MS,
   );
   if (isBlank(body.vatRate))
     body.vatRate = await defaultVatRate(tenantId, body.customer, settings);

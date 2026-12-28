@@ -1,6 +1,8 @@
 /** The office's time zone: Liège is in Europe/Brussels, whatever zone the server runs in. */
 export const OFFICE_TIME_ZONE = "Europe/Brussels";
 
+const HOUR_MS = 60 * 60 * 1000;
+
 /** Wall-clock fields of an instant at the office. */
 export interface LocalTime {
   year: number;
@@ -86,6 +88,11 @@ export function startOfLocalMonth(ms: number, months = 0): number {
 export function addLocalTime(ms: number, delta: number): number {
   const moved = ms + delta;
   return moved + offsetAt(ms) - offsetAt(moved);
+}
+
+/** The instant the office's clock shows `hour` o'clock on the local day of `ms`, or on the day `days` after it. */
+export function atLocalHour(ms: number, hour: number, days = 0): number {
+  return addLocalTime(startOfLocalDay(ms, days), hour * HOUR_MS);
 }
 
 /** Whether the local day of `day` is over at `now`: a site ends, and a payment is due, on a day and not at an hour. */

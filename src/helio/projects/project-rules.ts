@@ -5,6 +5,7 @@ import { InvoiceModel } from "../finance/database";
 import { QuoteModel } from "../sales/database";
 import { nextNumber } from "../settings/number-pattern";
 import { helioNow } from "../shared/clock";
+import { localTime } from "../shared/office-time";
 import { isObject, isText, type JsonValue } from "../shared/json";
 import {
   type Project,
@@ -91,7 +92,7 @@ export function withoutCodeOnDuplicate(
 }
 
 /**
- * The calendar day of a date, as a sortable number (20261019): a project may
+ * The office's calendar day of a date, as a sortable number (20261019): a project may
  * start and end the same day, whatever hours the form and the seed store.
  */
 const dayOf = (value: Date | string | null | undefined): number | undefined => {
@@ -103,9 +104,7 @@ const dayOf = (value: Date | string | null | undefined): number | undefined => {
   }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return undefined;
-  return (
-    date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate()
-  );
+  return Number(localTime(date.getTime()).date.replace(/-/g, ""));
 };
 
 const normalizedCode = (code: string): string => code.trim().toLowerCase();

@@ -27,6 +27,7 @@ import {
 } from "./mails";
 import { MAIL_SOURCES } from "./send";
 import { helioNow } from "../../shared/clock";
+import { atLocalHour } from "../../shared/office-time";
 
 const WINDOW_DAYS = 45;
 const MINUTE_MS = 60 * 1000;
@@ -168,9 +169,8 @@ async function installationHistory(
   return projects.flatMap((project) => {
     const customer = customers.get(project.customer);
     const confirmedAt = new Date(
-      project.plannedStart.getTime() - CONFIRMATION_LEAD_DAYS * DAY_MS,
+      atLocalHour(project.plannedStart.getTime(), 14, -CONFIRMATION_LEAD_DAYS),
     );
-    confirmedAt.setHours(14, 0, 0, 0);
     if (
       !customer ||
       project.status === "on_hold" ||

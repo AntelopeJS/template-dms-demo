@@ -2,6 +2,7 @@ import { buildQuotes } from "../sales/fixtures";
 import { createRng, DAY_MS } from "../shared/seed";
 import { buildDeals, type CustomerSeed } from "./fixtures";
 import { helioNow } from "../shared/clock";
+import { atLocalHour } from "../shared/office-time";
 
 function earliestByCustomer(): Map<string, number> {
   const earliest = new Map<string, number>();
@@ -33,8 +34,7 @@ export function withFirstContact(customers: CustomerSeed[]): CustomerSeed[] {
     if (first === undefined) return customer;
     const latest = first - rng.int(10, 60) * DAY_MS;
     if (customer.createdAt.getTime() <= latest) return customer;
-    const createdAt = new Date(latest);
-    createdAt.setHours(rng.int(9, 17), 0, 0, 0);
+    const createdAt = new Date(atLocalHour(latest, rng.int(9, 17)));
     return { ...customer, createdAt };
   });
 }
