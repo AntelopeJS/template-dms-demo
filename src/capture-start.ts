@@ -29,11 +29,15 @@ const CLOCK_FILE = resolve(LOG_DIRECTORY, "capture-clock.js");
 /**
  * The backend and the frontend server run on the clock `HELIO_NOW` fixes: the backend so the stamps its modules
  * write are the same on every run, the frontend server so a server render hands the browser that instant as now
- * (the periods' bounds and the relative dates read it).
+ * (the periods' bounds and the relative dates read it). Node splits `NODE_OPTIONS` on the spaces outside of quotes,
+ * and reads a backslash inside them as an escape.
  */
 const clockEnvironment = {
   ...environment,
-  NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require ${CLOCK_FILE}`]
+  NODE_OPTIONS: [
+    process.env.NODE_OPTIONS,
+    `--require ${JSON.stringify(CLOCK_FILE)}`,
+  ]
     .filter(Boolean)
     .join(" "),
 };
@@ -127,7 +131,7 @@ async function answers(url: string): Promise<boolean> {
   }
 }
 
-for (const signal of ["SIGINT", "SIGTERM"] as const)
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
   process.on(signal, () => {
     void stop().then(() => process.exit(0));
   });

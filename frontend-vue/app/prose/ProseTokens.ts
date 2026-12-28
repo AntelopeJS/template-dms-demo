@@ -91,28 +91,26 @@ function renderInlineToken(token: Token, t: Translate): VNodeChild {
 
 function renderLink(token: Tokens.Link, t: Translate): VNodeChild {
   const children = renderInline(token.tokens, t);
-  const kind = proseLinkKind(token.href);
+  const href = decodeHTML(token.href);
+  const kind = proseLinkKind(href);
   const title = token.title ? decodeHTML(token.title) : undefined;
   if (!kind) return h("span", children);
   if (kind === "internal")
     return h(
       resolveComponent("DmsLink"),
-      { to: token.href, class: CLASSES.link, title },
+      { to: href, class: CLASSES.link, title },
       () => children,
     );
   const attributes = kind === "external" ? EXTERNAL_LINK_ATTRIBUTES : {};
-  return h(
-    "a",
-    { href: token.href, class: CLASSES.link, title, ...attributes },
-    children,
-  );
+  return h("a", { href, class: CLASSES.link, title, ...attributes }, children);
 }
 
 function renderImage(token: Tokens.Image, className: string): VNodeChild {
   const alt = decodeHTML(token.text);
-  if (!isSafeImageUrl(token.href)) return alt;
+  const src = decodeHTML(token.href);
+  if (!isSafeImageUrl(src)) return alt;
   return h("img", {
-    src: token.href,
+    src,
     alt,
     title: token.title ? decodeHTML(token.title) : undefined,
     loading: "lazy",

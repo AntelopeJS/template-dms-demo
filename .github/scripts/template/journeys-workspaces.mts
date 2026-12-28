@@ -25,9 +25,11 @@ import {
 } from "./project.mts";
 import {
   ACTIONS,
+  importFile,
   NEW_ROWS,
   PUBLIC_WRITES,
   RECORDS,
+  REFUSED_IMPORTS,
   TABLE_WRITES,
 } from "./walk-recipes.mts";
 import {
@@ -285,12 +287,12 @@ async function writeTable(walk: Walk, table: string): Promise<Answer[]> {
   await write("PUT", "archive", `?ids=${ELSEWHERE}`);
   await write("PUT", "restore", `?ids=${ELSEWHERE}`);
   await write("DELETE", "delete", `?id=${ELSEWHERE}`);
-  const file = text((await readExport(walk, table)).body);
-  if (isServed("import"))
-    await send(walk, "POST", `${table}/import`, {
-      raw: file.split("\n").slice(0, 2).join("\n"),
-    });
-  return answers.slice(0, accepted);
+  if (!isServed("import")) return answers.slice(0, accepted);
+  const path = `${table}/import`;
+  const exported = text((await readExport(walk, table)).body);
+  const raw = importFile(exported, row);
+  const imported = await send(walk, "POST", path, { raw });
+  return [...answers.slice(0, accepted), answerOf(path, imported)];
 }
 
 /** Runs every write that is no table route on a record only the other workspaces have, then on one of B. */
@@ -441,9 +443,12 @@ async function checkWrites(walk: Walk, tables: string[]): Promise<void> {
       [],
     ),
     equal(
-      "every write succeeds on B's own rows",
+      "every write succeeds on B's own rows, but the imports the DMS refuses",
       answers
-        .filter(isRefused)
+        .filter(
+          (answer) =>
+            isRefused(answer) !== REFUSED_IMPORTS.includes(answer.route),
+        )
         .map(({ route, status, body }) => `${status} ${route} ${body}`),
       [],
     ),

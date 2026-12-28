@@ -43,7 +43,8 @@ const FAKE_SERVER = `
   });
 `;
 
-const workspace = mkdtempSync(join(tmpdir(), "capture-start-"));
+/** Its name holds a space, as the folder of a checkout may. */
+const workspace = mkdtempSync(join(tmpdir(), "capture start-"));
 after(() => {
   rmSync(workspace, { recursive: true, force: true });
 });
@@ -136,6 +137,15 @@ void describe("capture:start", () => {
     } finally {
       await stopCapture(capture);
     }
+  });
+
+  void it("leaves no server behind when its terminal is closed", async () => {
+    const capture = startCapture(`[INFO] [helio] ${PROVISIONING_DONE}`, 0);
+    await printedReady(capture);
+    capture.child.kill("SIGHUP");
+    assert.strictEqual(await exitCode(capture), 0, capture.output());
+    for (const url of [BACKEND_URL, `http://127.0.0.1:${DASHBOARD_PORT}/`])
+      await assert.rejects(fetch(url), `${url} outlived capture:start`);
   });
 
   void it("stops with code 1, without ready, when the provisioning is incomplete", async () => {

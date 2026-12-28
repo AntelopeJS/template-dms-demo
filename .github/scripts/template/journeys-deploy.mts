@@ -171,9 +171,11 @@ const productionEnv: Journey = {
           [200, OWNER],
         ),
         equal(
-          "the log does not print the JWT secret",
-          logOf(server).includes(PRODUCTION.JWT_SECRET),
-          false,
+          "the log prints neither the JWT secret nor the setup token",
+          [PRODUCTION.JWT_SECRET, PRODUCTION.DMS_SETUP_TOKEN].filter((secret) =>
+            logOf(server).includes(secret),
+          ),
+          [],
         ),
       ]);
     } finally {

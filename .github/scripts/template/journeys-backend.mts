@@ -456,9 +456,12 @@ const restart: Journey = {
     context.expect(stopped.step, [
       interrupted(stopped),
       equal(
-        "the first start wrote Helio rows and tenants",
-        keys(before.value).length > 4,
-        true,
+        "the first start wrote rows in every table counted",
+        [
+          keys(before.value).length > 4,
+          keys(before.value).filter((table) => pick(before.value, table) === 0),
+        ],
+        [true, []],
       ),
     ]);
     await editStarterPlan(context);
