@@ -12,6 +12,7 @@ import {
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import { countCustomerDeals } from "./customer-deals";
+import { hasCustomerRecords } from "./customer-records";
 import { customersTableAction } from "./customers-page";
 import { CustomerModel } from "./database";
 import { CRM_API } from "./links";
@@ -25,8 +26,9 @@ export class HelioCrmRoutes extends Controller(CRM_API) {
   /**
    * The delete dialog of one customer: type its name to confirm. It refuses
    * outright while the customer is active (only an archived customer can go, in
-   * archive mode) or has deals still in play, as the delete guard does. Closed
-   * deals stay for the history, without their customer.
+   * archive mode), has deals still in play, or is named by an invoice, a quote
+   * or a project, as the delete guard does. Closed deals stay for the history,
+   * without their customer.
    */
   @Get("customers/:id/delete-confirm")
   async deleteConfirm(
@@ -60,6 +62,16 @@ export class HelioCrmRoutes extends Controller(CRM_API) {
         description: "$helio.crm.customers.deleteConfirm.blockedDescription",
         params: { name: customer.name, count: deals.open },
         icon: "i-ph-lock-simple",
+        color: "warning",
+        blocked: true,
+      });
+    }
+    if (await hasCustomerRecords(this.tenantId, [customerId])) {
+      return serializeConfirmDialog({
+        title: "$helio.crm.customers.deleteConfirm.recordsTitle",
+        description: "$helio.crm.customers.deleteConfirm.recordsDescription",
+        params: { name: customer.name },
+        icon: "i-ph-files",
         color: "warning",
         blocked: true,
       });
