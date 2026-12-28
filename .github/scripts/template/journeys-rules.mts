@@ -313,6 +313,43 @@ async function checkSuspended(office: Member): Promise<void> {
   ]);
 }
 
+/** The routes only a form field reads, which no table of their own gives a permission. */
+const PICKERS = [
+  "catalog/products-on-sale",
+  "product-families",
+  "crm/sales-reps",
+  "ticket-assignees",
+];
+
+/** The owner of a workspace, who is no platform owner, picks from every form; a member picks only from the forms they reach. */
+async function checkPickers(context: JourneyContext, api: Api): Promise<void> {
+  const member = await newMember(context, api, "picker");
+  const statuses = async () => {
+    const answered: number[] = [];
+    for (const picker of PICKERS)
+      answered.push((await read(member, `/api/helio/${picker}/select`)).status);
+    return answered;
+  };
+  const owner = await statuses();
+  await restrict(
+    member,
+    "id in ('helio', 'helio.sales') or id like 'helio.sales.catalog%'",
+  );
+  const cataloguer = await statuses();
+  context.expect("the forms list what they pick from", [
+    equal(
+      "a workspace owner reads the options of every form field",
+      owner,
+      PICKERS.map(() => 200),
+    ),
+    equal(
+      "a member who reaches the catalog alone reads the options of its forms alone",
+      cataloguer,
+      [403, 200, 403, 403],
+    ),
+  ]);
+}
+
 const memberRules: Journey = {
   title:
     "a member reads and writes what their role covers, whichever route answers it: a project's page tells of its customer, its quote and its invoices only what the member may list in their tables",
@@ -330,6 +367,7 @@ const memberRules: Journey = {
     );
     await createOwner(context, backend);
     await checkProjectAccess(context, backend);
+    await checkPickers(context, backend);
     const office = await newMember(context, backend, "office");
     await checkQuoteRace(office);
     await checkReason(office);
