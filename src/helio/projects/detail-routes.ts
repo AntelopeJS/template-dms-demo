@@ -145,11 +145,9 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
 
   @Get(":id/banner")
   async banner(
-    @Context() ctx: RequestContext,
-    @AuthUserWithPermission(PageHelioProject) user: User,
+    @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    await callerAccess(ctx, user);
     return projectBanner({ project: await loadProject(this.tenantId, id) });
   }
 
@@ -183,11 +181,9 @@ export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
 
   @Get(":id/progress")
   async progress(
-    @Context() ctx: RequestContext,
-    @AuthUserWithPermission(PageHelioProject) user: User,
+    @AuthUserWithPermission(PageHelioProject) _user: User,
     @Parameter("id", "param") id: string,
   ) {
-    await callerAccess(ctx, user);
     await loadProject(this.tenantId, id);
     return taskMeter({ tasks: await loadTasks(this.tenantId, id) });
   }
