@@ -14,6 +14,7 @@ import { helioQuickActions } from "../shared/quick-actions";
 import { CUSTOMER_KINDS, customerController } from "./customer-controller";
 import { countCustomerDeals } from "./customer-deals";
 import { syncCustomerNames } from "./customer-names";
+import { hasCustomerRecords } from "./customer-records";
 import { CustomerModel } from "./database";
 import { isValidVatNumber } from "./vat-number";
 import {
@@ -77,9 +78,9 @@ export class PageHelioCustomers extends PageController(
    * - Only archived customers can be deleted (archive mode): the rule keeps the
    *   action off the active ones, on the selection bar too, and the dialog,
    *   worded by the server, asks to type the customer's name. The delete guard
-   *   also refuses an active customer, or one with deals still in play: the
-   *   dialog says so, and a bare API call is refused the same way instead of
-   *   deleting nothing.
+   *   also refuses an active customer, one with deals still in play, or one an
+   *   invoice, a quote or a project names: the dialog says so, and a bare API
+   *   call is refused the same way instead of deleting nothing.
    * - The quick view is a right drawer showing the customer's own table form,
    *   read-only, for the row clicked or the one `?record=<id>` names.
    * - The invoices action opens every status of the customer's invoices,
@@ -258,6 +259,11 @@ export class PageHelioCustomers extends PageController(
         if (open > 0) {
           throw new HTTPResult(409, {
             message: "$helio.crm.customers.errors.openDeals",
+          });
+        }
+        if (await hasCustomerRecords(tenantId, ids)) {
+          throw new HTTPResult(409, {
+            message: "$helio.crm.customers.errors.hasRecords",
           });
         }
       },
