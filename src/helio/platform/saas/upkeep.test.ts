@@ -1,3 +1,4 @@
+import { FIXED_NOW } from "../../shared/fixed-clock.test-helper";
 import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
 import {
@@ -60,6 +61,14 @@ void describe("the invoices of an installer workspace", () => {
     const active = storeWorkspace(workspace, "active");
     await upkeepWorkspace(workspace, march);
     assert.notStrictEqual(active.length, 0);
+  });
+
+  void it("start with its creation when the clock is fixed", async () => {
+    const workspace = seeded("active");
+    const invoices = storeWorkspace(workspace, "active");
+    await upkeepWorkspace(workspace, FIXED_NOW);
+    assert.strictEqual(invoices.length, 6);
+    assert.deepStrictEqual(invoices[0]?.issuedAt, CREATED_AT);
   });
 
   void it("are to be paid by a retry still to come", async () => {

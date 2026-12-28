@@ -5,7 +5,7 @@ import { Customer, CustomerModel } from "../../crm/database";
 import { Invoice, InvoiceModel } from "../../finance/database";
 import { ProjectModel } from "../../projects/database";
 import { QuoteModel } from "../../sales/database";
-import { TicketModel } from "../../service/database";
+import { Ticket, TicketModel } from "../../service/database";
 import { HelioSettingsModel } from "../../settings/database";
 import { helioNow } from "../../shared/clock";
 import { DAY_MS } from "../../shared/seed";
@@ -52,5 +52,61 @@ void describe("the imported mail history", () => {
       new Date(+unpaid.dueAt + 7 * DAY_MS),
     );
     assert.strictEqual(paid.reminderCount, undefined);
+  });
+
+  void it("holds no notice of a monitoring alert, and no mail still to be sent", async () => {
+    const minutesAgo = (minutes: number) =>
+      new Date(helioNow() - minutes * 60 * 1000);
+    const ticketOf = (_id: string, channel: Ticket["channel"]) =>
+      Object.assign(new Ticket(), {
+        _id,
+        number: _id,
+        customer: "c1",
+        channel,
+        createdAt: minutesAgo(3000),
+        resolvedAt: minutesAgo(200),
+      });
+    const invoiceOf = (_id: string, minutes: number) =>
+      Object.assign(new Invoice(), {
+        _id,
+        number: _id,
+        customer: "c1",
+        status: "sent" as const,
+        issuedAt: minutesAgo(minutes),
+        dueAt: new Date(helioNow() + 30 * DAY_MS),
+        total: 12_100,
+        amountDue: 12_100,
+      });
+    const customer = { _id: "c1", name: "Marie", email: "marie@example.com" };
+    storeRows(CustomerModel, [Object.assign(new Customer(), customer)]);
+    storeRows(InvoiceModel, [invoiceOf("F-1", 120), invoiceOf("F-2", 30)]);
+    storeRows(TicketModel, [
+      ticketOf("alert", "monitoring_alert"),
+      ticketOf("call", "phone"),
+    ]);
+    for (const model of [QuoteModel, ProjectModel])
+      mock.method(model.prototype, "getAll", async () => []);
+    storeRows(TeamMemberModel, []);
+    storeRows(HelioSettingsModel, []);
+    mock.method(mailing, "DeclareTemplateCategory", async () => undefined);
+    mock.method(mailing, "DeclareTemplate", async () => ({ outcome: "kept" }));
+    const imported: string[] = [];
+    mock.method(
+      mailing,
+      "ImportSends",
+      async ({ sends }: Parameters<typeof mailing.ImportSends>[0]) => {
+        imported.push(...sends.map(({ importId }) => importId));
+        return {};
+      },
+    );
+    mock.method(mailing, "RecordEmailEvent", async () => true);
+
+    await provisionHelioMailing();
+
+    assert.deepStrictEqual(imported, [
+      "helio:ticket-received:call",
+      "helio:ticket-resolved:call",
+      "helio:invoice-issued:F-1",
+    ]);
   });
 });
