@@ -146,7 +146,8 @@ class productDataAPI extends DataController(
    * The family is the parent of the product's range, read in the database
    * from helio_product_categories: the views and the quick filter narrow on
    * the families instead of every range, without a stored copy that could
-   * drift when a range moves. It answers the family's row name (`rowId`), the
+   * drift when a range moves. A product filed straight under a family belongs
+   * to it, as `stats.ts` counts it. It answers the family's row name (`rowId`), the
    * same in every workspace, which `PRODUCT_FAMILIES` lists. Hidden by default:
    * the list route answers it whenever the Columns menu shows it
    * (Query.ListPage, interface-data-api#43).
@@ -159,8 +160,9 @@ class productDataAPI extends DataController(
         .table(CATEGORIES_TABLE)
         .get(row.key("category").cast<string>())
         .key("parent")
-        .do((parent) =>
-          parent.cast<string>().split(ROW_ID_SEPARATOR).index(-1),
+        .default(row.key("category"))
+        .do((family) =>
+          family.cast<string>().split(ROW_ID_SEPARATOR).index(-1),
         ),
     { default: null },
   )
