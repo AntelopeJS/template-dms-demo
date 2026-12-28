@@ -29,7 +29,9 @@ const CLOSABLE_STATUSES: ReadonlySet<string> = new Set([
  * it could be too long.
  */
 async function nextProjectCode(tenantId: string): Promise<string> {
-  const projects = await GetModel(ProjectModel, tenantId).getAll();
+  const projects = await GetModel(ProjectModel, tenantId)
+    .table.pluck("code")
+    .run();
   const codes = projects
     .map((project) => project.code)
     .filter((code) => code.length < CODE_MAX_LENGTH);
@@ -114,7 +116,9 @@ export async function assertUniqueCode(
       field: "code",
     });
   }
-  const projects = await GetModel(ProjectModel, tenantId).getAll();
+  const projects = await GetModel(ProjectModel, tenantId)
+    .table.pluck("_id", "code")
+    .run();
   const isTaken = projects.some(
     (project) =>
       project._id !== ownId &&
