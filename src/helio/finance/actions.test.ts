@@ -2,16 +2,16 @@ import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import * as realtime from "@antelopejs/interface-dms/realtime";
-import { CustomerModel } from "../crm/database";
-import { ActivityModel } from "../dashboard/database";
+import { Customer, CustomerModel } from "../crm/database";
+import { type Activity, ActivityModel } from "../dashboard/database";
 import { storeRows, storeTransitions } from "../shared/stored-rows.test-helper";
 import { cancelInvoices, markInvoicesPaid, remindInvoices } from "./actions";
 import { Invoice, InvoiceModel } from "./database";
 
 const TENANT = "default";
 
-/** Stores one overdue invoice, "i1", and answers it. */
-function storeOverdue(): Invoice {
+/** Stores one overdue invoice, "i1", then `others` made from it, and answers "i1". */
+function storeOverdue(...others: Partial<Invoice>[]): Invoice {
   const invoice = Object.assign(new Invoice(), {
     _id: "i1",
     number: "F-2026-0001",
@@ -20,10 +20,15 @@ function storeOverdue(): Invoice {
     dueAt: new Date("2026-01-01T12:00:00Z"),
     amountDue: 12_100,
   } as const);
-  const rows = [invoice];
+  const copy = (row: Invoice, changes?: Partial<Invoice>) =>
+    Object.assign(new Invoice(), row, changes);
+  const rows = [invoice, ...others.map((other) => copy(invoice, other))];
   storeRows(InvoiceModel, rows);
-  mock.method(InvoiceModel.prototype, "get", async () =>
-    Object.assign(new Invoice(), invoice),
+  mock.method(
+    InvoiceModel.prototype,
+    "getBy",
+    async (_index: "_id", ...ids: string[]) =>
+      rows.filter(({ _id }) => ids.includes(_id)).map((row) => copy(row)),
   );
   storeTransitions(GetModel(InvoiceModel, TENANT).table, rows);
   storeRows(CustomerModel, []);
@@ -36,6 +41,25 @@ const countDone = (results: PromiseSettledResult<number>[]) =>
   results.filter(({ status }) => status === "fulfilled").length;
 
 afterEach(() => mock.reset());
+
+void it("logs payments in the order named, each with its own customer", async () => {
+  storeOverdue(
+    { _id: "i2", number: "F-2026-0002", customer: "c2" },
+    { _id: "i3", number: "F-2026-0003", customer: "deleted" },
+  );
+  storeRows(CustomerModel, [
+    Object.assign(new Customer(), { _id: "c1", name: "Dupont" }),
+    Object.assign(new Customer(), { _id: "c2", name: "Martin" }),
+  ]);
+  const logged: Activity[] = [];
+  storeRows(ActivityModel, logged);
+  const ids = ["i3", "i2", "unknown", "", "i1", "i2"];
+  await markInvoicesPaid(TENANT, ids, { paymentMethod: "card" });
+  assert.deepStrictEqual(
+    logged.map(({ subject }) => subject),
+    ["F-2026-0003", "F-2026-0002 · Martin", "F-2026-0001 · Dupont"],
+  );
+});
 
 void describe("two actions on one invoice at once", () => {
   void it("pay or cancel it, never both", async () => {
