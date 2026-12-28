@@ -11,6 +11,8 @@ import {
 } from "@antelopejs/interface-dms/constants";
 import { User, UserModel } from "@antelopejs/interface-dms/auth/db";
 import {
+  Role,
+  RoleModel,
   Tenant,
   TenantMemberModel,
   TenantModel,
@@ -105,6 +107,47 @@ void describe("a new boot of the showcase", () => {
       owned,
       WORKSPACES.map(({ id }) => id),
     );
+  });
+
+  void it("gives the pages registered since to the member roles no owner edited", async () => {
+    void RegisterSchema(CORE_SCHEMA_NAME);
+    storeRows(TenantModel, []);
+    storeRows(PlanModel, []);
+    const node = (id: string, children = {}) => ({ data: { id }, children });
+    mock.method(permissions, "GetPermissions", async () => ({
+      helio: node("helio", { fleet: node("helio.fleet") }),
+    }));
+    const createdAt = new Date(2026, 0, 15);
+    const [first, ...others] = WORKSPACES.map(({ id }) =>
+      Object.assign(new Role(), {
+        _id: `${id}:member`,
+        permissions: ["helio"],
+        createdAt,
+        updatedAt: createdAt,
+      }),
+    );
+    assert.ok(first);
+    first.updatedAt = new Date(2026, 1, 1);
+    for (const { id } of WORKSPACES)
+      mock.method(GetModel(RoleModel, id).table, "get", (_id: string) => {
+        const role = [first, ...others].find((each) => each._id === _id);
+        return {
+          run: async () => role,
+          update: (changes: Partial<Role>) => ({
+            run: async () => role && Object.assign(role, changes),
+          }),
+        };
+      });
+    mock.method(UserModel.prototype, "getOwners", async () => []);
+
+    await boot(() => others.every((role) => role.permissions.length > 1));
+
+    assert.deepStrictEqual(first.permissions, ["helio"]);
+    assert.notStrictEqual(others.length, 0);
+    for (const role of others) {
+      assert.deepStrictEqual(role.permissions, ["helio", "helio.fleet"]);
+      assert.deepStrictEqual(role.updatedAt, createdAt);
+    }
   });
 
   void it("writes the invoices Helio SRL got since it was installed", async () => {
