@@ -205,6 +205,26 @@ describe("HomeProse drawing", () => {
     );
   });
 
+  it("decodes the entities of an address, before it refuses a script", async () => {
+    await mount(
+      [
+        "[site](https://a.test/?a=1&amp;b=2) [orders](/orders?a=1&amp;b=2)",
+        "",
+        "Inline ![logo](/logo.png?a=1&amp;b=2)",
+        "",
+        "[click](javascript&colon;alert(1))",
+      ].join("\n"),
+    );
+
+    const addresses = [...host.querySelectorAll("article a")].map((link) =>
+      link.getAttribute("href"),
+    );
+    expect(addresses).toEqual(["https://a.test/?a=1&b=2", "/orders?a=1&b=2"]);
+    expect(host.querySelector("article img")?.getAttribute("src")).toBe(
+      "/logo.png?a=1&b=2",
+    );
+  });
+
   it("draws a heading nested in a list item as its text, without an anchor", async () => {
     await mount("- ## Nested");
 

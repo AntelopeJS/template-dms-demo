@@ -114,6 +114,8 @@ describe("link and image addresses", () => {
     expect(proseLinkKind("/orders")).toBe("internal");
     expect(proseLinkKind("#install")).toBe("anchor");
     expect(proseLinkKind("https://example.com")).toBe("external");
+    expect(proseLinkKind("//example.com")).toBe("external");
+    expect(proseLinkKind("/\\example.com")).toBe("external");
     expect(proseLinkKind("mailto:ada@example.com")).toBe("contact");
     expect(proseLinkKind("tel:+3212345678")).toBe("contact");
     expect(proseLinkKind("javascript:alert(1)")).toBeUndefined();
