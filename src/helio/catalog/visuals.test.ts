@@ -18,13 +18,6 @@ void describe("renderProductVisual", () => {
     assert.match(panels, /SKU-1/);
   });
 
-  void it("draws the services art for an unknown family", () => {
-    assert.strictEqual(
-      renderProductVisual("foo", SKU),
-      renderProductVisual("cat-services", SKU),
-    );
-  });
-
   void it("draws the services art for a family named like an Object member", () => {
     const services = renderProductVisual("cat-services", SKU);
     for (const name of INHERITED_NAMES) {

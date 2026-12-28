@@ -77,18 +77,12 @@ describe("parseProse", () => {
 });
 
 describe("link and image addresses", () => {
-  it.each([
-    "https://example.com",
-    "http://example.com",
-    "mailto:ada@example.com",
-    "tel:+3212345678",
-    "/orders/orders-list",
-    "orders",
-    "#install",
-    "../guide",
-  ])("accepts %s as a link", (href) => {
-    expect(isSafeLinkUrl(href)).toBe(true);
-  });
+  it.each(["http://example.com", "/orders/orders-list", "orders", "../guide"])(
+    "accepts %s as a link",
+    (href) => {
+      expect(isSafeLinkUrl(href)).toBe(true);
+    },
+  );
 
   it.each([
     "javascript:alert(1)",

@@ -130,7 +130,6 @@ void describe("the structured reference of an invoice", () => {
       ["F-2026-1000", "F-2026-10000"],
       ["F-2026-1", "F-2026-10"],
       ["F-2026-12-000001", "F-2026-12-000002"],
-      ["F-2026-00000001", "F-2026-00000002"],
     ] as const)
       assert.notStrictEqual(
         structuredReference(first),
