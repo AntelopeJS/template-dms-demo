@@ -90,7 +90,8 @@ const SCHEME_PATTERN = /^([a-z][a-z\d+.-]*):/i;
 const SAFE_LINK_SCHEMES = new Set(["http", "https", "mailto", "tel"]);
 const SAFE_IMAGE_SCHEMES = new Set(["http", "https"]);
 const CONTACT_LINK_PATTERN = /^(?:mailto|tel):/i;
-const EXTERNAL_LINK_PATTERN = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
+/** A scheme, or `//` as a browser reads it: a backslash stands for a slash there. */
+const EXTERNAL_LINK_PATTERN = /^(?:[a-z][a-z\d+.-]*:|[\\/]{2})/i;
 const SPACE_CODE = 0x20;
 const DELETE_CODE = 0x7f;
 const LAST_C1_CODE = 0x9f;
