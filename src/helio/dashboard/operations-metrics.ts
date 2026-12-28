@@ -36,14 +36,17 @@ export async function installations(
   language: ReaderLanguage,
 ): Promise<ChartCardPayload> {
   const projects = scheduled(await GetModel(ProjectModel, tenantId).getAll());
-  const months = monthBuckets(period.range);
+  const months = monthBuckets(period.range).map((month) => ({
+    ...month,
+    label: monthLabel(month.from, language),
+  }));
   const series: ChartSeriesPayload[] = PROJECT_TYPES.map((type) => {
     const ofType = projects.filter((project) => project.type === type.value);
     return {
       name: type.label,
       color: type.textColor,
       data: months.map((month) => ({
-        x: monthLabel(month.from, language),
+        x: month.label,
         y: countIn(ofType, month),
       })),
     };
@@ -109,11 +112,12 @@ export async function ticketHeatmap(
     const key = `${weekday}:${Math.floor(hour / HOURS_PER_CELL)}`;
     grid.set(key, (grid.get(key) ?? 0) + 1);
   }
+  const days = WEEK.map((day) => ({ day, label: weekdayLabel(day, language) }));
   const cells = Array.from({ length: CELLS_PER_DAY }, (_, cell) => cell);
   const series = cells.reverse().map((cell) => ({
     name: String(cell * HOURS_PER_CELL),
-    data: WEEK.map((day) => ({
-      x: weekdayLabel(day, language),
+    data: days.map(({ day, label }) => ({
+      x: label,
       y: grid.get(`${day}:${cell}`) ?? 0,
     })),
   }));
