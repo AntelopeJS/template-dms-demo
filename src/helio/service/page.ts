@@ -25,7 +25,7 @@ import {
   setTicketWriteAction,
 } from "./access";
 import { logTicketReopened, ticketClosed } from "./activity";
-import { ticketHolders } from "./assignees";
+import { ticketAssigneeController, ticketHolders } from "./assignees";
 import { ticketController } from "./controller";
 import { TicketModel } from "./database";
 import {
@@ -45,6 +45,7 @@ import {
   ticketViews,
 } from "./table-options";
 import { openWorkspace } from "../platform/workspace-data";
+import { servePickerWith } from "../shared/table-access";
 import { WorkspaceId } from "../shared/workspace";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
@@ -268,6 +269,8 @@ PageHelioService.table.navBadge({
     return { count: open.length, tone: fresh ? "warning" : "info" };
   },
 });
+
+servePickerWith(ticketAssigneeController, PageHelioService.table);
 
 QuickAction("helio-new-ticket", {
   category: helioQuickActions,

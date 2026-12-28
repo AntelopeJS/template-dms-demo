@@ -12,12 +12,16 @@ import {
   pageRoutePath,
 } from "@antelopejs/interface-dms/page";
 import { helioSalesCategory } from "../category";
-import { productCategoryController } from "./category-controller";
+import {
+  productCategoryController,
+  productFamilyController,
+} from "./category-controller";
 import { productController } from "./product-controller";
 import { categoryTableOptions } from "./category-table";
 import { ProductCategoryModel, ProductModel } from "./database";
 import { productTableOptions } from "./product-table";
 import { catalogStats } from "./stats";
+import { servePickerWith } from "../shared/table-access";
 import { WorkspaceId } from "../shared/workspace";
 
 const PAGE_SLUG = "/helio/sales/catalog";
@@ -74,3 +78,5 @@ export class PageHelioCatalog extends PageController(
     };
   }
 }
+
+servePickerWith(productFamilyController, PageHelioCatalog.categories);

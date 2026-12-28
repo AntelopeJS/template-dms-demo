@@ -19,6 +19,8 @@ import {
 import { afterDealEdit, afterDealNew } from "./deal-derived";
 import { CUSTOMER_QUICK_VIEW_URL } from "./links";
 import { PIPELINE_VIEWS } from "./pipeline-views";
+import { salesRepController } from "./sales-rep-controller";
+import { servePickerWith } from "../shared/table-access";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /**
@@ -215,3 +217,5 @@ export class PageHelioPipeline extends PageController(
     },
   });
 }
+
+servePickerWith(salesRepController, PageHelioPipeline.table);

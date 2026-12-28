@@ -5,7 +5,10 @@ import type {
 import { GetMetadata } from "@antelopejs/interface-core";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { User } from "@antelopejs/interface-dms/auth/db";
-import { TableViewMeta } from "@antelopejs/interface-dms/base/table-view";
+import {
+  type TableView,
+  TableViewMeta,
+} from "@antelopejs/interface-dms/base/table-view";
 import { RoleModel, TenantMemberModel } from "@antelopejs/interface-dms/db";
 import {
   GetEffectiveUserPermissions,
@@ -49,4 +52,17 @@ export function mayRun(
 ): Promise<boolean> {
   const meta = GetMetadata(controller, TableViewMeta);
   return HasAnyPermission(permissions, meta.actionPermissionIds(action));
+}
+
+/**
+ * Serves the read routes of a `picker` controller, one only a form field reads,
+ * to whoever may list `table` or open a page whose form picks from it. The DMS
+ * takes the permission of a data route from the tables over its controller, and
+ * answers 403 to everyone but a platform owner when there is none.
+ */
+export function servePickerWith(
+  picker: ControllerClass,
+  table: ReturnType<typeof TableView>,
+): void {
+  GetMetadata(picker, TableViewMeta).addComponentBuilder(table, "read");
 }
