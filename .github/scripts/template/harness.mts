@@ -129,15 +129,6 @@ export function has(label: string, text: string, pattern: RegExp): Check {
   };
 }
 
-/** `text` does not match `pattern`. */
-export function lacks(label: string, text: string, pattern: RegExp): Check {
-  return {
-    name: `${label} does not match ${pattern}`,
-    pass: !pattern.test(text),
-    detail: excerpt(text),
-  };
-}
-
 /** Two values are deeply equal once serialized. */
 export function equal(
   name: string,

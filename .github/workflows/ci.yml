@@ -36,6 +36,7 @@ jobs:
       extra-commands-shards: 12
       renovate-sync: false
       test-job: true
+      single-job: false
       affected-tests: true
       module-locks: true
       nightly: ${{ inputs.nightly == true }}

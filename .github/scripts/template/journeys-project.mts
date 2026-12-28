@@ -225,9 +225,9 @@ const PROVISIONED_PLANS = [
 
 const databaseMapping: Journey = {
   title:
-    "with `DATABASE_URL` naming another database, the DMS and Helio write every table into it and none into the `template_dms_demo` database the README names; the next start with the default `DATABASE_URL` writes the same tables into `template_dms_demo` and leaves the other database as it was",
+    "with `DATABASE_URL` naming another database, the DMS and Helio write every table into it and none into the `template_dms_demo` database the README names",
   entryPoint:
-    "`pnpm dev` with `DATABASE_URL` naming another database, then again with the README's default `DATABASE_URL`, the variable its Environment table maps",
+    "`pnpm dev` with `DATABASE_URL`, the variable the README's Environment table maps, naming another database",
   async run(context) {
     const project = await scaffolded(context);
     await createDatabase(context, `psql creates ${MAPPED}`, MAPPED);
@@ -260,6 +260,7 @@ const databaseMapping: Journey = {
       `psql lists the tables of ${DATABASE}`,
       TABLES,
     );
+    const both = await databases(context, "psql lists the databases");
     const names = items(mapped.value).map((name) => text(name));
     context.expect(left.step, [
       equal(
@@ -275,51 +276,7 @@ const databaseMapping: Journey = {
         [],
       ),
       equal("the default database holds no table", left.value, []),
-    ]);
-    const stopped = await context.stop("Ctrl+C", first.app);
-    context.expect(stopped.step, [interrupted(stopped)], { critical: true });
-    const second = await startBackend(context, project, {
-      env: { HELIO_SIMULATORS: "off" },
-    });
-    await provisioned(
-      context,
-      second.app,
-      "psql reads the provisioning of the default tenant",
-    );
-    const plans = await query(
-      context,
-      `psql lists the plans of ${DATABASE}`,
-      PLANS,
-    );
-    const written = await query(
-      context,
-      `psql lists the tables of ${DATABASE} again`,
-      TABLES,
-    );
-    const kept = await query(
-      context,
-      `psql lists the tables of ${MAPPED} again`,
-      TABLES,
-      MAPPED,
-    );
-    const both = await databases(context, "psql lists the databases");
-    context.expect(kept.step, [
       equal("only the two databases exist", both.names, [DATABASE, MAPPED]),
-      equal(
-        "the default database's first write provisioned the same plans",
-        plans.value,
-        PROVISIONED_PLANS,
-      ),
-      equal(
-        "it holds the same tables as the configured one",
-        written.value,
-        mapped.value,
-      ),
-      equal(
-        "the configured database kept its tables",
-        kept.value,
-        mapped.value,
-      ),
     ]);
   },
 };

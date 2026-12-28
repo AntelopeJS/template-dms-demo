@@ -24,31 +24,20 @@ const READ_IN_SOURCE = ["HELIO_NOW", "HELIO_SIMULATORS"];
 
 const lintRejects: Journey = {
   title:
-    "the scaffolded project's lint rejects a `debugger` statement and a type-aware violation (`typescript(no-unsafe-assignment)`), its typecheck a wrongly typed value and its format check an unformatted file, so the configs it inherits are live",
+    "the scaffolded project's lint rejects a `debugger` statement and a type-aware violation (`typescript(no-unsafe-assignment)`), its typecheck a wrongly typed value, its format check an unformatted file and its frontend suite a failing test, so the configs it inherits are live",
   entryPoint:
-    "`pnpm run lint` (twice), `pnpm run typecheck` and `pnpm run format:check` after adding `src/verify-broken.ts`",
+    "`pnpm run lint`, `pnpm run typecheck` and `pnpm run format:check` after adding `src/verify-broken.ts`, and `pnpm --dir frontend-vue test` after adding a failing test",
   withoutDatabase: true,
   async run(context) {
     const project = await scaffolded(context);
     const file = join(project, "src", "verify-broken.ts");
     context.edit(
-      "add a debugger statement",
+      "add a debugger statement and a type-aware lint violation",
       file,
-      "debugger;\nexport const broken = 1;\n",
+      'debugger;\nexport const parsed: string = JSON.parse("1");\n',
     );
     const lint = await context.command(
       "pnpm run lint",
-      "pnpm",
-      ["run", "lint"],
-      { cwd: project },
-    );
-    context.edit(
-      "replace it with a type-aware lint violation",
-      file,
-      'export const parsed: string = JSON.parse("1");\n',
-    );
-    const typeAwareLint = await context.command(
-      "pnpm run lint with a type-aware violation",
       "pnpm",
       ["run", "lint"],
       { cwd: project },
@@ -75,17 +64,23 @@ const lintRejects: Journey = {
       ["run", "format:check"],
       { cwd: project },
     );
-    context.expect(format.step, [
+    context.edit(
+      "add a failing frontend test",
+      join(project, "frontend-vue", "tests", "verify-broken.test.ts"),
+      "import { expect, test } from 'vitest'\n\ntest('verify-broken', () => {\n\texpect(1).toBe(2)\n})\n",
+    );
+    const suite = await context.command(
+      "pnpm --dir frontend-vue test with the failing test",
+      "pnpm",
+      ["--dir", "frontend-vue", "test"],
+      { cwd: project },
+    );
+    context.expect(suite.step, [
       equal("lint fails", lint.exitCode !== 0 && lint.exitCode !== null, true),
       has("and names the debugger rule", lint.stdout + lint.stderr, /debugger/),
-      equal(
-        "lint fails on a type-aware violation",
-        typeAwareLint.exitCode !== 0 && typeAwareLint.exitCode !== null,
-        true,
-      ),
       has(
         "and names the type-aware rule, so oxlint runs with type information",
-        typeAwareLint.stdout + typeAwareLint.stderr,
+        lint.stdout + lint.stderr,
         /no-unsafe-assignment/,
       ),
       equal(
@@ -107,6 +102,16 @@ const lintRejects: Journey = {
         "and names the file",
         format.stdout + format.stderr,
         /verify-broken\.ts/,
+      ),
+      equal(
+        "the frontend suite fails",
+        suite.exitCode !== 0 && suite.exitCode !== null,
+        true,
+      ),
+      has(
+        "and names the failing test",
+        suite.stdout + suite.stderr,
+        /verify-broken/,
       ),
     ]);
   },

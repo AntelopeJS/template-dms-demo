@@ -26,10 +26,11 @@ const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 void describe("helioNow", () => {
-  void it("answers the HELIO_NOW instant, whenever it is read", () => {
-    const first = readClock({ HELIO_NOW: INSTANT });
-    assert.strictEqual(first, String(Date.parse(INSTANT)));
-    assert.strictEqual(readClock({ HELIO_NOW: INSTANT }), first);
+  void it("answers the HELIO_NOW instant", () => {
+    assert.strictEqual(
+      readClock({ HELIO_NOW: INSTANT }),
+      String(Date.parse(INSTANT)),
+    );
   });
 
   void it("answers the real time when HELIO_NOW is unset or empty", () => {

@@ -1,11 +1,8 @@
-import { join } from "node:path";
-
 import {
   equal,
   exitIs,
   freePort,
   has,
-  lacks,
   refused,
   sleep,
   type HttpResult,
@@ -22,58 +19,6 @@ import {
 
 const DASHBOARD_ATTEMPTS = 240;
 const POLL_MS = 1000;
-
-const frontendChecks: Journey = {
-  title:
-    "the frontend module's own lint (locales and ESLint) and Vitest suite pass in the scaffolded project, and a failing test added to it fails the suite",
-  entryPoint:
-    "`pnpm --dir frontend-vue lint` and `pnpm --dir frontend-vue test`, as the README tells the user to run the frontend checks",
-  withoutDatabase: true,
-  async run(context) {
-    const project = await scaffolded(context);
-    const lint = await context.command(
-      "pnpm --dir frontend-vue lint",
-      "pnpm",
-      ["--dir", "frontend-vue", "lint"],
-      { cwd: project },
-    );
-    const test = await context.command(
-      "pnpm --dir frontend-vue test",
-      "pnpm",
-      ["--dir", "frontend-vue", "test"],
-      { cwd: project },
-    );
-    context.expect(test.step, [
-      exitIs(lint, 0),
-      exitIs(test, 0),
-      has("Vitest ran the test files", test.stdout, /Test Files\s+\d+ passed/),
-      lacks("no test failed", test.stdout, /failed/),
-    ]);
-    context.edit(
-      "add a failing test",
-      join(project, "frontend-vue", "tests", "verify-broken.test.ts"),
-      "import { expect, test } from 'vitest'\n\ntest('verify-broken', () => {\n\texpect(1).toBe(2)\n})\n",
-    );
-    const broken = await context.command(
-      "pnpm --dir frontend-vue test with the failing test",
-      "pnpm",
-      ["--dir", "frontend-vue", "test"],
-      { cwd: project },
-    );
-    context.expect(broken.step, [
-      equal(
-        "the suite fails",
-        broken.exitCode !== 0 && broken.exitCode !== null,
-        true,
-      ),
-      has(
-        "and names the failing test",
-        broken.stdout + broken.stderr,
-        /verify-broken/,
-      ),
-    ]);
-  },
-};
 
 const frontendVerify: Journey = {
   title:
@@ -161,7 +106,6 @@ const dashboardDev: Journey = {
 };
 
 export const frontendJourneys = {
-  "frontend-checks": frontendChecks,
   "frontend-verify": frontendVerify,
   "dashboard-dev": dashboardDev,
 };
