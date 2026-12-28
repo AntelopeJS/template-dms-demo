@@ -1,7 +1,13 @@
 import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
 import { storeRows } from "../shared/stored-rows.test-helper";
-import { CustomerModel, Deal, DealModel, type DealStage } from "./database";
+import {
+  Customer,
+  CustomerModel,
+  Deal,
+  DealModel,
+  type DealStage,
+} from "./database";
 import { afterDealNew } from "./deal-derived";
 
 const TENANT = "default";
@@ -66,5 +72,29 @@ void describe("a deal just created", () => {
         [0.1, 10_000],
       ],
     );
+  });
+
+  void it("derives its own fields and rewrites no older deal", async () => {
+    const older = dealOf("deal-1", "proposal", 0.6);
+    const before = Object.assign(new Deal(), older);
+    const deals = [older];
+    storeRows(DealModel, deals);
+    storeRows(CustomerModel, [
+      Object.assign(new Customer(), { _id: "cust-002", name: "Marie Martin" }),
+      Object.assign(new Customer(), { _id: "cust-001", name: "Dupont SA" }),
+    ]);
+    const created = dealOf("deal-2", "won", 0);
+    await create(deals, created);
+    const { customerName, probability, weightedAmount, isOpen } = created;
+    assert.deepStrictEqual(
+      { customerName, probability, weightedAmount, isOpen },
+      {
+        customerName: "Dupont SA",
+        probability: 1,
+        weightedAmount: 100_000,
+        isOpen: false,
+      },
+    );
+    assert.deepStrictEqual(older, before);
   });
 });
