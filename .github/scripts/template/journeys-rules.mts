@@ -197,6 +197,37 @@ async function checkReason(office: Member): Promise<void> {
   ]);
 }
 
+/** A product an import files straight under a family is listed in that family, as its figure counts it. */
+async function checkProductFamily(office: Member): Promise<void> {
+  const { context, tenant } = office;
+  const table = helioTable("helio_products");
+  const product = await rowOf(office, table, "category like '%cat-panels-%'");
+  const family = await rowOf(
+    office,
+    helioTable("helio_product_categories"),
+    "_id like '%cat-services'",
+  );
+  await execute(
+    context,
+    "psql files a product under the services family",
+    `update ${table} set category = ${literal(family)} where _instance = ${literal(tenant)} and _id = ${literal(product)}`,
+  );
+  const listed = await read(
+    office,
+    "/api/helio/products/list?limit=100&filter_family=is:cat-services",
+  );
+  const ids = items(pick(listed.body, "results")).map((row) =>
+    text(pick(row, "_id")),
+  );
+  context.expect(listed.step, [
+    equal(
+      "a product filed straight under a family is in that family's view",
+      ids.includes(product),
+      true,
+    ),
+  ]);
+}
+
 /** An invoice named three times by one request is reminded, and its customer mailed, once. */
 async function checkReminders(office: Member): Promise<void> {
   const table = helioTable("helio_invoices");
@@ -334,6 +365,7 @@ const memberRules: Journey = {
     await checkQuoteRace(office);
     await checkReason(office);
     await checkReminders(office);
+    await checkProductFamily(office);
     await checkRefusedCreation(context, backend);
     await checkProjectCodes(office);
     await checkSuspended(office);

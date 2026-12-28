@@ -6,13 +6,25 @@ import { QuoteModel } from "../sales/database";
 import { nextNumber } from "../settings/number-pattern";
 import { helioNow } from "../shared/clock";
 import { isObject, isText, type JsonValue } from "../shared/json";
-import { type Project, ProjectModel, ProjectTaskModel } from "./database";
+import {
+  type Project,
+  ProjectModel,
+  type ProjectStatus,
+  ProjectTaskModel,
+} from "./database";
 
 /** How a project code is written, as a pattern of `nextNumber`. */
 const CODE_PATTERN = "CH-{SEQ:4}";
 
 /** The longest code a project may carry. */
 export const CODE_MAX_LENGTH = 12;
+
+/** The statuses of a project without work under way on site: planned, booked or paused. */
+export const NOT_STARTED: ReadonlySet<ProjectStatus> = new Set([
+  "planned",
+  "scheduled",
+  "on_hold",
+]);
 
 /** The statuses a project can be closed from: work has started, and it is not done. */
 const CLOSABLE_STATUSES: ReadonlySet<string> = new Set([

@@ -33,6 +33,16 @@ void describe("a customer", () => {
     assert.doesNotThrow(() => add("BE0123456749"));
   });
 
+  void it("is saved with a short Romanian VAT number", () => {
+    assert.ok(PageHelioCustomers);
+    const { controllerGuards } = GetMetadata(customerController, TableViewMeta);
+    const add = (vatNumber: string) =>
+      controllerGuards?.new?.(request, { body: { vatNumber } });
+    assert.doesNotThrow(() => add("RO 1234567"));
+    assert.throws(() => add("RO1"), { status: 400 });
+    assert.throws(() => add("FR1234567"), { status: 400 });
+  });
+
   void it("leaves every picker of a new record once archived", () => {
     for (const controller of [
       dealController,

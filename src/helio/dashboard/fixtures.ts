@@ -1,6 +1,7 @@
 import { buildInvoices } from "../finance/fixtures";
 import { customerFacts, dealFacts } from "../projects/crm-facts";
 import { buildProjects } from "../projects/fixtures";
+import { NOT_STARTED } from "../projects/project-rules";
 import { buildQuotes } from "../sales/fixtures";
 import { buildTickets } from "../service/fixtures";
 import { teamIdsByRole } from "../shared/roster";
@@ -21,8 +22,6 @@ const WINDOW_DAYS = 30;
 const MAX_EVENTS = 150;
 const HOUR_MS = 60 * 60 * 1000;
 
-/** Statuses of the projects that have not started on site: planned, booked or paused. */
-const NOT_STARTED = new Set(["planned", "scheduled", "on_hold"]);
 const SALES = teamIdsByRole("sales");
 const OFFICE = teamIdsByRole("office");
 const TECHNICIANS = teamIdsByRole("technician");
