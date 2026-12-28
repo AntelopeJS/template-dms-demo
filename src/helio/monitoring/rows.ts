@@ -1,10 +1,10 @@
 import type { CellSubline } from "@antelopejs/interface-dms/base/table-view";
 import type { ComposedText } from "@antelopejs/interface-dms/base/types";
-import { sparkline } from "./charts";
+import { sparkline, sparklineBuckets } from "./charts";
 import { currentPowerKw, type FleetSite, lastSeenAt, round1 } from "./fleet";
 import type { Period } from "./period";
 import { startOfLocalDay } from "../shared/office-time";
-import { energyKwh } from "./solar";
+import { energyKwh, irradiance, sharedIrradiance } from "./solar";
 
 const FILTERABLE = ["inverterStatus", "city"] as const;
 
@@ -55,10 +55,20 @@ function statusDetail(site: FleetSite): CellSubline | null {
 }
 
 /** The row of one site: its live reading and what it produced over the period. */
-export function siteRow(site: FleetSite, period: Period, now: number): SiteRow {
+export function siteRow(
+  site: FleetSite,
+  period: Period,
+  now: number,
+  buckets = sparklineBuckets(period, now),
+  sunAt = irradiance,
+): SiteRow {
   const power = currentPowerKw(site, now);
-  const periodKwh = round1(energyKwh([site], period.from, period.to, now));
-  const todayKwh = round1(energyKwh([site], startOfLocalDay(now), now, now));
+  const periodKwh = round1(
+    energyKwh([site], period.from, period.to, now, sunAt),
+  );
+  const todayKwh = round1(
+    energyKwh([site], startOfLocalDay(now), now, now, sunAt),
+  );
   return {
     _id: site.id,
     name: site.name,
@@ -87,7 +97,7 @@ export function siteRow(site: FleetSite, period: Period, now: number): SiteRow {
     periodKwh,
     periodLabel: quantity("$helio.monitoring.units.kwhValue", periodKwh),
     periodTrend: periodKwh,
-    trend: sparkline(site, period, now),
+    trend: sparkline(site, buckets, now, sunAt),
     todayKwh,
     todayLabel: quantity("$helio.monitoring.units.kwhValue", todayKwh),
     lastSeenAt: new Date(lastSeenAt(site, now)).toISOString(),
@@ -116,8 +126,10 @@ export function siteRows(
   period: Period,
   now: number,
 ) {
+  const buckets = sparklineBuckets(period, now);
+  const sunAt = sharedIrradiance();
   const results = sites
     .filter((site) => matches(site, query))
-    .map((site) => siteRow(site, period, now));
+    .map((site) => siteRow(site, period, now, buckets, sunAt));
   return { results, total: results.length };
 }

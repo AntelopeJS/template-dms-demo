@@ -81,6 +81,19 @@ export function irradiance(ms: number): number {
   return sky * dayClearness(ms) * (0.55 + 0.45 * clouds(ms));
 }
 
+/** `irradiance` that computes each instant once, for the sites of one request. */
+export function sharedIrradiance(): typeof irradiance {
+  const known = new Map<number, number>();
+  return (ms) => {
+    let sun = known.get(ms);
+    if (sun === undefined) {
+      sun = irradiance(ms);
+      known.set(ms, sun);
+    }
+    return sun;
+  };
+}
+
 /** The orientation factor of a site, stable for its roster index. */
 export function orientationFactor(index: number): number {
   return 0.9 + 0.12 * hash01(index, 101);
@@ -145,6 +158,7 @@ export function energyKwh(
   from: number,
   to: number,
   now: number,
+  sunAt = irradiance,
 ): number {
   const end = Math.min(to, now);
   if (end <= from) return 0;
@@ -153,7 +167,7 @@ export function energyKwh(
   for (let at = from; at < end; at += step) {
     const slice = Math.min(step, end - at);
     const middle = at + slice / 2;
-    const sun = irradiance(middle);
+    const sun = sunAt(middle);
     if (sun === 0) continue;
     let kwp = 0;
     for (const site of sites) {

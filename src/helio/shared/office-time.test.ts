@@ -5,7 +5,12 @@ import {
   chartBuckets,
   readPeriod as readDashboardPeriod,
 } from "../dashboard/period";
-import { heatmapSeries, productionCard, sparkline } from "../monitoring/charts";
+import {
+  heatmapSeries,
+  productionCard,
+  sparkline,
+  sparklineBuckets,
+} from "../monitoring/charts";
 import type { FleetSite } from "../monitoring/fleet";
 
 const at = (iso: string) => Date.parse(iso);
@@ -65,8 +70,9 @@ void describe("the monitoring charts around a clock change", () => {
       from: at("2026-09-30T22:00:00Z"),
       to: at("2026-10-31T22:59:59.999Z"),
     };
+    const now = at("2026-11-15T15:00:00Z");
     assert.strictEqual(
-      sparkline(site, range, at("2026-11-15T15:00:00Z")).length,
+      sparkline(site, sparklineBuckets(range, now), now).length,
       31,
     );
   });
