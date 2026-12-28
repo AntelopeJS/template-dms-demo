@@ -120,15 +120,16 @@ export function deltaPercent(
   return Math.round(((current - previous) / previous) * 1000) / 10;
 }
 
-/** `count` equal slices of a range, for the sparklines. */
+/** `count` slices of a range, equal to the millisecond and without a gap, for the sparklines. */
 export function slices(
   range: TimeRange,
   count = SPARKLINE_POINTS,
 ): TimeRange[] {
   const width = (range.to - range.from) / count;
+  const start = (index: number) => Math.round(range.from + index * width);
   return Array.from({ length: count }, (_, index) => ({
-    from: range.from + index * width,
-    to: index === count - 1 ? range.to : range.from + (index + 1) * width - 1,
+    from: start(index),
+    to: index === count - 1 ? range.to : start(index + 1) - 1,
   }));
 }
 

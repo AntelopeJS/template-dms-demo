@@ -51,3 +51,22 @@ void describe("a comparison with a shorter month", () => {
     assert.strictEqual(top?.delta, card.delta);
   });
 });
+
+void describe("a winter morning compared with the day before", () => {
+  const hours = (day: string, from: string, to: string) => ({
+    from: Date.parse(`${day}T${from}:00Z`),
+    to: Date.parse(`${day}T${to}:00Z`),
+  });
+
+  void it("shows one change for a site, on the card and in the ranking", () => {
+    for (const until of ["08:00", "08:30", "09:00", "10:00", "12:00"]) {
+      const period = {
+        ...hours("2026-01-01", "00:00", until),
+        compare: hours("2025-12-31", "00:00", until),
+      };
+      const card = productionCard([site], period, period.to);
+      const [top] = topProducers([site], period, period.to).items;
+      assert.strictEqual(top?.delta, card.delta ?? null, `until ${until}`);
+    }
+  });
+});

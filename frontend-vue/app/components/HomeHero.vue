@@ -97,7 +97,7 @@ function linkProps(to: string): Record<string, string> {
         >
           {{ text(props.eyebrow) }}
         </p>
-        <h2
+        <h1
           v-if="props.title"
           :id="titleId"
           class="text-highlighted text-[2.25rem] leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[3.5rem]"
@@ -108,7 +108,7 @@ function linkProps(to: string): Record<string, string> {
             </span>
             <template v-else>{{ segment.text }}</template>
           </template>
-        </h2>
+        </h1>
         <p
           v-if="props.lead"
           class="text-muted mt-5 max-w-[60ch] text-lg leading-relaxed text-pretty sm:text-xl"

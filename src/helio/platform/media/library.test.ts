@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
+import type { MediaAssetDeclaration } from "@antelopejs/interface-dms-media";
 import * as mediaLibrary from "@antelopejs/interface-dms-media/content";
 import { provisionHelioMedia } from ".";
 import { renderDocument } from "./pdf-layout";
@@ -52,5 +53,31 @@ void describe("provisionHelioMedia", () => {
       name: "AbortError",
     });
     assert.strictEqual(written.length, 1);
+  });
+
+  void it("renders no file the library already keeps", async () => {
+    const declared: MediaAssetDeclaration[] = [];
+    mock.method(mediaLibrary, "EnsureMediaFolder", async () => ({
+      status: "kept",
+    }));
+    mock.method(
+      mediaLibrary,
+      "ImportMediaAsset",
+      async (asset: MediaAssetDeclaration) => {
+        declared.push(asset);
+        return { status: "kept" };
+      },
+    );
+    await provisionHelioMedia();
+    const rendered = declared.filter(({ mimetype }) =>
+      ["application/pdf", "image/png"].includes(mimetype),
+    );
+    assert.notStrictEqual(rendered.length, 0);
+    assert.deepStrictEqual(
+      rendered
+        .filter(({ source }) => !("load" in source))
+        .map(({ key }) => key),
+      [],
+    );
   });
 });

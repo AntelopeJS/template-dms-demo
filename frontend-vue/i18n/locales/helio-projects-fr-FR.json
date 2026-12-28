@@ -39,7 +39,7 @@
         "inProgress": "En cours",
         "inspection": "Contrôle",
         "done": "Terminé",
-        "onHold": "En attente"
+        "onHold": "En pause"
       },
       "taskStatuses": {
         "todo": "À faire",

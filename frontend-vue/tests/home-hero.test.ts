@@ -79,7 +79,7 @@ describe("HomeHero", () => {
     expect(section.querySelector("p")?.textContent?.trim()).toBe(
       "t:home.eyebrow",
     );
-    const title = section.querySelector("h2");
+    const title = section.querySelector("h1");
     assert(title);
     expect(section.getAttribute("aria-labelledby")).toBe(title.id);
     expect(title.querySelector(".text-primary")?.textContent?.trim()).toBe(

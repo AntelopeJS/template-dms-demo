@@ -28,4 +28,22 @@ void describe("logActivity", () => {
     );
     assert.strictEqual(new Set(logged.map((row) => row._id)).size, 2500);
   });
+
+  void it("stores an entry of its own after a restart on the same fixed clock", async () => {
+    const logged: Activity[] = [];
+    mock.method(realtime, "PublishMessage", async () => undefined);
+    mock.method(Date, "now", () => 1_781_514_000_000);
+    storeRows(ActivityModel, logged);
+    for (const subject of ["before", "after"]) {
+      delete require.cache[require.resolve("./log")];
+      const restarted = await import("./log");
+      await restarted.logActivity("default", {
+        type: "ticket_resolved",
+        actor: "member",
+        subject,
+        record: { kind: "ticket", id: "T-1" },
+      });
+    }
+    assert.strictEqual(new Set(logged.map((row) => row._id)).size, 2);
+  });
 });

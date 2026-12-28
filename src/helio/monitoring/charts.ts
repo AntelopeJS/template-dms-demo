@@ -218,12 +218,14 @@ export function topProducers(
     const value = round1(energyKwh([site], period.from, period.to, now, sunAt));
     const { compare } = period;
     const previous = compare
-      ? energyKwh(
-          [site],
-          compare.from,
-          compare.from + elapsed,
-          Math.min(compare.to, now),
-          sunAt,
+      ? round1(
+          energyKwh(
+            [site],
+            compare.from,
+            compare.from + elapsed,
+            Math.min(compare.to, now),
+            sunAt,
+          ),
         )
       : 0;
     return {
