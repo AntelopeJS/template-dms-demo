@@ -15,7 +15,7 @@ import {
 const STEP_TIMEOUT_MS = 30_000;
 const INSTANT = "2026-06-15T09:00:00Z";
 const WEBHOOK_SECRET = join(__dirname, "webhook-secret.js");
-const CLOCK = join(__dirname, "../../shared/clock.js");
+const GENERATED = ["ab".repeat(24), "cd".repeat(24)] as const;
 
 function inFreshProcess(script: string, env: Record<string, string>): string {
   const { HELIO_NOW: _unset, ...inherited } = process.env;
@@ -26,11 +26,14 @@ function inFreshProcess(script: string, env: Record<string, string>): string {
   }).trim();
 }
 
-function pinInFreshProcess(env: Record<string, string>): string {
+function pinInFreshProcess(
+  env: Record<string, string>,
+  stored: string = GENERATED[0],
+): string {
   return inFreshProcess(
     `const { pinSettingsRow } = require(${JSON.stringify(WEBHOOK_SECRET)});
 const row = {
-  run: async () => ({ webhookSecret: "old" }),
+  run: async () => ({ webhookSecret: ${JSON.stringify(stored)} }),
   update: ({ webhookSecret }) => ({ run: async () => { console.log(webhookSecret); return 1; } }),
 };
 pinSettingsRow(row);`,
@@ -126,10 +129,19 @@ void describe("pinSettingsRow", () => {
   });
 
   void it("writes exactly once, a 48 character hex secret, to a valid row", async () => {
-    const { row, written } = recordingRow({ webhookSecret: "old" });
+    const { row, written } = recordingRow({ webhookSecret: GENERATED[0] });
     await pinSettingsRow(row);
     assert.strictEqual(written.length, 1);
     assert.match(written[0] ?? "", /^[0-9a-f]{48}$/);
+  });
+
+  void it("keeps the module's random secret but for the characters the settings page shows", () => {
+    const [first, second] = GENERATED.map((stored) =>
+      pinInFreshProcess({ HELIO_NOW: INSTANT }, stored),
+    );
+    assert.strictEqual(first?.slice(0, -4), GENERATED[0].slice(0, -4));
+    assert.strictEqual(second?.slice(0, -4), GENERATED[1].slice(0, -4));
+    assert.strictEqual(first?.slice(-4), second?.slice(-4));
   });
 
   void it("rejects a missing row, a row without a string field and writes nothing", async () => {
@@ -140,18 +152,6 @@ void describe("pinSettingsRow", () => {
       });
       assert.deepStrictEqual(events, ["read"]);
     }
-  });
-
-  void it("writes the same secret in two processes under HELIO_NOW, derived from it", () => {
-    const first = pinInFreshProcess({ HELIO_NOW: INSTANT });
-    const second = pinInFreshProcess({ HELIO_NOW: INSTANT });
-    const derived = inFreshProcess(
-      `console.log(require(${JSON.stringify(CLOCK)}).helioSecret("mailing-webhook", 24))`,
-      { HELIO_NOW: INSTANT },
-    );
-    assert.match(first, /^[0-9a-f]{48}$/);
-    assert.strictEqual(first, second);
-    assert.strictEqual(first, derived);
   });
 
   void it("writes another secret under another HELIO_NOW", () => {

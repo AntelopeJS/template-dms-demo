@@ -8,6 +8,8 @@ import { isObject } from "../../shared/json";
 
 const MAILING_SETTINGS_TABLE = "mailing_settings";
 const WEBHOOK_SECRET_BYTES = 24;
+/** The characters of a secret the settings page shows. */
+const VISIBLE_TAIL = 4;
 
 /** Thrown when the Mailing module's settings are not where `pinWebhookSecret` expects them, so the secret would stay random. */
 export class WebhookSecretPinError extends Error {
@@ -56,8 +58,10 @@ export type StoredSettings = object | null | undefined;
 
 /**
  * Reads the settings row, requires a string `webhookSecret` in it, then writes
- * the derived secret once. It does not check the count the write answers
- * (a database may answer 0 when a restart writes the same value).
+ * it once with its visible tail derived. The rest stays random: `HELIO_NOW` is
+ * no secret, and this one lets its holder report mail events. It does not check
+ * the count the write answers (a database may answer 0 when a restart writes
+ * the same value).
  *
  * @param row The query on the Mailing settings row
  * @throws {WebhookSecretPinError} When the row or its string `webhookSecret` is missing; nothing is written then
@@ -67,18 +71,22 @@ export async function pinSettingsRow(row: SettingsRowQuery): Promise<void> {
   requireWebhookSecretRow(found);
   await row
     .update({
-      webhookSecret: helioSecret("mailing-webhook", WEBHOOK_SECRET_BYTES),
+      webhookSecret:
+        found.webhookSecret.slice(0, -VISIBLE_TAIL) +
+        helioSecret("mailing-webhook", WEBHOOK_SECRET_BYTES).slice(
+          -VISIBLE_TAIL,
+        ),
     })
     .run();
 }
 
 /**
- * Replaces the webhook secret the Mailing module generated for the default
- * workspace with one derived from `HELIO_NOW`, so the settings page shows the
- * same last characters on every run. The module has no interface to set it,
- * so this reads its settings row, which the module has created by then (the
- * category declaration saves it), and writes the field. Without `HELIO_NOW`
- * the module's random secret stays.
+ * Replaces the last characters of the webhook secret the Mailing module
+ * generated for the default workspace with ones derived from `HELIO_NOW`, so
+ * the settings page shows the same ones on every run. The module has no
+ * interface to set it, so this reads its settings row, which the module has
+ * created by then (the category declaration saves it), and writes the field.
+ * Without `HELIO_NOW` the module's random secret stays.
  *
  * @throws {WebhookSecretPinError} Under `HELIO_NOW`, when the schema, the row or its string `webhookSecret` is missing
  */

@@ -111,9 +111,10 @@ function redirectPage(url: string): string {
  * The routes of the project detail page, all scoped by the project `_id`
  * the page reads from its URL (`{{params.id}}`). Each answers 404 for an
  * unknown project, which the page's Guard turns into its "not found" state.
- * What a route shows of the customer, the quote and the invoices takes the
- * permission to list them in their own table: a route made of them refuses the
- * others (403), and a route that mixes them with the project leaves them out.
+ * What a route shows of the customer, the quote, the invoices and the lead
+ * technician's phone takes the permission to list them in their own table: a
+ * route made of them refuses the others (403), and a route that mixes them with
+ * the project leaves them out.
  */
 export class HelioProjectDetailApi extends Controller(PROJECT_DETAIL_API) {
   @WorkspaceId()

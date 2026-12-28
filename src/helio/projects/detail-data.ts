@@ -11,6 +11,7 @@ import { isBilled } from "../finance/kpis";
 import { quoteController } from "../sales/controller";
 import { QuoteModel } from "../sales/database";
 import type { Quote } from "../sales/database";
+import { teamController } from "../team/controller";
 import { TeamMemberModel } from "../team/database";
 import type { TeamMember } from "../team/database";
 import { ProjectModel, ProjectTaskModel } from "./database";
@@ -24,6 +25,7 @@ export interface ProjectAccess {
   customers: boolean;
   quotes: boolean;
   invoices: boolean;
+  team: boolean;
 }
 
 /**
@@ -54,12 +56,13 @@ export interface TaskCounts {
 export async function projectAccess(
   permissions: Set<string>,
 ): Promise<ProjectAccess> {
-  const [customers, quotes, invoices] = await Promise.all([
+  const [customers, quotes, invoices, team] = await Promise.all([
     mayRun(permissions, customerController, "list"),
     mayRun(permissions, quoteController, "list"),
     mayRun(permissions, invoiceController, "list"),
+    mayRun(permissions, teamController, "list"),
   ]);
-  return { customers, quotes, invoices };
+  return { customers, quotes, invoices, team };
 }
 
 export async function callerAccess(
