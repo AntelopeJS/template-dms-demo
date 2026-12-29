@@ -56,7 +56,7 @@ importers:
     devDependencies:
       '@antelopejs/agent-skills':
         specifier: ~0.13.0
-        version: 0.13.3
+        version: 0.13.4
       '@antelopejs/dms':
         specifier: ~0.34.0
         version: 0.34.0(@antelopejs/core@1.27.2(mocha@12.0.3))(typescript@6.0.3)
@@ -96,8 +96,8 @@ packages:
   2fa@0.1.2:
     resolution: {integrity: sha512-PbQttc6USc2TmZwOPE/zlNWTJTySLt50rWhUbZgPkZ5LAOLpgShT3yclbxwHPfHGUXEjfLrTo3Lunyx8onGnXw==}
 
-  '@antelopejs/agent-skills@0.13.3':
-    resolution: {integrity: sha512-Usu7rvE4oGrtXN84f1IISvrfuf24YflVwZgQjcRRgxRXxQs9TykN5OrHYAambQBpNzVgRE6NSFHPgVzFODOCUQ==}
+  '@antelopejs/agent-skills@0.13.4':
+    resolution: {integrity: sha512-JEnm9zPqtlFzIzBOWL0AAmV+TH9dBe37l0qsDILpawbz4FUHxavikT4JbPehxvOZjhmhoBpAGc5oa95zKS4rtA==}
     engines: {node: '>=24'}
     hasBin: true
 
@@ -1872,7 +1872,7 @@ snapshots:
       qr-image: 3.2.0
       thirty-two: 0.0.2
 
-  '@antelopejs/agent-skills@0.13.3': {}
+  '@antelopejs/agent-skills@0.13.4': {}
 
   '@antelopejs/core@1.27.2(mocha@12.0.3)':
     dependencies:
