@@ -1,13 +1,15 @@
 import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import type { DataControllerCallback } from "@antelopejs/interface-data-api";
+import { IsDuplicateKeyError } from "@antelopejs/interface-database";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { nextNumber } from "../settings/number-pattern";
 import { helioNow } from "../shared/clock";
 import { isObject, isText } from "../shared/json";
+import { rowId } from "../shared/row-id";
 import { fireTicketOpened } from "../platform/automation/events";
 import { mailTicketReceived } from "../platform/mailing/send";
 import { defaultHolderFor } from "./assignees";
-import { type Ticket, TicketModel } from "./database";
+import { RetiredTicketNumberModel, type Ticket, TicketModel } from "./database";
 import { notifyUrgentTicket } from "./notifications";
 import { resolveRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
@@ -18,18 +20,13 @@ const NUMBER_PATTERN = "T-{SEQ:1}";
 export const NUMBER_MAX_LENGTH = 12;
 
 /**
- * The next free number, after the highest one already used. Numbers follow
- * each other from T-1001, the oldest seeded ticket, so a new ticket from the
- * form or the simulator never needs its number guessed. A number of the full
- * length is left out of the count, as the one after it could be too long, and so
- * is a ticket an older import stored without one.
+ * The number after the highest one of `rows`. A number of the full length is
+ * left out of the count, as the one after it could be too long, and so is a
+ * ticket an older import stored without one.
  */
-export async function nextTicketNumber(tenantId: string): Promise<string> {
-  const tickets = await GetModel(TicketModel, tenantId)
-    .table.pluck("number")
-    .run();
-  const numbers = tickets
-    .map((ticket) => ticket.number)
+function numberAfter(rows: readonly Partial<Pick<Ticket, "number">>[]): string {
+  const numbers = rows
+    .map((row) => row.number)
     .filter(isText)
     .filter((number) => number.length < NUMBER_MAX_LENGTH);
   return nextNumber(
@@ -38,6 +35,48 @@ export async function nextTicketNumber(tenantId: string): Promise<string> {
     numbers,
     NUMBER_PATTERN,
   );
+}
+
+/**
+ * The next free number, after the highest one ever used, by a ticket deleted
+ * since or not. Numbers follow each other from T-1001, the oldest seeded
+ * ticket, so a new ticket from the form or the simulator never needs its number
+ * guessed.
+ */
+export async function nextTicketNumber(tenantId: string): Promise<string> {
+  const [tickets, retired] = await Promise.all([
+    GetModel(TicketModel, tenantId).table.pluck("number").run(),
+    GetModel(RetiredTicketNumberModel, tenantId).getAll(),
+  ]);
+  return numberAfter([...tickets, ...retired]);
+}
+
+/**
+ * Keeps the highest number of the workspace when a ticket among `ids` has it.
+ * Call it before deleting them: the customer was told that number, and another
+ * request must not answer to it.
+ */
+export async function retireHighestNumber(
+  tenantId: string,
+  ids: readonly string[],
+): Promise<void> {
+  const tickets = await GetModel(TicketModel, tenantId)
+    .table.pluck("_id", "number")
+    .run();
+  const next = numberAfter(tickets);
+  const highest = tickets.find(
+    (ticket) => isText(ticket.number) && numberAfter([ticket]) === next,
+  );
+  if (!highest || !ids.includes(highest._id)) return;
+  const { number } = highest;
+  try {
+    await GetModel(RetiredTicketNumberModel, tenantId).insert({
+      _id: rowId(tenantId, number),
+      number,
+    });
+  } catch (error) {
+    if (!IsDuplicateKeyError(error)) throw error;
+  }
 }
 
 const normalizedNumber = (number: string): string =>

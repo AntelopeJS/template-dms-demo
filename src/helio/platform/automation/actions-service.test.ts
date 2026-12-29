@@ -2,7 +2,11 @@ import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
 import * as realtime from "@antelopejs/interface-dms/realtime";
 import { Site, SiteModel } from "../../monitoring/database";
-import { type Ticket, TicketModel } from "../../service/database";
+import {
+  RetiredTicketNumberModel,
+  type Ticket,
+  TicketModel,
+} from "../../service/database";
 import { HelioSettings, HelioSettingsModel } from "../../settings/database";
 import { buildDefaultSettings } from "../../settings/defaults";
 import { storeRows } from "../../shared/stored-rows.test-helper";
@@ -39,6 +43,7 @@ function openDesk(): Ticket[] {
   storeRows(TeamMemberModel, []);
   storeRows(HelioSettingsModel, [settings]);
   storeRows(TicketModel, tickets);
+  storeRows(RetiredTicketNumberModel, []);
   return tickets;
 }
 

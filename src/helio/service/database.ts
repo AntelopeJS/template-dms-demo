@@ -8,6 +8,7 @@ import {
 import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 
 const TABLE_NAME = "helio_tickets";
+const RETIRED_TABLE_NAME = "helio_retired_ticket_numbers";
 
 export type TicketCategory =
   | "no_production"
@@ -41,3 +42,15 @@ export class Ticket extends Table {
 }
 
 export class TicketModel extends BasicDataModel(Ticket, TABLE_NAME) {}
+
+/** The number of a deleted ticket no later one had: kept, so the next ticket does not take it again. */
+@RegisterTable(RETIRED_TABLE_NAME, TENANT_SCHEMA_NAME)
+export class RetiredTicketNumber extends Table {
+  @Field("string") declare _id: string;
+  @Field("string") declare number: string;
+}
+
+export class RetiredTicketNumberModel extends BasicDataModel(
+  RetiredTicketNumber,
+  RETIRED_TABLE_NAME,
+) {}

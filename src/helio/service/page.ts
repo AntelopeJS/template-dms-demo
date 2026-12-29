@@ -31,6 +31,7 @@ import { TicketModel } from "./database";
 import {
   assertUniqueNumber,
   fillTicketDefaults,
+  retireHighestNumber,
   trimNumber,
 } from "./numbering";
 import { SERVICE_DESK_PATH, SERVICE_TOPIC } from "./options";
@@ -176,6 +177,8 @@ export class PageHelioService extends PageController(
     },
     rowActions: ticketRowActions,
     guards: {
+      delete: (ctx, { ids }) =>
+        retireHighestNumber(getRequestTenantId(ctx), ids),
       new: async function (ctx, { body }) {
         const tenantId = getRequestTenantId(ctx);
         this.serviceLevels = await readServiceLevels(tenantId);
