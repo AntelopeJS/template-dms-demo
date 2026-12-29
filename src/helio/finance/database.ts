@@ -16,7 +16,8 @@ export type PaymentMethod = "transfer" | "direct_debit" | "card";
 export class Invoice extends Table {
   @Field("string") declare _id: string;
 
-  @Index() @Field("string") declare number: string;
+  /** One invoice of the workspace per number, whichever server writes it. */
+  @Index({ unique: true }) @Field("string") declare number: string;
   @Index() @Field("string") declare customer: string;
   @Index() @Field("string") declare project?: string;
   @Index() @Field("string") declare quote?: string;

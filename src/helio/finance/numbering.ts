@@ -1,5 +1,6 @@
 import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import type { DataControllerCallback } from "@antelopejs/interface-data-api";
+import { IsDuplicateKeyError } from "@antelopejs/interface-database";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { resolveRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 import { defaultVatRate } from "../sales/vat-rate";
@@ -15,35 +16,18 @@ import { helioNow } from "../shared/clock";
 
 const HTTP_BAD_REQUEST = 400;
 
-/** How long a number stays held for the invoice being created with it. */
-const HOLD_MS = 60_000;
-
-/** Per workspace, the numbers handed out lately and when each hold ends. */
-const holds = new Map<string, Map<string, number>>();
-
-/** The numbers a workspace holds for invoices that may not be stored yet. */
-function heldNumbers(tenantId: string): Map<string, number> {
-  const now = Date.now();
-  for (const [id, numbers] of holds) {
-    for (const [number, until] of numbers)
-      if (until <= now) numbers.delete(number);
-    if (numbers.size === 0) holds.delete(id);
-  }
-  const held = holds.get(tenantId) ?? new Map<string, number>();
-  holds.set(tenantId, held);
-  return held;
-}
+/** How often a write runs again because another server stored its number first. */
+const MAX_ATTEMPTS = 20;
 
 /**
- * Takes the next free number the invoice pattern of the Settings page gives on
- * `date` (`F-{YYYY}-{SEQ:4}` by default: F-2026-0001, F-2026-0002, ...). It
- * is held for a minute, so an invoice created at the same time takes the one
- * after it; a creation refused later gives its number back once the hold ends.
+ * The next free number the invoice pattern of the Settings page gives on
+ * `date` (`F-{YYYY}-{SEQ:4}` by default: F-2026-0001, F-2026-0002, ...). An
+ * invoice created at the same time may get the same one: the unique index of
+ * the table stores the first, and `inTurn` numbers the other again.
  * A number whose structured reference another invoice has is passed over: the
  * reference holds digits alone, so FA-2026-0001 would share F-2026-0001's.
- * The holds are this process's: several servers need a unique index as well.
  */
-async function takeInvoiceNumber(
+async function nextInvoiceNumber(
   tenantId: string,
   date: Date,
 ): Promise<string> {
@@ -51,18 +35,15 @@ async function takeInvoiceNumber(
     currentSettings(tenantId),
     GetModel(InvoiceModel, tenantId).getAll(),
   ]);
-  const held = heldNumbers(tenantId);
-  const used = [...invoices.map((invoice) => invoice.number), ...held.keys()];
+  const used = invoices.map((invoice) => invoice.number);
   const references = new Set(used.map(structuredReference));
-  const number = nextNumber(
+  return nextNumber(
     settings.invoiceNumberPattern,
     date,
     used,
     DEFAULT_INVOICE_PATTERN,
     (candidate) => !references.has(structuredReference(candidate)),
   );
-  held.set(number, Date.now() + HOLD_MS);
-  return number;
 }
 
 /** Drops the spaces around the number a request body holds: one of spaces alone is then empty. */
@@ -123,14 +104,21 @@ export async function fillInvoiceDefaults(
   const settings = await currentSettings(tenantId);
   const issuedAt = issueDate(body.issuedAt);
   trimNumber(body);
+  await assertUniqueNumber(tenantId, body.number);
   await assertFreeReference(tenantId, body.number);
-  body.number ||= await takeInvoiceNumber(tenantId, issuedAt);
+  body.number ||= await nextInvoiceNumber(tenantId, issuedAt);
   body.dueAt ||= new Date(
     pickerDay(issuedAt).getTime() + settings.paymentTermsDays * DAY_MS,
   );
   if (isBlank(body.vatRate))
     body.vatRate = await defaultVatRate(tenantId, body.customer, settings);
 }
+
+const numberTaken = (): HTTPResult =>
+  new HTTPResult(HTTP_BAD_REQUEST, {
+    message: "$helio.finance.invoices.errors.numberTaken",
+    field: "number",
+  });
 
 /**
  * Refuses a number another invoice already has (`id`: the invoice being
@@ -144,12 +132,24 @@ export async function assertUniqueNumber(
 ): Promise<void> {
   if (!isText(number) || number === "") return;
   const taken = await GetModel(InvoiceModel, tenantId).getBy("number", number);
-  if (taken.some((invoice) => invoice._id !== id)) {
-    throw new HTTPResult(HTTP_BAD_REQUEST, {
-      message: "$helio.finance.invoices.errors.numberTaken",
-      field: "number",
-    });
+  if (taken.some((invoice) => invoice._id !== id)) throw numberTaken();
+}
+
+/**
+ * Runs `write` again while another server stores its number first. Nothing of
+ * the refused write is kept, and the next run reads the invoices again: it
+ * takes the number after, or refuses a typed one as taken.
+ */
+async function untilNumbered<T>(write: () => Promise<T> | T): Promise<T> {
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    try {
+      return await write();
+    } catch (error) {
+      if (!IsDuplicateKeyError(error) || !error.fields.includes("number"))
+        throw error;
+    }
   }
+  throw numberTaken();
 }
 
 /** Per workspace, the last invoice write waiting or running. */
@@ -157,8 +157,8 @@ const lastWrites = new Map<string, Promise<unknown>>();
 
 /**
  * A route that writes invoices, run once the write before it in the same
- * workspace ended: two requests that type one number would else both find it
- * free. The order is this process's, as the holds are.
+ * workspace ended, so the requests of one server never compete for a number.
+ * Those of several servers do: the one that loses runs again.
  */
 export function inTurn(route: DataControllerCallback): DataControllerCallback {
   return {
@@ -171,7 +171,7 @@ export function inTurn(route: DataControllerCallback): DataControllerCallback {
       const tenantId = await resolveRequestTenantId(ctx);
       const previous = lastWrites.get(tenantId);
       const write = Promise.allSettled([previous]).then<unknown>(() =>
-        route.func.call(this, ctx, ...rest),
+        untilNumbered(() => route.func.call(this, ctx, ...rest)),
       );
       lastWrites.set(tenantId, write);
       try {

@@ -376,7 +376,6 @@ export const invoicesTable = TableView(invoiceController, {
     new: async (ctx, { body }) => {
       const tenantId = getRequestTenantId(ctx);
       await fillInvoiceDefaults(tenantId, body);
-      await assertUniqueNumber(tenantId, body.number);
       await assertVatRate(tenantId, body.customer, body.vatRate);
       return body.status === "paid"
         ? ({ _id }) => logInvoicePaid(tenantId, _id)
