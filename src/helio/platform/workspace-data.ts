@@ -9,6 +9,7 @@ import {
   RegisterHook,
   RegisterTenantDataExportContributor,
 } from "@antelopejs/interface-dms/hooks";
+import { CheckTenantAccess } from "@antelopejs/interface-dms/tenant-access";
 import {
   closeTenantLifecycleAdmission,
   observeTenantLifecycle,
@@ -140,6 +141,21 @@ export async function openWorkspace(tenantId: string): Promise<string> {
   await run;
   touchWorkspace(tenantId);
   return tenantId;
+}
+
+/**
+ * Whether the work no request starts, such as the automatic reminders, serves
+ * a workspace: one nobody opened yet has no data, one being deleted is left
+ * alone, and so is one the product is shut off for, such as one whose
+ * subscription is suspended.
+ */
+export async function isWorkspaceServed(tenantId: string): Promise<boolean> {
+  const settings = await GetModel(HelioSettingsModel, tenantId).get(
+    settingsId(tenantId),
+  );
+  if (!settings || (await observeTenantLifecycle(tenantId)).closed)
+    return false;
+  return (await CheckTenantAccess(undefined, tenantId)).allowed;
 }
 
 type HelioTable = ReturnType<typeof helioTables>[number];

@@ -158,6 +158,16 @@
           "value": "{count} day | {count} days",
           "detail": "{receivable} due for {sales} invoiced in {days} days"
         }
+      },
+      "notifications": {
+        "category": "Invoicing",
+        "categoryDescription": "What happens to your invoices without you",
+        "remindersSubject": "Automatic payment reminders",
+        "remindersSubjectDescription": "The reminder schedule reached overdue invoices",
+        "reminded": {
+          "title": "Payment reminders sent",
+          "description": "{numbers}. Registered letters are for the office to post."
+        }
       }
     }
   }

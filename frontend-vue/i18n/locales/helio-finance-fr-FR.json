@@ -158,6 +158,16 @@
           "value": "{count} jour | {count} jours",
           "detail": "{receivable} dus pour {sales} facturés en {days} jours"
         }
+      },
+      "notifications": {
+        "category": "Facturation",
+        "categoryDescription": "Ce qui arrive à vos factures sans vous",
+        "remindersSubject": "Relances de paiement automatiques",
+        "remindersSubjectDescription": "Le calendrier de relance a atteint des factures en retard",
+        "reminded": {
+          "title": "Rappels de paiement envoyés",
+          "description": "{numbers}. Les recommandés sont à poster par le bureau."
+        }
       }
     }
   }

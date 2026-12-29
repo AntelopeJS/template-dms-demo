@@ -1,11 +1,17 @@
-import type { ActionType } from "@antelopejs/interface-dms-automation";
+import { Logging } from "@antelopejs/interface-core/logging";
+import type {
+  ActionType,
+  ExecutionCtx,
+} from "@antelopejs/interface-dms-automation";
 import { GetModel } from "@antelopejs/interface-database-decorators";
+import { TenantModel } from "@antelopejs/interface-dms/db";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import { CustomerModel, DealModel } from "../../crm/database";
 import { kickoffSearchText } from "../../crm/kickoff-step";
 import { type Invoice, InvoiceModel } from "../../finance/database";
 import { recordReminder, sweepOverdueInvoices } from "../../finance/actions";
 import { daysLate } from "../../finance/due";
+import { notifyInvoicesReminded } from "../../finance/notifications";
 import { INVOICES_TOPIC } from "../../finance/table";
 import { PROJECT_PAGE_URL } from "../../projects/links";
 import {
@@ -27,6 +33,7 @@ import {
   recordNotice,
 } from "../mailing";
 import { helioNow } from "../../shared/clock";
+import { isWorkspaceServed } from "../workspace-data";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 
 const SENT = new Set(["queued", "sent", "delivered"]);
@@ -88,12 +95,94 @@ type ConfirmationOutput = {
   summary: string;
 };
 
+/** What the reminders of one workspace did. */
+interface WorkspaceReminders {
+  reminded: Invoice[];
+  sent: number;
+}
+
 /**
- * Sends the due reminder of each overdue invoice. A step whose channel is not
- * e-mail, such as a registered letter, is posted by the office: the step is
- * recorded on the invoice but nothing is e-mailed. An e-mail that failed is not
- * recorded, so the next run sends it again; one held back by the suppression
- * list is, so the schedule goes on to the step sent by post.
+ * Sends the due reminder of each overdue invoice of a workspace. A step whose
+ * channel is not e-mail, such as a registered letter, is posted by the office:
+ * the step is recorded on the invoice but nothing is e-mailed. An e-mail that
+ * failed is not recorded, so the next run sends it again; one held back by the
+ * suppression list is, so the schedule goes on to the step sent by post.
+ */
+async function remindWorkspace(
+  tenantId: string,
+  input: ReminderInput,
+  log: ExecutionCtx["log"],
+): Promise<WorkspaceReminders> {
+  await sweepOverdueInvoices(tenantId);
+  const [overdue, settings] = await Promise.all([
+    GetModel(InvoiceModel, tenantId).getBy("status", "overdue"),
+    currentSettings(tenantId),
+  ]);
+  const schedule = reminderSteps(settings);
+  const due = overdue.flatMap((invoice) => {
+    const step = dueReminder(invoice, input, schedule);
+    return step ? [{ invoice, step }] : [];
+  });
+  const reminded: Invoice[] = [];
+  let sent = 0;
+  for (const { invoice: read, step } of due) {
+    const deliver = async (invoice: Invoice, reminderNumber: number) => {
+      if (step.channel !== "email") {
+        log("info", `${invoice.number}: ${step.channel} to send`);
+        return true;
+      }
+      const result = await mailInvoiceReminder(
+        tenantId,
+        invoice,
+        reminderNumber,
+        MAIL_SOURCES.overdueReminders,
+      );
+      if (result && SENT.has(result.status)) sent += 1;
+      else log("warn", `reminder for ${invoice.number} not delivered`);
+      return !!result && result.status !== "failed";
+    };
+    const invoice = await recordReminder(tenantId, read._id, deliver);
+    if (invoice) reminded.push(invoice);
+  }
+  if (reminded.length > 0) {
+    await PublishMessage(INVOICES_TOPIC, "reminded", {
+      payload: { count: reminded.length },
+      tenantId,
+    });
+  }
+  return { reminded, sent };
+}
+
+/**
+ * Sends the due reminders of every workspace but the publisher's, by its own
+ * schedule, and tells its owners. A failing workspace is logged and the next
+ * one still runs. Answers how many went out, and nothing else: the history of a
+ * run is the platform owners', who may read no invoice of another workspace.
+ */
+async function remindOtherWorkspaces(input: ReminderInput): Promise<number> {
+  let count = 0;
+  for (const { _id: tenantId } of await GetModel(TenantModel).getAll()) {
+    if (tenantId === DEFAULT_TENANT_ID) continue;
+    try {
+      if (!(await isWorkspaceServed(tenantId))) continue;
+      const { reminded } = await remindWorkspace(
+        tenantId,
+        input,
+        () => undefined,
+      );
+      count += reminded.length;
+      if (reminded.length > 0) await notifyInvoicesReminded(tenantId, reminded);
+    } catch (error) {
+      Logging.Warn(`[helio] reminders of ${tenantId}: ${String(error)}`);
+    }
+  }
+  return count;
+}
+
+/**
+ * Sends the due reminders of every workspace, or of the publisher's alone in a
+ * test run. What it reports to the run, and so to the platform's owners, is
+ * about the publisher's invoices alone.
  */
 const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
   id: "helio.remind-overdue-invoices",
@@ -135,52 +224,19 @@ const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
     },
   },
   async execute(input, ctx) {
-    await sweepOverdueInvoices(DEFAULT_TENANT_ID);
-    const [overdue, settings] = await Promise.all([
-      GetModel(InvoiceModel, DEFAULT_TENANT_ID).getBy("status", "overdue"),
-      currentSettings(DEFAULT_TENANT_ID),
-    ]);
-    const schedule = reminderSteps(settings);
-    const due = overdue.flatMap((invoice) => {
-      const step = dueReminder(invoice, input, schedule);
-      return step ? [{ invoice, step }] : [];
-    });
-    const reminded: Invoice[] = [];
-    let sent = 0;
-    for (const { invoice: read, step } of due) {
-      const deliver = async (invoice: Invoice, reminderNumber: number) => {
-        if (step.channel !== "email") {
-          ctx.log("info", `${invoice.number}: ${step.channel} to send`);
-          return true;
-        }
-        const result = await mailInvoiceReminder(
-          DEFAULT_TENANT_ID,
-          invoice,
-          reminderNumber,
-          MAIL_SOURCES.overdueReminders,
-        );
-        if (result && SENT.has(result.status)) sent += 1;
-        else ctx.log("warn", `reminder for ${invoice.number} not delivered`);
-        return !!result && result.status !== "failed";
-      };
-      const invoice = await recordReminder(
-        DEFAULT_TENANT_ID,
-        read._id,
-        deliver,
-      );
-      if (invoice) reminded.push(invoice);
-    }
-    if (reminded.length > 0) {
-      await PublishMessage(INVOICES_TOPIC, "reminded", {
-        payload: { count: reminded.length },
-        tenantId: DEFAULT_TENANT_ID,
-      });
-    }
+    const { reminded, sent } = await remindWorkspace(
+      DEFAULT_TENANT_ID,
+      input,
+      (level, message) => ctx.log(level, message),
+    );
     const amountDue = reminded.reduce(
       (sum, invoice) => sum + invoice.amountDue,
       0,
     );
     ctx.log("info", `${reminded.length} reminder(s), ${sent} e-mailed`);
+    const others = ctx.dryRun ? 0 : await remindOtherWorkspaces(input);
+    if (others > 0)
+      ctx.log("info", `${others} reminder(s) in the other workspaces`);
     return {
       reminded: reminded.length,
       amountDue,
@@ -372,9 +428,10 @@ const confirmInstallations: ActionType<
 };
 
 /**
- * Helio's actions about the money and planning of the publisher's workspace:
- * remind customers of long-overdue invoices, prepare the kick-off of a signed
- * quote, and confirm the coming installation dates to their customers.
+ * Helio's actions about money and planning: remind customers of long-overdue
+ * invoices, in every workspace, and, in the publisher's, prepare the kick-off
+ * of a signed quote and confirm the coming installation dates to their
+ * customers.
  */
 export const businessActionTypes = [
   remindOverdueInvoices,

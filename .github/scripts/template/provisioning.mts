@@ -11,9 +11,31 @@ const PROVISIONING = `coalesce((select case when "provisioningPending" is true t
 /** What the DMS logs when an attempt to provision its default tenant ended with a hook, Helio's included, rejecting: the tenant stays pending until the next start. */
 const PROVISIONING_FAILED =
   /^.*Default tenant 'default' provisioning failed.*$/m;
+const REMINDERS = `exists(select from dms_automation.procedure_runs where "procedureId" = 'helio.overdue-invoice-reminders' and status = 'ok')`;
+/** Ends the wait on a first run of the reminders that never succeeds. */
+const REMINDERS_TIMEOUT_MS = 60_000;
 const POLL_MS = 1000;
 /** Ends the wait on a backend that neither finishes nor fails its provisioning: far beyond the minutes Helio's history imports take on a CI runner. */
 const HANG_MS = 900_000;
+
+/**
+ * Waits for the first run of the overdue reminders, which the onboarding starts. It serves every workspace opened by then, and an invoice it
+ * reminds takes no other reminder for a minute.
+ */
+export async function firstReminders(context: JourneyContext): Promise<void> {
+  const name = "psql looks for a run of the overdue reminders";
+  const deadline = Date.now() + REMINDERS_TIMEOUT_MS;
+  let ran = await query(context, name, REMINDERS);
+  while (ran.value !== true && Date.now() < deadline) {
+    await sleep(POLL_MS);
+    ran = await query(context, name, REMINDERS);
+  }
+  context.expect(
+    ran.step,
+    [equal("the overdue reminders ran", ran.value, true)],
+    { critical: true },
+  );
+}
 
 /**
  * Waits until the DMS has finished provisioning its default tenant in `database`, Helio's steps included: `provisioningPending` clears only when

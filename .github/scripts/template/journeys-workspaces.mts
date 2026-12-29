@@ -9,7 +9,7 @@ import {
   type JourneyContext,
 } from "./harness.mts";
 import { isNumber, items, keys, pick, text, type Json } from "./json.mts";
-import { provisioned } from "./provisioning.mts";
+import { firstReminders, provisioned } from "./provisioning.mts";
 import {
   call,
   createOwner,
@@ -545,6 +545,7 @@ const isolation: Journey = {
       "psql reads the default tenant's provisioning",
     );
     await createOwner(context, backend);
+    await firstReminders(context);
     const listed = await call(context, backend, "routes", "/walk/routes/list");
     const routes = helioRoutes(listed.body);
     context.expect(

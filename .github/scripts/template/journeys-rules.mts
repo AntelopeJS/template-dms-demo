@@ -12,7 +12,7 @@ import {
   type Api,
   type Reply,
 } from "./project.mts";
-import { provisioned } from "./provisioning.mts";
+import { firstReminders, provisioned } from "./provisioning.mts";
 import { rowId, type Workspace } from "./walk-rows.mts";
 
 const ROLES = helioTable("roles");
@@ -530,6 +530,7 @@ const memberRules: Journey = {
       "psql reads the default tenant's provisioning",
     );
     await createOwner(context, backend);
+    await firstReminders(context);
     await checkProjectAccess(context, backend);
     await checkPickers(context, backend);
     const office = await newMember(context, backend, "office");
