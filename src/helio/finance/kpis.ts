@@ -2,6 +2,7 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
 import type { ComposedText } from "@antelopejs/interface-dms/base/types/composed-text";
 import { DAY_MS } from "../shared/seed";
+import { isPayable } from "./actions";
 import { type Invoice, InvoiceModel } from "./database";
 import { daysLate } from "./due";
 import { helioNow } from "../shared/clock";
@@ -20,7 +21,7 @@ export const isBilled = ({ status }: Pick<Invoice, "status">): boolean =>
   !NOT_BILLED.includes(status);
 
 /** Where the cells lead: tabs and views of the invoice table. */
-export interface KpiLinks {
+interface KpiLinks {
   overdue: string;
   /** The view listing every issued invoice still to be paid. */
   outstanding: string;
@@ -38,9 +39,7 @@ const sum = (invoices: Invoice[], pick: (invoice: Invoice) => number) =>
   invoices.reduce((total, invoice) => total + pick(invoice), 0);
 
 function outstandingCell(invoices: Invoice[], to: string): StatGroupItem {
-  const open = invoices.filter((invoice) =>
-    ["sent", "overdue"].includes(invoice.status),
-  );
+  const open = invoices.filter(isPayable);
   return {
     id: "outstanding",
     icon: "i-ph-hourglass-medium",
@@ -117,7 +116,7 @@ function dsoCell(invoices: Invoice[]): StatGroupItem {
     (invoice) => isBilled(invoice) && invoice.issuedAt.getTime() >= since,
   );
   const receivable = sum(
-    invoices.filter((invoice) => ["sent", "overdue"].includes(invoice.status)),
+    invoices.filter(isPayable),
     (invoice) => invoice.amountDue,
   );
   const sales = sum(billed, (invoice) => invoice.total);

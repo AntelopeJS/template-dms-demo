@@ -10,8 +10,6 @@ const QUARTER_MS = 15 * 60 * 1000;
  */
 const MAX_DAYS = 731;
 
-export type { TimeRange } from "../shared/period";
-
 export interface Period extends TimeRange {
   /** The comparison range, when the selector compares. */
   compare?: TimeRange;

@@ -1,28 +1,17 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { tableViewRowTopic } from "@antelopejs/interface-dms/base/table-view";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
+import { dealController } from "../crm/controller";
 import { CustomerModel, type Deal, DealModel } from "../crm/database";
 import { type ActivityEntry, logActivity } from "../dashboard/log";
 import type { Quote } from "./database";
 import { helioNow } from "../shared/clock";
 
-/** The pipeline table's route, on which it listens for rows changed outside its own routes. */
-const PIPELINE_LOCATION = "/api/helio/deals";
-
-interface QuoteContext {
-  deal?: Deal;
-  owner?: string;
-  subject: string;
-}
-
 /**
  * The quote's deal, its salesperson (the deal's owner, else the customer's
  * account manager) and how the feed names it: "Q-2026-0042 · Dupont".
  */
-async function contextOf(
-  tenantId: string,
-  quote: Quote,
-): Promise<QuoteContext> {
+async function contextOf(tenantId: string, quote: Quote) {
   const [deal, customer] = await Promise.all([
     quote.deal ? GetModel(DealModel, tenantId).get(quote.deal) : undefined,
     GetModel(CustomerModel, tenantId).get(quote.customer),
@@ -70,7 +59,7 @@ async function winDeal(
     nextStep: undefined,
     lostReason: null,
   });
-  await PublishMessage(tableViewRowTopic(PIPELINE_LOCATION), "updated", {
+  await PublishMessage(tableViewRowTopic(dealController.location), "updated", {
     payload: { ids: [deal._id] },
     tenantId,
   });

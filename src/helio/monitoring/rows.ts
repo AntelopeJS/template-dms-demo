@@ -39,7 +39,7 @@ export interface SiteRow {
 }
 
 /** `"1 712,2 kWh"`: grouped digits and the unit, in the reader's locale. */
-function quantity(key: string, value: number): ComposedText {
+export function quantity(key: string, value: number): ComposedText {
   return { key, params: { value: { type: "number", value } } };
 }
 

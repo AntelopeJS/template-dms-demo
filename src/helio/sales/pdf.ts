@@ -1,12 +1,11 @@
 export type FontStyle = "regular" | "bold";
 export type Rgb = readonly [number, number, number];
-export type Align = "left" | "right" | "center";
 
-export interface TextStyle {
+interface TextStyle {
   size: number;
   font?: FontStyle;
   color?: Rgb;
-  align?: Align;
+  align?: "right";
 }
 
 /** A4 portrait, in points. */
@@ -172,8 +171,8 @@ function literal(text: string): string {
   return `(${out})`;
 }
 
-const num = (value: number) => Number(value.toFixed(2)).toString();
-const rgb = ([r, g, b]: Rgb) => `${num(r)} ${num(g)} ${num(b)}`;
+export const num = (value: number) => Number(value.toFixed(2)).toString();
+export const rgb = ([r, g, b]: Rgb) => `${num(r)} ${num(g)} ${num(b)}`;
 
 /** One page; coordinates start at its top-left corner, y going down. */
 export class PdfPage {
@@ -181,13 +180,8 @@ export class PdfPage {
 
   text(x: number, y: number, text: string, style: TextStyle): void {
     const font = style.font ?? "regular";
-    const width = textWidth(text, style.size, font);
     const left =
-      style.align === "right"
-        ? x - width
-        : style.align === "center"
-          ? x - width / 2
-          : x;
+      style.align === "right" ? x - textWidth(text, style.size, font) : x;
     this.ops.push(
       `BT /${font === "bold" ? "F2" : "F1"} ${num(style.size)} Tf ${rgb(style.color ?? [0, 0, 0])} rg ${num(left)} ${num(PAGE_HEIGHT - y)} Td ${literal(text)} Tj ET`,
     );
@@ -208,7 +202,7 @@ export class PdfPage {
 
 /**
  * The pages of a document, written out as a PDF file. A minimal writer, enough
- * for a one-or-two-page business document: text in Helvetica and
+ * for a short multi-page business document: text in Helvetica and
  * Helvetica-Bold (two of the 14 fonts every PDF reader ships, so nothing is
  * embedded), filled rectangles and lines. The whole file is ASCII (characters
  * outside it are written as octal escapes in the WinAnsi encoding), so it

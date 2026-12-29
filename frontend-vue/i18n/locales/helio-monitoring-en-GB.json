@@ -17,7 +17,6 @@
           "inverterStatus": "Inverter",
           "capacityKwp": "Capacity",
           "todayKwh": "Today",
-          "last7Days": "Last 7 days",
           "lastSeenAt": "Last seen",
           "commissionedAt": "Commissioned"
         },

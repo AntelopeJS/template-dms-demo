@@ -1,9 +1,11 @@
-import type { ComposedText } from "@antelopejs/interface-dms/base/types";
+import type { ChartSeriesPoint } from "@antelopejs/interface-dms/base/chart";
+import type { TopListItem } from "@antelopejs/interface-dms/base/top-list-card";
 import {
   addLocalTime,
   localTime,
   startOfLocalDay,
 } from "../shared/office-time";
+import type { TimeRange } from "../shared/period";
 import { type FleetSite, round1 } from "./fleet";
 import { MONITORING_PAGE_PATH, PERIOD_SCOPE } from "./links";
 import {
@@ -12,7 +14,6 @@ import {
   chartBuckets,
   type Period,
   sparklineBucket,
-  type TimeRange,
 } from "./period";
 import { energyKwh, irradiance, sharedIrradiance } from "./solar";
 
@@ -30,14 +31,9 @@ const WEEKDAYS = [
   "$helio.monitoring.weekdays.sat",
 ] as const;
 
-export interface Point {
-  x: string;
-  y: number | null;
-}
-
 export interface Series {
   name: string;
-  data: Point[];
+  data: ChartSeriesPoint[];
 }
 
 export interface ChartCardPayload {
@@ -62,7 +58,7 @@ function productionPoints(
   buckets: Bucket[],
   shift: number,
   end: number,
-): Point[] {
+): ChartSeriesPoint[] {
   return buckets.map(({ at, from, to }) => ({
     x: new Date(at).toISOString(),
     y:
@@ -129,7 +125,6 @@ function hoursOfDay(
 ): number[] {
   return Array.from({ length: 24 }, (_, hour) => {
     const start = addLocalTime(dayStart, hour * HOUR_MS);
-    if (start > now) return 0;
     return Math.round(energyKwh(sites, start, start + HOUR_MS, now));
   });
 }
@@ -183,26 +178,9 @@ const periodLink = (key: string) =>
   `${PERIOD_SCOPE}.${key}={{query.${PERIOD_SCOPE}.${key}}}`;
 
 /** Opens the site's panel on this page, keeping the period shown. */
-export function siteLink(siteId: string): string {
+function siteLink(siteId: string): string {
   const keys = ["period", "compare", "from", "to"].map(periodLink).join("&");
   return `${MONITORING_PAGE_PATH}?record=${encodeURIComponent(siteId)}&${keys}`;
-}
-
-export interface TopListItem {
-  id: string;
-  title: string;
-  description: ComposedText;
-  value: number;
-  /**
-   * The value as written, with its unit (the card's valueLabel), to the kWh.
-   * The unit and the space before it belong to the message, not to a suffix
-   * glued to the number.
-   */
-  valueLabel: ComposedText;
-  delta: number | null;
-  sparkline: number[];
-  icon: string;
-  to: string;
 }
 
 /** The sites that produced the most over the period. */

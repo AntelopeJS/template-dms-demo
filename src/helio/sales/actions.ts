@@ -4,7 +4,7 @@ import {
   type TableViewRowActionOptions,
 } from "@antelopejs/interface-dms/base/table-view";
 import type { CustomRowAction } from "@antelopejs/interface-dms/base/types/row-action";
-import { CUSTOMERS_URL, PIPELINE_URL } from "../crm/links";
+import { CUSTOMER_QUICK_VIEW_URL, PIPELINE_URL } from "../crm/links";
 import { quoteController, type QuoteRow } from "./controller";
 import { REASON_LENGTH } from "../shared/text-limits";
 import { quoteActionUrl } from "./links";
@@ -56,7 +56,6 @@ const send: CustomRowAction<QuoteRow> = {
   target: {
     type: "api",
     url: quoteActionUrl("send"),
-    method: "POST",
     successMessage: "$helio.sales.quotes.send.success",
   },
 };
@@ -78,7 +77,6 @@ const accept: CustomRowAction<QuoteRow> = {
   target: {
     type: "api",
     url: quoteActionUrl("accept"),
-    method: "POST",
     successMessage: "$helio.sales.quotes.accept.success",
   },
 };
@@ -111,7 +109,6 @@ const reject: CustomRowAction<QuoteRow> = {
   target: {
     type: "api",
     url: quoteActionUrl("reject"),
-    method: "POST",
     successMessage: "$helio.sales.quotes.reject.success",
   },
 };
@@ -125,7 +122,6 @@ const copyPortalLink: CustomRowAction<QuoteRow> = {
   target: {
     type: "api",
     url: quoteActionUrl("portal-link"),
-    method: "POST",
     copy: "url",
     successMessage: "$helio.sales.quotes.portalLink.success",
   },
@@ -142,15 +138,12 @@ const downloadPdf: CustomRowAction<QuoteRow> = {
   },
 };
 
-/**
- * Opens the customers page on the quote's customer. A relation column lists
- * the related row (`{ _id, name }`), not its id, so the link names its `_id`.
- */
+/** Opens the customers page on the quote's customer. */
 const openCustomer: CustomRowAction<QuoteRow> = {
   id: "customer",
   label: "$helio.sales.quotes.actions.customer",
   icon: "i-ph-user-circle",
-  target: { type: "page", url: `${CUSTOMERS_URL}?record={{row.customer._id}}` },
+  target: { type: "page", url: CUSTOMER_QUICK_VIEW_URL },
 };
 
 /** Opens the pipeline narrowed to the customer's deals (its `?customer=` filter). */
@@ -177,11 +170,10 @@ export const quoteRowActions: TableViewRowActionOptions<QuoteRow> = {
     label: "$helio.sales.quotes.actions.new",
     icon: "i-ph-file-plus",
   },
-  edit: { isEnabled: true, rule: isDraft },
+  edit: { rule: isDraft },
   details: false,
   duplicate: { label: "$helio.sales.quotes.actions.duplicate" },
   delete: {
-    isEnabled: true,
     rule: isDraft,
     successMessage: "$helio.sales.quotes.deleted",
   },

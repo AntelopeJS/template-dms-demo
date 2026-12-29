@@ -26,9 +26,6 @@ import {
 import { PageHelioProjects } from "./list-page";
 import { HELIO_PROJECT_TOPICS } from "./topics";
 
-/** The API route of the project the page URL names, as its blocks fetch it. */
-const PROJECT_ROUTE = `${PROJECT_DETAIL_API}/{{params.id}}`;
-
 /**
  * The query key of the open tab (`?section=tasks`): the tables of the page keep
  * `?<table>.tab=` for their own tabs.
@@ -105,7 +102,7 @@ export class PageHelioProject extends PageController(
    * whole page rather than every block failing on its own.
    */
   static body = Guard({
-    fetchUrl: PROJECT_ROUTE,
+    fetchUrl: `${PROJECT_DETAIL_API}/{{params.id}}`,
     when: "notFound",
     fallback: {
       title: "$helio.projects.detail.notFoundTitle",

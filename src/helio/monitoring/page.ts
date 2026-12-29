@@ -94,7 +94,6 @@ export class PageHelioMonitoring extends PageController(
       PeriodSelector({
         id: PERIOD_SCOPE,
         defaultPreset: "today",
-        defaultComparison: "previous-period",
         presets: [
           "last-24h",
           "today",
@@ -103,9 +102,6 @@ export class PageHelioMonitoring extends PageController(
           "last-30-days",
           "this-month",
         ],
-        comparisons: ["none", "previous-period", "previous-year"],
-        align: "right",
-        showRangeLabel: true,
       }),
     );
 
@@ -144,14 +140,10 @@ export class PageHelioMonitoring extends PageController(
           realtimeTopic: TELEMETRY_TOPIC,
           valueFormat: "number",
           valuePrecision: 0,
-          showDelta: true,
-          showLegend: true,
           primaryLabel: "$helio.monitoring.production.primaryLabel",
           comparisonLabel: "$helio.monitoring.production.comparisonLabel",
           chart: ChartArea({
             xaxisType: "datetime",
-            smooth: true,
-            comparisonStyle: "dashed",
             fillOpacity: 0.3,
             color: "warning",
             height: "260px",
@@ -207,7 +199,6 @@ export class PageHelioMonitoring extends PageController(
           fetchUrl: monitoringRoute("/heatmap"),
           realtimeTopic: TELEMETRY_TOPIC,
           color: "warning",
-          shadeIntensity: 0.6,
           height: "280px",
         }),
         { colSpan: 2 },
@@ -220,10 +211,6 @@ export class PageHelioMonitoring extends PageController(
           fetchUrl: monitoringRoute("/top"),
           periodScope: PERIOD_SCOPE,
           realtimeTopic: TELEMETRY_TOPIC,
-          valueFormat: "number",
-          valuePrecision: 0,
-          showRank: true,
-          showDelta: true,
           showSparkline: true,
           sparklineAccent: "warning",
           skeletonCount: 5,

@@ -18,7 +18,7 @@ import {
   type Rgb,
 } from "./pdf";
 
-export interface QuoteDocumentInput {
+interface QuoteDocumentInput {
   quote: Quote;
   /** The reference of each product of the catalog, by the product's id. */
   skus: ReadonlyMap<string, string>;
@@ -203,7 +203,7 @@ function drawParties(page: PdfPage, f: Formatters, input: QuoteDocumentInput) {
       : undefined,
     customer?.email,
   ].filter((line): line is string => Boolean(line));
-  details.slice(0, 5).forEach((line, i) => {
+  details.forEach((line, i) => {
     page.text(
       boxX + 14,
       149 + i * 11,

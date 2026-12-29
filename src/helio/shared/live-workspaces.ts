@@ -30,6 +30,11 @@ export function forgetWorkspace(tenantId: string): void {
   lastUsed.delete(tenantId);
 }
 
+/** True unless the environment switched the Helio simulators off. */
+export function simulatorsEnabled(): boolean {
+  return process.env.HELIO_SIMULATORS?.toLowerCase() !== "off";
+}
+
 /**
  * The workspaces the simulators serve: those a member used in the last
  * `LIVE_FOR_MS`, the publisher's first. A workspace nobody looks at costs no

@@ -20,7 +20,6 @@ const site: FleetSite = {
   index: 1,
   name: "Toiture",
   city: "Liège",
-  customer: "cust-001",
   customerName: "Dupont",
   status: "online",
   capacityKwp: 100,

@@ -34,7 +34,7 @@ import { inTurn } from "./numbering";
 import { helioNow } from "../shared/clock";
 import { WorkspaceModel } from "../shared/workspace";
 
-/** An invoice's life. Exported for the status tabs, nav badge and row rules. */
+/** An invoice's life. Exported for the status tabs and nav badge. */
 export const INVOICE_STATUSES = [
   {
     value: "draft",
@@ -206,13 +206,6 @@ class invoiceDataAPI extends DataController(
     filterable: true,
     defaultValue: "draft",
     display: new DefaultDisplays.StatusPillDisplay({
-      tones: {
-        draft: "neutral",
-        sent: "info",
-        overdue: "error",
-        paid: "success",
-        cancelled: "neutral",
-      },
       subField: "statusDetail",
       subTone: "muted",
     }),

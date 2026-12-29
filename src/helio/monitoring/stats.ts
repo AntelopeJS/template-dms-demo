@@ -9,6 +9,7 @@ import {
   round1,
 } from "./fleet";
 import { MONITORING_PAGE_PATH } from "./links";
+import { quantity } from "./rows";
 import { startOfLocalDay } from "../shared/office-time";
 import { DEGRADED_OUTPUT, energyKwh } from "./solar";
 
@@ -19,19 +20,6 @@ const decimal = (value: number) => ({ type: "number", value }) as const;
 const count = (value: number) => ({ type: "count", value }) as const;
 const percent = (value: number) =>
   ({ type: "number", value, format: "percent" }) as const;
-
-const kw = (value: number): ComposedText => ({
-  key: "$helio.monitoring.units.kwValue",
-  params: { value: decimal(round1(value)) },
-});
-const kwp = (value: number): ComposedText => ({
-  key: "$helio.monitoring.units.kwpValue",
-  params: { value: decimal(round1(value)) },
-});
-const kwh = (value: number): ComposedText => ({
-  key: "$helio.monitoring.units.kwhValue",
-  params: { value: decimal(Math.round(value)) },
-});
 
 function fleetPowerKw(sites: readonly FleetSite[], now: number): number {
   return round1(
@@ -89,7 +77,7 @@ export function fleetStats(sites: readonly FleetSite[], now: number) {
         id: "capacity",
         icon: "i-ph-solar-panel",
         eyebrow: "$helio.monitoring.stats.capacity",
-        value: kwp(capacity),
+        value: quantity("$helio.monitoring.units.kwpValue", capacity),
         detail: {
           key: "$helio.monitoring.stats.capacityDetail",
           params: { count: count(sites.length) },
@@ -100,7 +88,7 @@ export function fleetStats(sites: readonly FleetSite[], now: number) {
         icon: "i-ph-lightning",
         tone: "warning",
         eyebrow: "$helio.monitoring.stats.power",
-        value: kw(power),
+        value: quantity("$helio.monitoring.units.kwValue", power),
         detail: {
           key: "$helio.monitoring.stats.powerDetail",
           params: {
@@ -113,7 +101,7 @@ export function fleetStats(sites: readonly FleetSite[], now: number) {
         icon: "i-ph-sun",
         tone: "warning",
         eyebrow: "$helio.monitoring.stats.today",
-        value: kwh(today),
+        value: quantity("$helio.monitoring.units.kwhValue", Math.round(today)),
         detail: {
           key: "$helio.monitoring.stats.todayDetail",
           params: { count: count(Math.round(today / HOUSEHOLD_DAILY_KWH)) },

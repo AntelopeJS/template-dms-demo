@@ -6,7 +6,7 @@ import { linesSubtotal } from "./lines";
  * The lines the expanded row of a quote shows one by one (the first, with the
  * second under it) before the rest is summed up in one entry.
  */
-export const SHOWN_LINES = 2;
+const SHOWN_LINES = 2;
 
 function money(amount: number) {
   return {

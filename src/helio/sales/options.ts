@@ -42,7 +42,7 @@ export const QUOTE_STATUSES = [
   },
 ] as const;
 
-/** How long a quote holds when its validity is left empty. */
+/** How long a quote holds from its issue date. */
 export const VALIDITY_DAYS = 30;
 
 /** A sent quote this close to its end of validity is flagged. */

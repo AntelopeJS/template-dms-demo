@@ -1,6 +1,7 @@
-import type {
-  CustomerSeed as CustomerFacts,
-  DealSeed as DealFacts,
+import {
+  type CustomerSeed as CustomerFacts,
+  type DealSeed as DealFacts,
+  WON_DEAL_COUNT,
 } from "../crm/fixtures";
 import {
   activeCustomers,
@@ -26,8 +27,9 @@ import {
   VAT_BUSINESS,
   VAT_RESIDENTIAL,
 } from "./lines";
+import { VALIDITY_DAYS } from "./options";
 
-export type QuoteSeed = Pick<
+type QuoteSeed = Pick<
   Quote,
   | "_id"
   | "number"
@@ -46,9 +48,6 @@ export type QuoteSeed = Pick<
   | "portalToken"
   | "notes"
 >;
-
-const VALIDITY_DAYS = 30;
-const FIRST_OPEN_DEAL = 41;
 
 const NOTES = [
   "Pose prévue en semaine, accès au toit par l'arrière de la maison.",
@@ -204,7 +203,7 @@ function openQuote(
  */
 function otherQuotes(rng: Rng, firstIndex: number): QuoteDraft[] {
   const drafts: QuoteDraft[] = [];
-  for (let deal = FIRST_OPEN_DEAL; deal <= COUNTS.deals; deal++) {
+  for (let deal = WON_DEAL_COUNT + 1; deal <= COUNTS.deals; deal++) {
     if (firstIndex + drafts.length > COUNTS.quotes) break;
     const facts = dealFacts(dealId(deal));
     const status = statusForStage(rng, facts.stage);
