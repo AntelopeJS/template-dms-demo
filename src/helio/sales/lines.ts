@@ -8,7 +8,7 @@ export type InstallationType =
   | "battery"
   | "ev_charger";
 
-export interface LineSet {
+interface LineSet {
   lines: QuoteLine[];
   /** Peak power of the panels quoted, 0 without panels. */
   capacityKwp: number;
@@ -185,9 +185,8 @@ export function linesSubtotal(lines: readonly QuoteLine[]): number {
   );
 }
 
-/** Subtotal, VAT and total, in euro cents, of a set of lines at a VAT rate (0–1). */
+/** Subtotal and total, in euro cents, of a set of lines at a VAT rate (0–1). */
 export function quoteTotals(lines: readonly QuoteLine[], vatRate: number) {
   const subtotal = linesSubtotal(lines);
-  const vatAmount = Math.round(subtotal * vatRate);
-  return { subtotal, vatAmount, total: subtotal + vatAmount };
+  return { subtotal, total: subtotal + Math.round(subtotal * vatRate) };
 }

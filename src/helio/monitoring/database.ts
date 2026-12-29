@@ -24,8 +24,6 @@ export class Site extends Table {
   @Index() @Field("string") declare inverterStatus: InverterStatus;
   @Field("date") declare commissionedAt: Date;
   @Field("number") declare todayKwh: number;
-  /** Daily production of the last seven days, oldest first, in kWh. */
-  @Field("any") declare last7Days: number[];
   @Index() @Field("date") declare lastSeenAt: Date;
 }
 

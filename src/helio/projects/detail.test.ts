@@ -120,7 +120,6 @@ void describe("the invoiced figures of a project page", () => {
     const invoices = await loadInvoices(TENANT, project._id);
     assert.deepStrictEqual(invoiceTotals(invoices), {
       invoiced: 16_940,
-      paid: 12_100,
       due: 4840,
       overdue: 0,
     });

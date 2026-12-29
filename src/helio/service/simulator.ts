@@ -21,7 +21,7 @@ import { insertNumbered, retireHighestNumber } from "./numbering";
 import { SERVICE_TOPIC } from "./options";
 import { readServiceLevels, type ServiceLevels, slaDueAt } from "./sla";
 import { SUBJECTS } from "./subjects";
-import { liveWorkspaces } from "../shared/live-workspaces";
+import { liveWorkspaces, simulatorsEnabled } from "../shared/live-workspaces";
 
 const SIMULATED_PREFIX = "ticket-sim-";
 const MINUTE_MS = 60_000;
@@ -286,11 +286,6 @@ function schedule(token: symbol, delay: number): void {
   state.timer.unref?.();
 }
 
-/** Whether the simulator may run: on unless HELIO_SIMULATORS=off. */
-export function isServiceSimulatorEnabled(): boolean {
-  return process.env.HELIO_SIMULATORS?.toLowerCase() !== "off";
-}
-
 /**
  * Starts the simulator (idempotent); does nothing when switched off with
  * `HELIO_SIMULATORS=off`. `src/index.ts` calls it once the publisher's workspace
@@ -311,7 +306,7 @@ export function isServiceSimulatorEnabled(): boolean {
  */
 export function startServiceSimulator(): void {
   stopServiceSimulator();
-  if (!isServiceSimulatorEnabled()) return;
+  if (!simulatorsEnabled()) return;
   const token = Symbol("run");
   globalThis.helioServiceSimulator = { token };
   schedule(token, FIRST_TICK_MS);

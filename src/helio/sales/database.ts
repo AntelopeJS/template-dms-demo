@@ -6,15 +6,11 @@ import {
   Table,
 } from "@antelopejs/interface-database-decorators";
 import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
+import type { QUOTE_STATUSES } from "./options";
 
 const TABLE_NAME = "helio_quotes";
 
-export type QuoteStatus =
-  | "draft"
-  | "sent"
-  | "accepted"
-  | "rejected"
-  | "expired";
+export type QuoteStatus = (typeof QUOTE_STATUSES)[number]["value"];
 
 /** One line of a quote: a catalog product, its wording, quantity and price. */
 export interface QuoteLine {

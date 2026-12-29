@@ -1,9 +1,11 @@
 import {
   fitText,
+  num,
   PAGE_HEIGHT,
   PAGE_WIDTH,
   PdfDocument,
   type PdfPage,
+  rgb,
   type Rgb,
   textWidth,
   type FontStyle,
@@ -52,10 +54,6 @@ export const HELIO_IDENTITY = {
   contact: "+32 4 220 50 50 · contact@helio.example · helio.example",
 };
 
-function num(value: number): string {
-  return Number(value.toFixed(2)).toString();
-}
-
 /** A filled polygon, in the page's top-left coordinates. */
 function fillPath(
   page: PdfPage,
@@ -68,7 +66,7 @@ function fillPath(
     `${num(first[0])} ${num(PAGE_HEIGHT - first[1])} m`,
     ...rest.map(([x, y]) => `${num(x)} ${num(PAGE_HEIGHT - y)} l`),
   ];
-  page.ops.push(`${color.map(num).join(" ")} rg ${path.join(" ")} h f`);
+  page.ops.push(`${rgb(color)} rg ${path.join(" ")} h f`);
 }
 
 const RAY_COUNT = 8;

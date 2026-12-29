@@ -9,7 +9,6 @@ const site: FleetSite = {
   index: 1,
   name: "Toiture",
   city: "Liège",
-  customer: "cust-001",
   customerName: "Marie",
   status: "online",
   capacityKwp: 10,

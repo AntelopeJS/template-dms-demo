@@ -198,32 +198,6 @@ class siteDataAPI extends DataController(
   @Access(AccessMode.ReadWrite)
   declare todayKwh: number;
 
-  /** Daily production of the last seven days, oldest first (the sparkline). */
-  @Listable()
-  @Exported()
-  @Access(AccessMode.ReadOnly)
-  declare last7Days: number[];
-
-  /** The week's production in kWh, drawn as the sparkline of its seven days. */
-  @Listable(["last7Days"])
-  @Column({
-    name: "$helio.monitoring.sites.columns.last7Days",
-    type: new DefaultDataTypes.NumberType({
-      suffix: "$helio.monitoring.units.kwh",
-    }),
-    validate: false,
-    display: new DefaultDisplays.SparklineDisplay({
-      field: "last7Days",
-      tone: "primary",
-    }),
-    size: 150,
-  })
-  @Access(AccessMode.ReadOnly)
-  get weekKwh(): number {
-    const days = this.table.last7Days ?? [];
-    return Math.round(days.reduce((sum, value) => sum + value, 0) * 10) / 10;
-  }
-
   @Listable()
   @Sortable()
   @Exported()

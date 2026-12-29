@@ -3,22 +3,10 @@ import { type ProjectPlan, projectPlans } from "../projects/plan";
 import { COUNTS, siteId } from "../shared/roster";
 import { createRng, DAY_MS, perSeed, type Rng } from "../shared/seed";
 import type { InverterStatus, Site } from "./database";
+import { round1 } from "./fleet";
 import { helioNow } from "../shared/clock";
 
-export type SiteSeed = Pick<
-  Site,
-  | "_id"
-  | "name"
-  | "customer"
-  | "project"
-  | "city"
-  | "capacityKwp"
-  | "inverterStatus"
-  | "commissionedAt"
-  | "todayKwh"
-  | "last7Days"
-  | "lastSeenAt"
->;
+export type SiteSeed = Pick<Site, keyof Site>;
 
 const MINUTE_MS = 60 * 1000;
 
@@ -30,12 +18,6 @@ const OFFLINE = new Set([7, 23]);
 /** Four more sites run degraded. */
 const DEGRADED = new Set([3, 12, 19, 31]);
 
-/**
- * kWh per kWp over the last seven days, oldest first: a grey Belgian October
- * with one sunny spell, shared by every site so the sparklines of the fleet
- * move together.
- */
-const WEATHER = [1.4, 0.9, 2.1, 2.6, 1.7, 0.6, 1.9];
 /** kWh per kWp so far today. */
 const TODAY = 1.2;
 
@@ -44,26 +26,17 @@ function statusOf(index: number): InverterStatus {
   return DEGRADED.has(index) ? "degraded" : "online";
 }
 
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
 /**
- * A degraded inverter loses output over the week; an offline one stopped
- * reporting one to three days ago.
+ * A degraded inverter loses output; an offline one stopped reporting one to
+ * three days ago.
  */
 function production(rng: Rng, capacity: number, status: InverterStatus) {
   const silentDays = status === "offline" ? rng.int(1, 3) : 0;
-  const last7Days = WEATHER.map((factor, day) => {
-    if (day >= WEATHER.length - silentDays) return 0;
-    const wear = status === "degraded" ? 1 - day * 0.07 : 1;
-    return round1(capacity * factor * wear * (0.9 + rng.next() * 0.2));
-  });
   const todayKwh =
     status === "offline"
       ? 0
       : round1(capacity * TODAY * (status === "degraded" ? 0.5 : 1));
-  return { last7Days, todayKwh, silentDays };
+  return { todayKwh, silentDays };
 }
 
 function lastSeen(rng: Rng, status: InverterStatus, silentDays: number): Date {
@@ -88,11 +61,7 @@ function siteName(plan: ProjectPlan): string {
  */
 function toSite(rng: Rng, plan: ProjectPlan, index: number): SiteSeed {
   const status = statusOf(index);
-  const { last7Days, todayKwh, silentDays } = production(
-    rng,
-    plan.capacityKwp,
-    status,
-  );
+  const { todayKwh, silentDays } = production(rng, plan.capacityKwp, status);
   return {
     _id: siteId(index),
     name: siteName(plan),
@@ -103,13 +72,12 @@ function toSite(rng: Rng, plan: ProjectPlan, index: number): SiteSeed {
     inverterStatus: status,
     commissionedAt: addWorkdays(plan.end, rng.int(1, 3)),
     todayKwh,
-    last7Days,
     lastSeenAt: lastSeen(rng, status, silentDays),
   };
 }
 
 /** The finished solar projects that became monitored sites, oldest first. */
-export function monitoredProjects(): ProjectPlan[] {
+function monitoredProjects(): ProjectPlan[] {
   return projectPlans()
     .filter((plan) => plan.status === "done" && plan.capacityKwp > 0)
     .slice(0, COUNTS.sites);

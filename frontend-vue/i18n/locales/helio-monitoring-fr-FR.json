@@ -17,7 +17,6 @@
           "inverterStatus": "Onduleur",
           "capacityKwp": "Puissance installée",
           "todayKwh": "Aujourd'hui",
-          "last7Days": "7 derniers jours",
           "lastSeenAt": "Dernier relevé",
           "commissionedAt": "Mise en service"
         },

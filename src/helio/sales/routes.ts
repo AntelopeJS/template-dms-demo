@@ -18,6 +18,7 @@ import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import { ProductModel } from "../catalog/database";
 import { CustomerModel, DealModel } from "../crm/database";
 import { fireQuoteAccepted } from "../platform/automation/events";
+import { quotePortalUrl } from "../platform/mailing/mails";
 import { mailQuoteAccepted, mailQuoteSent } from "../platform/mailing/send";
 import { readCompanyIdentity } from "../settings/company";
 import { DAY_MS } from "../shared/seed";
@@ -26,7 +27,7 @@ import { renderQuoteDocument } from "./document";
 import { expireLapsedQuotes } from "./expiry";
 import { quoteAccepted, quoteSent } from "./lifecycle";
 import { documentLanguage } from "./document-texts";
-import { PORTAL_BASE_URL, QUOTE_ACTIONS_API } from "./links";
+import { QUOTE_ACTIONS_API } from "./links";
 import { VALIDITY_DAYS } from "./options";
 import { PageHelioQuotes } from "./page";
 import { attachment } from "../shared/attachment";
@@ -34,10 +35,6 @@ import { helioNow } from "../shared/clock";
 import { isText, type JsonValue } from "../shared/json";
 import { REASON_LENGTH } from "../shared/text-limits";
 import { WorkspaceId } from "../shared/workspace";
-
-interface RejectBody {
-  reason?: JsonValue;
-}
 
 /**
  * An action of the quotes table, whose permissions guard these routes: reading
@@ -69,15 +66,12 @@ async function findQuote(tenantId: string, id: QueryValue): Promise<Quote> {
  * What a status change says when the quote no longer stands in the status it
  * needs: a stale table (another user just sent it) gets a clear message.
  */
-const NOT_IN_STATUS = new Map<QuoteStatus, string>([
-  ["draft", "$helio.sales.quotes.errors.notDraft"],
-  ["sent", "$helio.sales.quotes.errors.notSent"],
-]);
-
 const notInStatus = (status: QuoteStatus): HTTPResult =>
   refuse(
     409,
-    NOT_IN_STATUS.get(status) ?? "$helio.sales.quotes.errors.notSent",
+    status === "draft"
+      ? "$helio.sales.quotes.errors.notDraft"
+      : "$helio.sales.quotes.errors.notSent",
   );
 
 async function quoteIn(
@@ -256,7 +250,7 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
   @Post("reject")
   async reject(
     @Parameter("id", "query") id: QueryValue,
-    @JSONBody() body: RejectBody | undefined,
+    @JSONBody() body: { reason?: JsonValue } | undefined,
     @AuthUserWithPermission(canEdit) _user: User,
   ): Promise<{ ok: true }> {
     const quote = await quoteIn(this.tenantId, id, "sent");
@@ -283,9 +277,7 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
     if (quote.status === "draft" || !quote.portalToken) {
       throw refuse(409, "$helio.sales.quotes.errors.noPortalLink");
     }
-    return {
-      url: `${PORTAL_BASE_URL}/${encodeURIComponent(quote.number)}?t=${quote.portalToken}`,
-    };
+    return { url: quotePortalUrl(quote) };
   }
 
   /** The quote as a PDF, in the reader's language. */

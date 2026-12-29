@@ -238,13 +238,6 @@ class quoteDataAPI extends DataController(
     filterable: true,
     readonlyBehavior: HIDDEN_ON_NEW,
     display: new DefaultDisplays.StatusPillDisplay({
-      tones: {
-        draft: "neutral",
-        sent: "info",
-        accepted: "success",
-        rejected: "error",
-        expired: "warning",
-      },
       subField: "statusDetail",
       subTone: "muted",
       liveValues: ["sent"],
@@ -354,9 +347,7 @@ class quoteDataAPI extends DataController(
 
   /**
    * A new quote is issued today and holds VALIDITY_DAYS (see `creation`);
-   * sending it renews a validity that ran out. Read-only in the forms: they
-   * only read a field's default access mode, not its per-action overrides, so
-   * "writable on edit only" cannot be shown.
+   * sending it renews a validity that ran out.
    */
   @Listable()
   @Sortable()
@@ -382,7 +373,6 @@ class quoteDataAPI extends DataController(
     readonlyBehavior: HIDDEN_ON_NEW,
     display: new DefaultDisplays.RelativeDateDisplay({
       soonWithinMs: EXPIRING_WITHIN_MS,
-      soonTone: "warning",
       pastStyle: "day",
       pastTone: "dimmed",
     }),

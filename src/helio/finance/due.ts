@@ -14,6 +14,6 @@ export function daysLate(dueAt: Date, now = helioNow()): number {
 }
 
 /** Whether the due date is over: from the day after it. */
-export function isPastDue(dueAt: Date, now = helioNow()): boolean {
-  return daysLate(dueAt, now) >= 1;
+export function isPastDue(dueAt: Date): boolean {
+  return daysLate(dueAt) >= 1;
 }

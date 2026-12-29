@@ -1,16 +1,14 @@
 import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
-import { DAY_MS } from "../shared/seed";
 import { SiteModel } from "./database";
-import { type FleetSite, lastSeenAt, loadFleet, round1 } from "./fleet";
+import { lastSeenAt, loadFleet, round1 } from "./fleet";
 import { TELEMETRY_TOPIC } from "./links";
 import { startOfLocalDay } from "../shared/office-time";
 import { energyKwh, REPORT_INTERVAL_MS } from "./solar";
-import { liveWorkspaces } from "../shared/live-workspaces";
+import { liveWorkspaces, simulatorsEnabled } from "../shared/live-workspaces";
 
 const ROUNDS_PER_WRITE = 6;
-const HISTORY_DAYS = 7;
 /** One timer per process, even across hot reloads of this file. */
 const TIMER_KEY = Symbol.for("helio.monitoring.simulator");
 
@@ -36,20 +34,6 @@ interface Reports {
 const reports = new Map<string, Reports>();
 let isRunning = false;
 
-/** True unless the environment switched the Helio simulators off. */
-export function simulatorsEnabled(): boolean {
-  return process.env.HELIO_SIMULATORS?.toLowerCase() !== "off";
-}
-
-/** Daily energy of the last seven complete days, oldest first. */
-function lastDays(site: FleetSite, now: number): number[] {
-  const today = startOfLocalDay(now);
-  return Array.from({ length: HISTORY_DAYS }, (_, at) => {
-    const from = today - (HISTORY_DAYS - at) * DAY_MS;
-    return round1(energyKwh([site], from, from + DAY_MS, now));
-  });
-}
-
 /** Writes the latest figures of a workspace's sites still reporting, and answers their ids. */
 async function persistReadings(
   tenantId: string,
@@ -63,7 +47,6 @@ async function persistReadings(
     reporting.map((site) =>
       model.update(site.id, {
         todayKwh: round1(energyKwh([site], today, now, now)),
-        last7Days: lastDays(site, now),
         lastSeenAt: new Date(lastSeenAt(site, now)),
       }),
     ),

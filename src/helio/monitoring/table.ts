@@ -157,7 +157,6 @@ const columns = {
     }),
     sortable: true,
     size: 205,
-    order: 1,
   },
   city: {
     name: "$helio.monitoring.table.columns.city",
@@ -166,19 +165,15 @@ const columns = {
     sortable: true,
     isVisible: false,
     size: 130,
-    order: 2,
   },
   inverterStatus: {
     name: "$helio.monitoring.table.columns.inverter",
     type: new DefaultDataTypes.SelectType({ items: [...INVERTER_STATUSES] }),
     display: new DefaultDisplays.StatusPillDisplay({
-      tones: { online: "success", degraded: "warning", offline: "error" },
       liveValues: ["online"],
       subField: "statusDetail",
     }),
     sortable: true,
-    size: 150,
-    order: 3,
   },
   powerKw: {
     name: "$helio.monitoring.table.columns.power",
@@ -189,8 +184,6 @@ const columns = {
       subField: "powerShare",
     }),
     sortable: true,
-    size: 150,
-    order: 4,
   },
   capacityKwp: {
     name: "$helio.monitoring.table.columns.capacity",
@@ -201,7 +194,6 @@ const columns = {
     }),
     sortable: true,
     size: 135,
-    order: 5,
   },
   periodKwh: {
     name: "$helio.monitoring.table.columns.period",
@@ -212,7 +204,6 @@ const columns = {
     }),
     sortable: true,
     size: 125,
-    order: 6,
   },
   periodTrend: {
     name: "$helio.monitoring.table.columns.trend",
@@ -223,7 +214,6 @@ const columns = {
       tone: "warning",
     }),
     size: 115,
-    order: 7,
   },
   todayKwh: {
     name: "$helio.monitoring.table.columns.today",
@@ -234,7 +224,6 @@ const columns = {
     }),
     sortable: true,
     size: 155,
-    order: 8,
   },
   lastSeenAt: {
     name: "$helio.monitoring.table.columns.lastSeen",
@@ -247,7 +236,6 @@ const columns = {
     sortable: true,
     isVisible: false,
     size: 130,
-    order: 9,
   },
 };
 

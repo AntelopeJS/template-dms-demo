@@ -1,3 +1,5 @@
+import type { PaymentMethod } from "./database";
+
 /**
  * Wording of the invoice document, in the reader's language. The document is a
  * file the server writes, not a dashboard text: the frontend's i18n catalogs
@@ -11,7 +13,6 @@ export interface DocumentTexts {
   dueAt: string;
   billedTo: string;
   vatNumber: string;
-  reference: string;
   project: string;
   quote: string;
   description: string;
@@ -37,7 +38,7 @@ export interface DocumentTexts {
    */
   legal: (interest: string | undefined, fee: string | undefined) => string;
   demo: string;
-  methods: Record<string, string>;
+  methods: Record<PaymentMethod, string>;
 }
 
 const FR: DocumentTexts = {
@@ -48,7 +49,6 @@ const FR: DocumentTexts = {
   dueAt: "Échéance",
   billedTo: "Facturé à",
   vatNumber: "N° TVA",
-  reference: "Références",
   project: "Chantier",
   quote: "Devis",
   description: "Description",
@@ -90,7 +90,6 @@ const EN: DocumentTexts = {
   dueAt: "Due date",
   billedTo: "Billed to",
   vatNumber: "VAT no.",
-  reference: "References",
   project: "Project",
   quote: "Quote",
   description: "Description",

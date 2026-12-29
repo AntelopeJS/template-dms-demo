@@ -8,13 +8,12 @@ import { memberRegion, regionOfProvince } from "../team/regions";
  * when nobody else is free.
  */
 const AFTER_SALES = "team-09";
-/** The technicians in the order they are picked, after-sales last. */
-const TECHNICIANS = [
-  ...teamIdsByRole("technician").filter((id) => id !== AFTER_SALES),
-  AFTER_SALES,
-];
 /** The technicians who lead a site by default: all but after-sales. */
-const INSTALLERS = TECHNICIANS.filter((id) => id !== AFTER_SALES);
+const INSTALLERS = teamIdsByRole("technician").filter(
+  (id) => id !== AFTER_SALES,
+);
+/** The technicians in the order they are picked, after-sales last. */
+const TECHNICIANS = [...INSTALLERS, AFTER_SALES];
 
 /** The usual partner of each team member, who joins a site first. */
 const PARTNERS: ReadonlyMap<string, string> = new Map([

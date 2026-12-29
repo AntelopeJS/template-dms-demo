@@ -3,14 +3,13 @@ import { customerFacts, isBusiness } from "../projects/crm-facts";
 import { nextWorkday, previousWorkday } from "../projects/calendar";
 import { type ProjectPlan, projectPlans } from "../projects/plan";
 import { quoteTotals, VAT_BUSINESS, VAT_RESIDENTIAL } from "../sales/lines";
-import type { QuoteLine } from "../sales/database";
 import { COUNTS, invoiceId, PRODUCT_ROSTER } from "../shared/roster";
 import { createRng, DAY_MS, perSeed, type Rng } from "../shared/seed";
 import type { Invoice, PaymentMethod } from "./database";
 import { isPastDue } from "./due";
 import { helioNow } from "../shared/clock";
 
-export type InvoiceSeed = Pick<
+type InvoiceSeed = Pick<
   Invoice,
   | "_id"
   | "number"
@@ -116,30 +115,14 @@ function serviceDraft(rng: Rng, site: SiteSeed): InvoiceDraft {
     ["call", 3],
     ["cleaning", 1],
   ] as const);
-  const lines: QuoteLine[] = {
-    maintenance: [
-      { product: "prod-22", label: "", qty: 1, unitPrice: price("prod-22") },
-    ],
-    monitoring: [
-      { product: "prod-23", label: "", qty: 1, unitPrice: price("prod-23") },
-    ],
-    call: [
-      {
-        product: "prod-21",
-        label: "",
-        qty: rng.int(1, 4),
-        unitPrice: price("prod-21"),
-      },
-    ],
-    cleaning: [
-      {
-        product: "prod-24",
-        label: "",
-        qty: Math.round(site.capacityKwp * 2.4),
-        unitPrice: price("prod-24"),
-      },
-    ],
-  }[kind];
+  const [product, qty] = (
+    {
+      maintenance: ["prod-22", 1],
+      monitoring: ["prod-23", 1],
+      call: ["prod-21", rng.int(1, 4)],
+      cleaning: ["prod-24", Math.round(site.capacityKwp * 2.4)],
+    } satisfies Record<typeof kind, [string, number]>
+  )[kind];
   const vatRate =
     business || kind === "monitoring" ? VAT_BUSINESS : VAT_RESIDENTIAL;
   const since = Math.min(
@@ -149,7 +132,7 @@ function serviceDraft(rng: Rng, site: SiteSeed): InvoiceDraft {
   return {
     customer: site.customer,
     business,
-    amountExcl: quoteTotals(lines, vatRate).subtotal,
+    amountExcl: qty * price(product),
     vatRate,
     issuedAt: previousWorkday(
       plusDays(new Date(helioNow()), -rng.int(1, Math.max(2, since))),

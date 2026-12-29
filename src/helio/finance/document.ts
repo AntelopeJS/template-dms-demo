@@ -23,7 +23,6 @@ interface DocumentParty {
   contactName?: string;
   vatNumber?: string | null;
   address?: DefaultDataTypes.Address;
-  email?: string;
 }
 
 interface DocumentData {
@@ -106,11 +105,7 @@ export async function loadDocumentData(
   return {
     invoice,
     company: companyIdentity(settings),
-    terms: {
-      invoiceFooter: settings.invoiceFooter,
-      lateInterestRate: settings.lateInterestRate,
-      recoveryFee: settings.recoveryFee,
-    },
+    terms: settings,
     customer: customer ?? { name: invoice.customer },
     projectCode: project?.code,
     quoteNumber: quote?.number,
@@ -204,11 +199,7 @@ function linesBlock(data: DocumentData, texts: DocumentTexts): string {
     : texts.serviceLine;
   const vatLabel = `${texts.vat} ${format.percent(invoice.vatRate)}`;
   const paid =
-    invoice.status === "paid"
-      ? invoice.total
-      : invoice.status === "cancelled"
-        ? 0
-        : invoice.total - invoice.amountDue;
+    invoice.status === "cancelled" ? 0 : invoice.total - invoice.amountDue;
   const totals: Array<[string, number, string?]> = [
     [texts.amountExcl, invoice.amountExcl],
     [vatLabel, invoice.vatAmount],
@@ -230,14 +221,12 @@ function paymentBlock(data: DocumentData, texts: DocumentTexts): string {
   const { invoice } = data;
   const format = formatters(texts);
   if (invoice.status === "paid") {
-    const method =
-      texts.methods[invoice.paymentMethod] ?? invoice.paymentMethod;
     return `<section class="payment"><h3>${escapeHtml(texts.paymentTitle)}</h3><p>${escapeHtml(
       fill(
         texts.paidOn,
         new Map([
           ["date", format.date(invoice.paidAt)],
-          ["method", method],
+          ["method", texts.methods[invoice.paymentMethod]],
         ]),
       ),
     )}</p></section>`;

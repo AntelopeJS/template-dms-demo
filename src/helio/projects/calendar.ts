@@ -36,16 +36,12 @@ export function addWorkdays(date: Date, count: number): Date {
 
 /** The date itself on a working day, else the next working day. */
 export function nextWorkday(date: Date): Date {
-  const result = new Date(date);
-  while (!isWorkday(result)) result.setDate(result.getDate() + 1);
-  return result;
+  return isWorkday(date) ? new Date(date) : addWorkdays(date, 1);
 }
 
 /** The date itself on a working day, else the working day before. */
 export function previousWorkday(date: Date): Date {
-  const result = new Date(date);
-  while (!isWorkday(result)) result.setDate(result.getDate() - 1);
-  return result;
+  return isWorkday(date) ? new Date(date) : addWorkdays(date, -1);
 }
 
 /** The same day at a given hour. */
