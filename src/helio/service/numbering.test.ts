@@ -42,6 +42,14 @@ void describe("the number of a ticket", () => {
     assert.strictEqual(await nextTicketNumber(TENANT), "T-1010");
   });
 
+  void it("follows one typed in small letters, which it would repeat", async () => {
+    storeRows(TicketModel, [
+      ticketOf("t1", "T-1009"),
+      ticketOf("t2", "t-1010"),
+    ]);
+    assert.strictEqual(await nextTicketNumber(TENANT), "T-1011");
+  });
+
   void it("is given to each row of an imported file that leaves it empty", async () => {
     storeRows(TicketModel, [ticketOf("t1", "T-1009")]);
     storeRows(HelioSettingsModel, []);

@@ -1,10 +1,11 @@
 import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
+import { DuplicateKeyError } from "@antelopejs/interface-database";
 import * as realtime from "@antelopejs/interface-dms/realtime";
 import { Site, SiteModel } from "../../monitoring/database";
 import {
   RetiredTicketNumberModel,
-  type Ticket,
+  Ticket,
   TicketModel,
 } from "../../service/database";
 import { HelioSettings, HelioSettingsModel } from "../../settings/database";
@@ -71,5 +72,20 @@ void describe("the ticket of a monitoring alert", () => {
       [true, false, false],
     );
     assert.strictEqual(tickets.length, 1);
+  });
+
+  void it("takes the number after when another server stored its own first", async () => {
+    const tickets = openDesk();
+    mock.method(TicketModel.prototype, "insert", async (ticket: Ticket) => {
+      if (tickets.length > 0) return tickets.push(ticket);
+      const { number } = ticket;
+      tickets.push(Object.assign(new Ticket(), { _id: "other", number }));
+      throw new DuplicateKeyError("number", ["number"]);
+    });
+    const { number } = await receive("inverter_offline");
+    assert.deepStrictEqual(
+      [number, ...tickets.map((ticket) => ticket.number)],
+      ["T-2", "T-1", "T-2"],
+    );
   });
 });
