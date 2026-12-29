@@ -6,19 +6,20 @@ import type {
   HeadingBlock,
   LocaleContent,
   ParagraphBlock,
+  TemplateDeclaration,
   TotalBlock,
   VariableDefinition,
   VariableType,
 } from "@antelopejs/interface-dms-mailing";
 import type { MailLocale } from "./format";
 
+export type HelioTemplateDeclaration = Omit<
+  TemplateDeclaration,
+  "tenantId" | "category"
+>;
+
 const HEADING_SIZE = 22;
 
-/**
- * A heading block. This and the other block builders take an explicit, stable
- * id: the Mailing module fingerprints a declaration to tell "unchanged" from
- * "updated", so generated ids would republish on each boot.
- */
 export function heading(id: string, text: string): HeadingBlock {
   return {
     id,
@@ -47,18 +48,10 @@ export function button(id: string, text: string, href: string): ButtonBlock {
   return { id, type: "button", text, href, align: "left", visibleIf: null };
 }
 
-/** The English footer sentence, which a locale without its own sentence takes. */
-const FOOTER_TEXT_EN =
-  "Helio SRL · Rue de l'Énergie 12, 4040 Herstal · VAT BE0742.318.065 · You receive this e-mail about your Helio installation.";
-
-/** The footer sentence of each locale. */
-const FOOTER_TEXT = new Map<MailLocale, string>([
-  [
-    "fr",
-    "Helio SRL · Rue de l'Énergie 12, 4040 Herstal · TVA BE0742.318.065 · Vous recevez cet e-mail dans le cadre de votre installation Helio.",
-  ],
-  ["en", FOOTER_TEXT_EN],
-]);
+const FOOTER_TEXT: Record<MailLocale, string> = {
+  fr: "Helio SRL · Rue de l'Énergie 12, 4040 Herstal · TVA BE0742.318.065 · Vous recevez cet e-mail dans le cadre de votre installation Helio.",
+  en: "Helio SRL · Rue de l'Énergie 12, 4040 Herstal · VAT BE0742.318.065 · You receive this e-mail about your Helio installation.",
+};
 
 /**
  * The footer of a transactional e-mail: it says why the e-mail was sent and
@@ -69,7 +62,7 @@ function footer(locale: MailLocale): FooterBlock {
   return {
     id: "footer",
     type: "footer",
-    text: FOOTER_TEXT.get(locale) ?? FOOTER_TEXT_EN,
+    text: FOOTER_TEXT[locale],
     unsubscribeLabel: "",
     preferencesLabel: "",
     visibleIf: null,
@@ -86,7 +79,6 @@ export function localeContent(
   return { subject, preheader, blocks: [...blocks, footer(locale)] };
 }
 
-/** A required variable of the given type. */
 export function variable(path: string, type: VariableType): VariableDefinition {
   return { path, type, required: true };
 }

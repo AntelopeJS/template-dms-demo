@@ -1,17 +1,14 @@
-import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
-import type {
-  Condition,
-  TemplateDeclaration,
-} from "@antelopejs/interface-dms-mailing";
+import type { Condition } from "@antelopejs/interface-dms-mailing";
 import {
   button,
   fact,
   heading,
+  type HelioTemplateDeclaration,
   localeContent,
   paragraph,
   variable,
 } from "./blocks";
-import { HELIO_MAIL_CATEGORY, HELIO_TEMPLATES } from "./format";
+import { HELIO_TEMPLATES } from "./format";
 
 const TEST_INVOICE = {
   number: "F-2026-0315",
@@ -23,11 +20,9 @@ const TEST_INVOICE = {
   url: "https://portail.helio.example/factures/F-2026-0315",
 };
 
-const invoiceIssued: TemplateDeclaration = {
-  tenantId: DEFAULT_TENANT_ID,
+const invoiceIssued: HelioTemplateDeclaration = {
   slug: HELIO_TEMPLATES.invoiceIssued,
   name: { en: "Invoice issued", fr: "Facture émise" },
-  category: HELIO_MAIL_CATEGORY,
   variables: [
     variable("customer.name", "string"),
     variable("invoice.number", "string"),
@@ -103,14 +98,12 @@ const FIRM_REMINDER: Condition = {
   value: "friendly",
 };
 
-const invoiceReminder: TemplateDeclaration = {
-  tenantId: DEFAULT_TENANT_ID,
+const invoiceReminder: HelioTemplateDeclaration = {
   slug: HELIO_TEMPLATES.invoiceReminder,
   name: {
     en: "Invoice payment reminder",
     fr: "Relance de paiement de facture",
   },
-  category: HELIO_MAIL_CATEGORY,
   variables: [
     variable("customer.name", "string"),
     variable("invoice.number", "string"),

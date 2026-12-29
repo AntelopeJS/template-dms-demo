@@ -1,8 +1,11 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { DEFAULT_COMPANY } from "../settings/company";
+import { companyIdentity } from "../settings/company";
+import { buildDefaultSettings } from "../settings/defaults";
 import { Quote } from "./database";
 import { renderQuoteDocument } from "./document";
+
+const DEFAULT_COMPANY = companyIdentity(buildDefaultSettings("default"));
 
 const printed = (vatRate: number, company = DEFAULT_COMPANY): string => {
   const quote = Object.assign(new Quote(), {

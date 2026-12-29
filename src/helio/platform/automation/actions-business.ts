@@ -23,7 +23,6 @@ import { QuoteModel } from "../../sales/database";
 import { QUOTES_PAGE_URL } from "../../sales/links";
 import { currentSettings, reminderSteps } from "../../settings/current";
 import type { ReminderStep } from "../../settings/types";
-import { toEuros } from "../../shared/money";
 import { DAY_MS } from "../../shared/seed";
 import {
   mailInstallation,
@@ -32,16 +31,11 @@ import {
   noticedRecords,
   recordNotice,
 } from "../mailing";
+import { formatMoney } from "../mailing/format";
+import { SENT_STATUSES } from "../mailing/send";
 import { helioNow } from "../../shared/clock";
 import { isWorkspaceServed } from "../workspace-data";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
-
-const SENT = new Set(["queued", "sent", "delivered"]);
-
-const money = (amountInCents: number) =>
-  new Intl.NumberFormat("fr-BE", { style: "currency", currency: "EUR" }).format(
-    toEuros(amountInCents),
-  );
 
 interface ReminderInput {
   minDaysOverdue?: number;
@@ -137,7 +131,7 @@ async function remindWorkspace(
         reminderNumber,
         MAIL_SOURCES.overdueReminders,
       );
-      if (result && SENT.has(result.status)) sent += 1;
+      if (result && SENT_STATUSES.has(result.status)) sent += 1;
       else log("warn", `reminder for ${invoice.number} not delivered`);
       return !!result && result.status !== "failed";
     };
@@ -242,7 +236,7 @@ const remindOverdueInvoices: ActionType<ReminderInput, ReminderOutput> = {
       amountDue,
       summary:
         reminded.length > 0
-          ? `${reminded.map(({ number }) => number).join(", ")} · ${money(amountDue)}`
+          ? `${reminded.map(({ number }) => number).join(", ")} · ${formatMoney(amountDue, "fr")}`
           : "",
     };
   },
@@ -407,7 +401,7 @@ const confirmInstallations: ActionType<
     const confirmed: string[] = [];
     for (const project of projects) {
       const result = await mailInstallation(DEFAULT_TENANT_ID, project);
-      if (result && SENT.has(result.status)) {
+      if (result && SENT_STATUSES.has(result.status)) {
         await recordNotice(
           DEFAULT_TENANT_ID,
           "installation",

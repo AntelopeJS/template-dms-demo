@@ -9,6 +9,7 @@ import { InvoiceModel } from "../finance/database";
 import type { Invoice } from "../finance/database";
 import { isBilled } from "../finance/kpis";
 import { quoteController } from "../sales/controller";
+import { formatAddress } from "../platform/mailing/format";
 import { QuoteModel } from "../sales/database";
 import type { Quote } from "../sales/database";
 import { teamController } from "../team/controller";
@@ -165,12 +166,7 @@ export function invoiceTotals(invoices: Invoice[]): InvoiceTotals {
 
 /** The site address on one line, as a crew types it in a GPS. */
 export function addressLine(project: Project): string {
-  const { streetName, houseNumber, boxNumber, postalCode, city } =
-    project.address ?? {};
-  const box = boxNumber && `bte ${boxNumber}`;
-  const street = [streetName, houseNumber, box].filter(Boolean).join(" ");
-  const town = [postalCode, city].filter(Boolean).join(" ");
-  return [street, town].filter(Boolean).join(", ");
+  return formatAddress(project.address);
 }
 
 /** Whether the day of the planned end is over while the project is not finished. */

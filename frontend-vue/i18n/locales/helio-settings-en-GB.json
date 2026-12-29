@@ -35,7 +35,6 @@
       },
       "fields": {
         "companyName": "Company name",
-        "legalForm": "Legal form",
         "enterpriseNumber": "Enterprise number",
         "vatNumber": "VAT number",
         "address": "Registered office",
@@ -165,13 +164,6 @@
         "addReminder": "Add a reminder",
         "addWebhook": "Add a webhook",
         "addHeader": "Add a header"
-      },
-      "legalForms": {
-        "srl": "Private limited company (SRL)",
-        "sa": "Public limited company (SA)",
-        "sc": "Cooperative company (SC)",
-        "snc": "General partnership (SNC)",
-        "sole": "Sole trader"
       },
       "weekdays": {
         "mon": "Monday",

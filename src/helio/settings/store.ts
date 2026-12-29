@@ -13,9 +13,8 @@ import {
 import { isText, type JsonObject } from "../shared/json";
 import { TeamMemberModel } from "../team/database";
 import { HelioSettingsModel } from "./database";
-import { buildDefaultSettings, generateApiKey, pickerDay } from "./defaults";
+import { buildDefaultSettings, generateApiKey } from "./defaults";
 import {
-  type DateRange,
   type HelioSettingsValues,
   type ToggleableValue,
   settingsId,
@@ -105,30 +104,6 @@ async function joinTechnician(
   return { _id: member._id, name: member.name, avatar: member.avatar };
 }
 
-/**
- * A day already at UTC midnight is the picker's own; any other time is a day
- * stamped at local midnight by an earlier seed, moved to the day it meant.
- */
-function asPickerDay(value: Date | string): Date {
-  const date = new Date(value);
-  return date.getUTCHours() === 0 && date.getUTCMinutes() === 0
-    ? date
-    : pickerDay(date);
-}
-
-function closureDays(
-  values: HelioSettingsValues,
-): Pick<HelioSettingsValues, "winterClosure" | "bridgeDays"> {
-  const range: DateRange | undefined = values.winterClosure;
-  return {
-    winterClosure:
-      range?.start && range.end
-        ? { start: asPickerDay(range.start), end: asPickerDay(range.end) }
-        : range,
-    bridgeDays: (values.bridgeDays ?? []).map(asPickerDay),
-  };
-}
-
 async function toFormValues(
   tenantId: string,
   values: HelioSettingsValues,
@@ -136,7 +111,6 @@ async function toFormValues(
   const { smtpPassword: _secret, defaultTechnician, ...served } = values;
   return {
     ...served,
-    ...closureDays(values),
     defaultTechnician: await joinTechnician(tenantId, defaultTechnician),
   };
 }
@@ -257,7 +231,7 @@ export async function saveSettings(
   );
 }
 
-/** Issues a new API key; the previous one stops working at once. */
+/** Issues and stores a new API key. */
 export async function rotateApiKey(
   tenantId: string,
 ): Promise<{ value: string }> {
@@ -267,8 +241,8 @@ export async function rotateApiKey(
 }
 
 /**
- * Puts every setting back to Helio's defaults. Credentials survive: the API
- * key and the SMTP password keep integrations running through a reset.
+ * Puts every setting back to Helio's defaults, keeping the stored API key and
+ * SMTP password.
  */
 export async function resetSettings(tenantId: string): Promise<{ ok: true }> {
   const {
@@ -279,9 +253,4 @@ export async function resetSettings(tenantId: string): Promise<{ ok: true }> {
   } = buildDefaultSettings(tenantId);
   await writeStored(tenantId, defaults);
   return { ok: true };
-}
-
-/** The company name, typed to confirm the reset. */
-export async function readCompanyName(tenantId: string): Promise<string> {
-  return (await readStored(tenantId)).companyName;
 }

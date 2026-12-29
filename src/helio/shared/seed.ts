@@ -1,7 +1,8 @@
 import { helioNow } from "./clock";
 import { atLocalHour } from "./office-time";
 
-export const DAY_MS = 24 * 60 * 60 * 1000;
+export const HOUR_MS = 60 * 60 * 1000;
+export const DAY_MS = 24 * HOUR_MS;
 
 /** How long one build of the sample rows serves the workspaces opened. */
 const SEED_KEPT_MS = 60 * 60 * 1000;
@@ -83,11 +84,6 @@ export function createRng(seed: number): Rng {
  */
 export function daysFromNow(days: number, hour = 10): Date {
   return new Date(atLocalHour(helioNow(), hour, days));
-}
-
-/** Rounds a 0-1 ratio, such as a probability, to two decimals. */
-export function roundRatio(ratio: number): number {
-  return Math.round(ratio * 100) / 100;
 }
 
 /** Zero-padded id: `padId("cust", 7, 3)` → `cust-007`. */

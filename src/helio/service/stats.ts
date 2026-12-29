@@ -18,15 +18,11 @@ const count = (value: number) => ({ type: "count", value }) as const;
 
 /** Average hours from creation to resolution of the tickets resolved in the last 30 days, or 0 when there are none. */
 function averageResolutionHours(tickets: Ticket[], now: number): number {
-  const durations = tickets
-    .filter(
-      (ticket) =>
-        ticket.resolvedAt && now - ticket.resolvedAt.getTime() <= MONTH_MS,
-    )
-    .map(
-      (ticket) =>
-        (ticket.resolvedAt?.getTime() ?? 0) - ticket.createdAt.getTime(),
-    );
+  const durations = tickets.flatMap((ticket) =>
+    ticket.resolvedAt && now - ticket.resolvedAt.getTime() <= MONTH_MS
+      ? [ticket.resolvedAt.getTime() - ticket.createdAt.getTime()]
+      : [],
+  );
   if (durations.length === 0) return 0;
   const total = durations.reduce((sum, duration) => sum + duration, 0);
   return total / durations.length / HOUR_MS;

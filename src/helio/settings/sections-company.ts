@@ -5,7 +5,6 @@ import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/defa
 import type { FormSection } from "@antelopejs/interface-dms/base/form";
 import { AssetType } from "@antelopejs/interface-dms-media";
 import { DEFAULT_BRAND_COLOR } from "./defaults";
-import { LEGAL_FORMS } from "./options";
 import {
   EMAIL_LENGTH,
   limited,
@@ -35,12 +34,6 @@ const identitySection: FormSection = {
       id: "companyName",
       label: "$helio.settings.fields.companyName",
       type: new DefaultDataTypes.StringType({ maxLength: 80, showCount: true }),
-      required: true,
-    },
-    {
-      id: "legalForm",
-      label: "$helio.settings.fields.legalForm",
-      type: new DefaultDataTypes.SelectType({ items: LEGAL_FORMS }),
       required: true,
     },
     {
@@ -197,7 +190,6 @@ function brandingSection(page: ControllerClass): FormSection {
   };
 }
 
-/** The Company part of the settings form: identity, then branding. */
 export function companySections(page: ControllerClass): FormSection[] {
   return [identitySection, brandingSection(page)];
 }

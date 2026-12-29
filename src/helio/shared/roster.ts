@@ -2,7 +2,7 @@ import { padId } from "./seed";
 
 export type TeamRole = "manager" | "sales" | "technician" | "office";
 
-export interface TeamRosterEntry {
+interface TeamRosterEntry {
   id: string;
   name: string;
   email: string;
@@ -89,7 +89,7 @@ export const TEAM_ROSTER: readonly TeamRosterEntry[] = [
 export const teamIdsByRole = (role: TeamRole): string[] =>
   TEAM_ROSTER.filter((member) => member.role === role).map(({ id }) => id);
 
-export interface ProductCategoryRosterEntry {
+interface ProductCategoryRosterEntry {
   id: string;
   name: { en: string; fr: string };
   parent?: string;

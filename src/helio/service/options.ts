@@ -3,6 +3,14 @@ import type { TicketPriority } from "./database";
 /** Where the service desk lives (the page's category chain and id). */
 export const SERVICE_DESK_PATH = "/helio/operations/service";
 
+/** The service desk URL filtered to one ticket by number. */
+export const ticketDeskLink = (number: string): string =>
+  `${SERVICE_DESK_PATH}?ticket=${encodeURIComponent(number)}`;
+
+/** Whether a ticket status marks the ticket as finished. */
+export const isClosedTicketStatus = (status: string | undefined): boolean =>
+  status === "resolved" || status === "closed";
+
 /**
  * Published whenever tickets change outside the data controller's own routes
  * (the simulator, the bulk actions): the desk's table, stats and badges read

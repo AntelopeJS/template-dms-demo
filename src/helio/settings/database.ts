@@ -26,7 +26,6 @@ export class HelioSettings extends Table {
   @Field("string") declare _id: string;
 
   @Field("string") declare companyName: string;
-  @Field("string") declare legalForm: string;
   @Field("string") declare enterpriseNumber: string;
   @Field("string") declare vatNumber: string;
   @Field("any") declare address: DefaultDataTypes.Address;

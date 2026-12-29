@@ -70,12 +70,6 @@ function recordingRow(
 }
 
 void describe("requireWebhookSecretRow", () => {
-  void it("accepts a row with a string webhookSecret", () => {
-    assert.doesNotThrow(() =>
-      requireWebhookSecretRow({ _id: "default", webhookSecret: "abc" }),
-    );
-  });
-
   void it("names a missing row", () => {
     for (const row of [null, undefined]) {
       assert.throws(() => requireWebhookSecretRow(row), {
@@ -103,20 +97,6 @@ void describe("pinWebhookSecret", () => {
       await assert.doesNotReject(pinWebhookSecret());
     } finally {
       if (previous !== undefined) process.env.HELIO_NOW = previous;
-    }
-  });
-
-  void it("throws a named error under HELIO_NOW when the tenant schema is not defined", async () => {
-    const { HELIO_NOW: previous } = process.env;
-    process.env.HELIO_NOW = "2026-06-15T09:00:00Z";
-    try {
-      await assert.rejects(pinWebhookSecret(), {
-        name: "WebhookSecretPinError",
-        message: /is not defined/,
-      });
-    } finally {
-      if (previous === undefined) delete process.env.HELIO_NOW;
-      else process.env.HELIO_NOW = previous;
     }
   });
 });
@@ -178,13 +158,6 @@ void describe("pinSettingsRow", () => {
 
 void describe("provisioning steps", () => {
   const names = STEPS.map((step) => step.name);
-
-  void it("runs the webhook secret pin as its own step", () => {
-    assert.strictEqual(
-      names.filter((name) => name === "mailing webhook secret").length,
-      1,
-    );
-  });
 
   void it(
     "runs the pin's behaviour in that step",

@@ -21,24 +21,7 @@ import { SLA_HOURS } from "./options";
 import { SUBJECTS } from "./subjects";
 import { helioNow } from "../shared/clock";
 
-export type TicketSeed = Pick<
-  Ticket,
-  | "_id"
-  | "number"
-  | "subject"
-  | "customer"
-  | "site"
-  | "category"
-  | "priority"
-  | "status"
-  | "channel"
-  | "assignee"
-  | "slaDueAt"
-  | "createdAt"
-  | "resolvedAt"
-  | "description"
-  | "pinned"
->;
+export type TicketSeed = Pick<Ticket, keyof Ticket>;
 
 const HOUR_MS = 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
@@ -230,19 +213,12 @@ function urgentDrafts(rng: Rng, sites: SiteSeed[]): TicketDraft[] {
 function toSeed(rng: Rng, draft: TicketDraft, index: number): TicketSeed {
   const text = rng.pick(SUBJECTS[draft.category]);
   return {
+    ...draft,
     _id: ticketId(index),
     number: "",
     subject: text.subject,
-    customer: draft.customer,
     site: draft.site?._id,
-    category: draft.category,
-    priority: draft.priority,
-    status: draft.status,
-    channel: draft.channel,
-    assignee: draft.assignee,
     slaDueAt: new Date(draft.createdAt.getTime() + slaMs(draft.priority)),
-    createdAt: draft.createdAt,
-    resolvedAt: draft.resolvedAt,
     description: text.description,
     pinned: false,
   };

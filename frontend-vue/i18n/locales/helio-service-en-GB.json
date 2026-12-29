@@ -160,7 +160,6 @@
       "quickView": {
         "action": "Quick view",
         "title": "Ticket",
-        "description": "The customer's request, its SLA and who handles it.",
         "position": "Ticket {index} of {total}",
         "notFoundTitle": "This ticket no longer exists",
         "notFoundDescription": "It was deleted, or the link is wrong."

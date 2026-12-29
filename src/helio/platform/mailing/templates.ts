@@ -27,6 +27,7 @@ export async function declareTemplates(tenantId: string): Promise<void> {
     const { outcome } = await DeclareTemplate({
       ...template,
       tenantId,
+      category: HELIO_MAIL_CATEGORY,
       author: "Helio",
     });
     if (outcome === "created") created.push(template.slug);

@@ -10,7 +10,7 @@ import { CustomerModel } from "../crm/database";
 import { currentSettings } from "../settings/current";
 import { TeamMemberModel } from "../team/database";
 import type { Ticket } from "./database";
-import { SERVICE_DESK_PATH } from "./options";
+import { ticketDeskLink } from "./options";
 import { TenantMemberModel } from "@antelopejs/interface-dms/db";
 
 /**
@@ -84,9 +84,7 @@ export async function notifyUrgentTicket(
         customer: customer?.name ?? "",
       })
       .subject(urgentTicketSubject)
-      .linkTo(
-        `${SERVICE_DESK_PATH}?ticket=${encodeURIComponent(ticket.number)}`,
-      )
+      .linkTo(ticketDeskLink(ticket.number))
       .build()
       .toUsers(readers, { readScope: "shared", tenantId });
   } catch (error) {

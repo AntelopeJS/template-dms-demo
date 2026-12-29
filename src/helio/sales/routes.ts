@@ -20,7 +20,8 @@ import { CustomerModel, DealModel } from "../crm/database";
 import { fireQuoteAccepted } from "../platform/automation/events";
 import { quotePortalUrl } from "../platform/mailing/mails";
 import { mailQuoteAccepted, mailQuoteSent } from "../platform/mailing/send";
-import { readCompanyIdentity } from "../settings/company";
+import { companyIdentity } from "../settings/company";
+import { currentSettings } from "../settings/current";
 import { DAY_MS } from "../shared/seed";
 import { type Quote, QuoteModel, type QuoteStatus } from "./database";
 import { renderQuoteDocument } from "./document";
@@ -297,7 +298,7 @@ export class HelioQuoteRoutes extends Controller(QUOTE_ACTIONS_API) {
     ]);
     const pdf = renderQuoteDocument({
       skus: new Map(products.map(({ _id, sku }) => [_id, sku])),
-      company: await readCompanyIdentity(this.tenantId),
+      company: companyIdentity(await currentSettings(this.tenantId)),
       quote,
       customer,
       dealTitle: deal?.title,

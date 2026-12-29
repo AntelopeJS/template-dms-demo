@@ -35,7 +35,7 @@ export const MAIL_SOURCES = {
   installationConfirmations: "automation.installation-confirmations",
 } as const;
 
-const SENT_STATUSES = new Set(["queued", "sent", "delivered"]);
+export const SENT_STATUSES = new Set(["queued", "sent", "delivered"]);
 
 /**
  * Sends one e-mail of a workspace through the Mailing module, which logs it in
@@ -49,7 +49,7 @@ const SENT_STATUSES = new Set(["queued", "sent", "delivered"]);
  * the suppression list) is logged and the action carries on. The domain
  * callers of the `mail*` functions fire them without awaiting.
  */
-export async function sendHelioMail(
+async function sendHelioMail(
   tenantId: string,
   mail: HelioMail,
   source: string,
