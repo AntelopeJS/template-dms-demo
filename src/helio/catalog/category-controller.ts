@@ -2,15 +2,12 @@ import {
   Controller,
   type ControllerClass,
   Parameter,
-  type RequestContext,
 } from "@antelopejs/interface-api";
 import {
   DataController,
-  type DataControllerCallback,
-  type DataControllerCallbackWithOptions,
+  DefaultRoutes,
   RegisterDataController,
 } from "@antelopejs/interface-data-api";
-import type { Parameters } from "@antelopejs/interface-data-api/components";
 import {
   Access,
   AccessMode,
@@ -88,37 +85,6 @@ class productFamilyDataAPI extends DataController(
 }
 
 /**
- * The `select` route without the relation joins: it answers each range's
- * parent as its raw id, which the products' CascaderRelationType rebuilds
- * the tree from. The list, the get and the forms read the parent joined.
- */
-function withRawParent(
-  route: DataControllerCallbackWithOptions,
-): DataControllerCallbackWithOptions {
-  const callback: DataControllerCallback = route.callback;
-  return {
-    ...route,
-    callback: {
-      ...callback,
-      func: function (
-        this: unknown,
-        ctx: RequestContext,
-        params: Parameters.ListParameters | undefined,
-        ...rest: unknown[]
-      ) {
-        const result: unknown = callback.func.call(
-          this,
-          ctx,
-          { ...params, noForeign: true },
-          ...rest,
-        );
-        return result;
-      },
-    },
-  };
-}
-
-/**
  * The data API of the product categories, behind the category table and the
  * product forms. Not exported on purpose: emitting a .d.ts for this class
  * would require naming types from the nested @antelopejs/interface-core
@@ -129,7 +95,9 @@ class productCategoryDataAPI extends DataController(
   ProductCategory,
   {
     ...TableViewRoutes.All,
-    select: withRawParent(TableViewRoutes.Select),
+    select: DefaultRoutes.WithOptions(TableViewRoutes.Select, {
+      noForeign: true,
+    }),
   },
   Controller("/api/helio/product-categories"),
 ) {
@@ -178,8 +146,8 @@ class productCategoryDataAPI extends DataController(
   /**
    * Self-reference: the list joins the parent family (`Foreign`), so a row
    * names it without a read of its own; the `select` route keeps the raw id
-   * (withRawParent), which the products' CascaderRelationType rebuilds the
-   * tree from. The filter still runs on the stored id.
+   * (`noForeign`), which the products' CascaderRelationType rebuilds the tree
+   * from. The filter still runs on the stored id.
    */
   @Select()
   @Listable()
@@ -190,7 +158,6 @@ class productCategoryDataAPI extends DataController(
       dataApiController: productFamilyDataAPI,
       keyMapping: { label: "name", value: "_id", parent: "parent" },
       maxDepth: 1,
-      deselectable: true,
       placeholder: "$helio.catalog.categories.placeholders.parent",
     }),
     filterable: true,
@@ -199,11 +166,7 @@ class productCategoryDataAPI extends DataController(
   @Access(AccessMode.ReadWrite)
   declare parent: string;
 
-  /**
-   * Products filed under the category, or under the ranges of a family.
-   * Read by a getter and not a database `@Computed`: the DMS list route
-   * leaves out a computed field the request neither filters nor sorts on.
-   */
+  /** Products filed under the category, or under the ranges of a family. */
   @Listable(["_id", "parent"])
   @Column({
     name: "$helio.catalog.categories.columns.productCount",

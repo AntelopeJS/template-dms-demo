@@ -1,25 +1,15 @@
 import assert from "node:assert";
-import { IncomingMessage, ServerResponse } from "node:http";
-import { Socket } from "node:net";
 import { afterEach, describe, it, mock } from "node:test";
-import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
+import type { RequestContext } from "@antelopejs/interface-api";
 import type { Parameters } from "@antelopejs/interface-data-api/components";
 import * as requestTenant from "@antelopejs/interface-dms/request-tenant";
 import { readBody } from "../shared/body-defaults";
 import { isText, type JsonObject } from "../shared/json";
+import { testRequest } from "../shared/new-guard.test-helper";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import { Deal, DealModel } from "./database";
 import { dealController } from "./deal-controller";
 import { withLostReason } from "./lost-reason";
-
-const rawRequest = new IncomingMessage(new Socket());
-const request: RequestContext = {
-  rawRequest,
-  rawResponse: new ServerResponse(rawRequest),
-  url: new URL("http://localhost/api/helio/deals/edit"),
-  routeParameters: {},
-  response: new HTTPResult(),
-};
 
 afterEach(() => mock.restoreAll());
 
@@ -35,7 +25,7 @@ void describe("a deal moved to Lost", () => {
       args: [],
       method: "put",
     });
-    await func.call({}, request, { id }, JSON.stringify(body));
+    await func.call({}, testRequest, { id }, JSON.stringify(body));
     const [sent] = bodies;
     return isText(sent) ? readBody(sent) : sent;
   };

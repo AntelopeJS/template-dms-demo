@@ -1,4 +1,5 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
+import type { ChartSeries } from "@antelopejs/interface-dms/base/chart";
 import { ProductCategoryModel, ProductModel } from "../catalog/database";
 import { type Invoice, InvoiceModel } from "../finance/database";
 import { type Quote, QuoteModel } from "../sales/database";
@@ -25,23 +26,12 @@ export interface KpiPayload {
   sparkline: number[];
 }
 
-export interface ChartPoint {
-  x: string;
-  y: number;
-}
-
-export interface ChartSeriesPayload {
-  name: string;
-  data: ChartPoint[];
-  color?: string;
-}
-
 export interface ChartCardPayload {
   value: number;
   previousValue?: number;
   delta: number | null;
-  series: ChartSeriesPayload[];
-  comparisonSeries?: ChartSeriesPayload[];
+  series: ChartSeries[];
+  comparisonSeries?: ChartSeries[];
 }
 
 /** Drafts are not sent yet and cancelled invoices were credited: neither is revenue. */
@@ -61,7 +51,7 @@ const DECIDED_STATUSES: ReadonlySet<Quote["status"]> = new Set([
  * The invoices that count as revenue, read from the real collection the
  * Invoices page lists so the dashboard figures match it.
  */
-export async function billedInvoices(tenantId: string): Promise<Invoice[]> {
+async function billedInvoices(tenantId: string): Promise<Invoice[]> {
   const invoices = await GetModel(InvoiceModel, tenantId).getAll();
   return invoices.filter((invoice) => BILLED_STATUSES.has(invoice.status));
 }

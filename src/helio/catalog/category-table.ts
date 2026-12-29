@@ -5,9 +5,9 @@ import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /**
  * The ranges products are filed under, managed on the catalog page below the
- * products: a compact list sorted by name and edited in a small modal. The
- * family quick filter narrows it to one family, every write keeps the tree two
- * levels deep, and deleting a category goes through `refuseUsedCategories`.
+ * products: a compact list sorted by name and edited in a modal. The family
+ * quick filter narrows it to one family, every write keeps the tree two levels
+ * deep, and deleting a category goes through `refuseUsedCategories`.
  */
 export const categoryTableOptions: TableViewOptions<ProductCategoryRow> = {
   caption: "$helio.catalog.categories.caption",
@@ -27,7 +27,6 @@ export const categoryTableOptions: TableViewOptions<ProductCategoryRow> = {
   },
   formContainer: {
     type: "modal",
-    size: "md",
     pages: {
       new: {
         displayName: "$helio.catalog.categories.form.newTitle",
@@ -40,12 +39,9 @@ export const categoryTableOptions: TableViewOptions<ProductCategoryRow> = {
     add: true,
     edit: true,
     delete: {
-      isEnabled: true,
       confirm: {
         title: "$helio.catalog.categories.delete.title",
         description: "$helio.catalog.categories.delete.description",
-        icon: "i-ph-trash",
-        color: "error",
         confirmLabel: "$helio.catalog.categories.delete.confirm",
       },
     },

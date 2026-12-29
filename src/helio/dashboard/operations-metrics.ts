@@ -1,4 +1,5 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
+import type { ChartSeries } from "@antelopejs/interface-dms/base/chart";
 import { type Project, ProjectModel } from "../projects/database";
 import { PROJECT_TYPES } from "../projects/project-controller";
 import { NOT_STARTED } from "../projects/project-rules";
@@ -14,11 +15,7 @@ import {
   toTime,
   within,
 } from "./period";
-import type {
-  ChartCardPayload,
-  ChartSeriesPayload,
-  KpiPayload,
-} from "./sales-metrics";
+import type { ChartCardPayload, KpiPayload } from "./sales-metrics";
 
 /** The projects whose worksite has started: one still booked after its planned start has not. */
 function started(projects: readonly Project[]): Project[] {
@@ -41,7 +38,7 @@ export async function installations(
     ...month,
     label: monthLabel(month.from, language),
   }));
-  const series: ChartSeriesPayload[] = PROJECT_TYPES.map((type) => {
+  const series: ChartSeries[] = PROJECT_TYPES.map((type) => {
     const ofType = projects.filter((project) => project.type === type.value);
     return {
       name: type.label,

@@ -13,7 +13,6 @@ const OPEN = { accessorKey: "isOpen", mode: "is", value: "true" };
 const BIG_DEAL_CENTS = "5000000";
 
 export const PIPELINE_VIEWS: TableViewViewsOptions = {
-  layout: "tabs",
   defaultView: "board",
   userViews: true,
   items: [

@@ -12,8 +12,6 @@ import { ActivityModel } from "./database";
 import { helioNow } from "../shared/clock";
 import { rowId } from "../shared/row-id";
 
-export { ACTIVITY_TONES, activityLink, HELIO_LINKS } from "./activity-links";
-
 /** Published when an entry is logged: the activity feed reads again. */
 export const ACTIVITY_TOPIC = "helio:activity";
 

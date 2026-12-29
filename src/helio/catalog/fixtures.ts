@@ -7,13 +7,13 @@ import { productVisualUrl } from "./visuals";
 
 type Localized = Record<"en" | "fr", string>;
 
-export interface ProductCategorySeed {
+interface ProductCategorySeed {
   _id: string;
   name: Localized;
   parent?: string;
 }
 
-export interface ProductSeed {
+interface ProductSeed {
   _id: string;
   sku: string;
   name: string;
@@ -316,7 +316,7 @@ export function buildProducts(): ProductSeed[] {
     const detail = DETAILS.get(product.id);
     if (!detail) throw new Error(`No catalog detail for ${product.id}`);
     const [stock, stockMin] = detail.stock ?? [];
-    const seed: ProductSeed = {
+    return {
       _id: product.id,
       sku: product.sku,
       name: product.name,
@@ -326,16 +326,13 @@ export function buildProducts(): ProductSeed[] {
       cost: Math.round(product.price * detail.costRatio),
       power: product.power > 0 ? product.power : undefined,
       unit: product.unit,
+      stock,
+      stockMin,
       image: productVisualUrl(familyOf(product.category), product.sku),
       tags: detail.tags,
       isActive: detail.isActive ?? true,
       displayOrder: (index + 1) * 10,
       warrantyYears: detail.warrantyYears,
     };
-    if (stock !== undefined) {
-      seed.stock = stock;
-      seed.stockMin = stockMin;
-    }
-    return seed;
   });
 }

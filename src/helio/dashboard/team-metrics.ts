@@ -1,30 +1,12 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
-import type { ComposedText } from "@antelopejs/interface-dms/base/types/composed-text";
+import type { TopListItem } from "@antelopejs/interface-dms/base/top-list-card";
 import { CustomerModel, DealModel } from "../crm/database";
 import type { Quote } from "../sales/database";
 import { roundToWholeEuros } from "../shared/money";
 import { type TeamMember, TeamMemberModel } from "../team/database";
 import { HELIO_PAGES } from "./links";
-import {
-  deltaPercent,
-  type Period,
-  slices,
-  sumByRange,
-  type TimeRange,
-  within,
-} from "./period";
+import { deltaPercent, type Period, sumByRange, within } from "./period";
 import { acceptedQuotes } from "./sales-metrics";
-
-export interface TopListItemPayload {
-  id: string;
-  title: string;
-  description: ComposedText;
-  value: number;
-  delta: number | null;
-  sparkline: number[];
-  avatar?: { src: string; alt: string };
-  to: string;
-}
 
 async function ownerOfQuote(
   tenantId: string,
@@ -42,14 +24,6 @@ async function ownerOfQuote(
     accountOwner.get(quote.customer);
 }
 
-function signedIn(quotes: readonly Quote[], range: TimeRange): number {
-  return quotes.reduce(
-    (total, quote) =>
-      within(quote.signedAt, range) ? total + quote.subtotal : total,
-    0,
-  );
-}
-
 /**
  * One leaderboard row. It links to the pipeline filtered on the rep (its
  * `owner` query filter).
@@ -58,14 +32,16 @@ function repItem(
   member: TeamMember,
   quotes: readonly Quote[],
   period: Period,
-): TopListItemPayload {
-  const value = signedIn(quotes, period.range);
+): TopListItem {
+  const [value = 0, previous] = sumByRange(
+    quotes,
+    period.compare ? [period.range, period.compare] : [period.range],
+    (quote) => quote.signedAt,
+    (quote) => quote.subtotal,
+  );
   const count = quotes.filter((quote) =>
     within(quote.signedAt, period.range),
   ).length;
-  const previous = period.compare
-    ? signedIn(quotes, period.compare)
-    : undefined;
   return {
     id: member._id,
     title: member.name,
@@ -75,12 +51,6 @@ function repItem(
     },
     value: roundToWholeEuros(value),
     delta: deltaPercent(value, previous),
-    sparkline: sumByRange(
-      quotes,
-      slices(period.range, 8),
-      (quote) => quote.signedAt,
-      (quote) => quote.subtotal,
-    ).map(roundToWholeEuros),
     avatar: member.avatar
       ? { src: member.avatar, alt: member.name }
       : undefined,
@@ -96,7 +66,7 @@ function repItem(
 export async function topReps(
   tenantId: string,
   period: Period,
-): Promise<{ items: TopListItemPayload[] }> {
+): Promise<{ items: TopListItem[] }> {
   const [quotes, ownerOf, team] = await Promise.all([
     acceptedQuotes(tenantId),
     ownerOfQuote(tenantId),

@@ -11,12 +11,9 @@ import {
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { helioSalesCategory } from "../category";
 import type { RowActionRule } from "@antelopejs/interface-dms/base/types/row-action";
-import {
-  dealController,
-  type DealRow,
-  STAGE_PROBABILITY,
-} from "./deal-controller";
+import { dealController, type DealRow } from "./deal-controller";
 import { afterDealEdit, afterDealNew } from "./deal-derived";
+import { STAGE_PROBABILITY } from "./fixtures";
 import { CUSTOMER_QUICK_VIEW_URL } from "./links";
 import { PIPELINE_VIEWS } from "./pipeline-views";
 import { salesRepController } from "./sales-rep-controller";
@@ -33,12 +30,6 @@ const OPEN_DEAL: RowActionRule<DealRow> = {
 };
 
 /**
- * The probability each stage starts a deal with (100 % won, 0 % lost), which
- * {@link watchProbability} applies as the stage is picked.
- */
-const PROBABILITY_BY_STAGE = { ...STAGE_PROBABILITY };
-
-/**
  * Makes the probability follow the stage as it is picked, before the save: each
  * stage's usual figure, which the owner may still adjust on an open deal (the
  * column locks it on a won or lost one). Only a change writes the value: a form
@@ -46,7 +37,7 @@ const PROBABILITY_BY_STAGE = { ...STAGE_PROBABILITY };
  */
 function watchProbability(form: FormBuilder): FormBuilder {
   return form.watch(FormEvents.FIELD_CHANGE, FormFunctions.SET_FIELD_VALUE, {
-    params: { targetField: "probability", valueMap: PROBABILITY_BY_STAGE },
+    params: { targetField: "probability", valueMap: STAGE_PROBABILITY },
     onParam: { key: "fieldId", value: "stage" },
   });
 }
@@ -85,7 +76,6 @@ export class PageHelioPipeline extends PageController(
     rowClick: "single",
     kanban: { groupByField: "stage", draggable: true, columnMaxHeight: "68vh" },
     displays: [{ id: "kanban" }, { id: "table" }],
-    defaultDisplay: "kanban",
     card: { fields: ["customer", "amount", "expectedClose", "owner"] },
     defaultSort: { field: "expectedClose" },
     pageSize: 25,

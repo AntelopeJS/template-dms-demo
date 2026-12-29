@@ -6,12 +6,7 @@ import { buildTeamMembers } from "./fixtures";
  * fixtures send the technicians of the customer's region first, so a crew from
  * Liège does not drive to Tournai while the Hainaut technician stays idle.
  */
-export type TeamRegion =
-  | "liege"
-  | "namur"
-  | "brussels"
-  | "hainaut"
-  | "luxembourg";
+type TeamRegion = "liege" | "namur" | "brussels" | "hainaut" | "luxembourg";
 
 /**
  * The region of each province of a customer's address. Walloon Brabant has no

@@ -1,8 +1,5 @@
 import assert from "node:assert";
-import { IncomingMessage, ServerResponse } from "node:http";
-import { Socket } from "node:net";
 import { afterEach, describe, it, mock } from "node:test";
-import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import { GetMetadata } from "@antelopejs/interface-core";
 import { DataAPIMeta } from "@antelopejs/interface-data-api/metadata";
 import { DuplicateKeyError } from "@antelopejs/interface-database";
@@ -15,20 +12,12 @@ import { HelioSettings, HelioSettingsModel } from "../settings/database";
 import { buildDefaultSettings } from "../settings/defaults";
 import { settingsId } from "../settings/types";
 import { isObject } from "../shared/json";
+import { testRequest } from "../shared/new-guard.test-helper";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import { invoiceController } from "./controller";
 import { Invoice, InvoiceModel } from "./database";
 import { inTurn } from "./numbering";
 import { invoicesTable } from "./table";
-
-const rawRequest = new IncomingMessage(new Socket());
-const request: RequestContext = {
-  rawRequest,
-  rawResponse: new ServerResponse(rawRequest),
-  url: new URL("http://localhost/api/helio/invoices/new"),
-  routeParameters: {},
-  response: new HTTPResult(),
-};
 
 assert.ok(invoicesTable);
 const { controllerGuards: guards } = GetMetadata(
@@ -36,10 +25,11 @@ const { controllerGuards: guards } = GetMetadata(
   TableViewMeta,
 );
 
-const add = async (body: Partial<Invoice>) => guards?.new?.(request, { body });
+const add = async (body: Partial<Invoice>) =>
+  guards?.new?.(testRequest, { body });
 
 const edit = async (current: Partial<Invoice>, body: Partial<Invoice>) =>
-  guards?.edit?.(request, { id: "i1", body, current });
+  guards?.edit?.(testRequest, { id: "i1", body, current });
 
 /** The creation of an invoice of June 2025 without a number, stored by `store`. It answers the number stored. */
 function creation(store: (invoice: Partial<Invoice>) => Promise<void>) {
@@ -55,7 +45,7 @@ function creation(store: (invoice: Partial<Invoice>) => Promise<void>) {
       return body.number;
     },
   });
-  return async () => route.func.call({}, request, {});
+  return async () => route.func.call({}, testRequest, {});
 }
 
 /** The invoices already stored; their customer "c1" is a business. */

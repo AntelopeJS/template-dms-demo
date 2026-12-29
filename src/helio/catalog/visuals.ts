@@ -11,7 +11,7 @@ import {
 } from "./options";
 
 /** Where the backend serves the product visuals from. */
-export const VISUALS_PATH = "/api/helio/catalog-visuals";
+const VISUALS_PATH = "/api/helio/catalog-visuals";
 
 const SIZE = 256;
 const MAX_LABEL_LENGTH = 16;

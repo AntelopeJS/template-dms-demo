@@ -62,8 +62,7 @@ export const TEAM_ROLES = [
   },
 ] as const;
 
-/** The regions a member can be assigned to, exported for the same reason as `TEAM_ROLES`. */
-export const TEAM_REGIONS = [
+const TEAM_REGIONS = [
   { value: "liege", label: "$helio.team.regions.liege", icon: "i-ph-map-pin" },
   { value: "namur", label: "$helio.team.regions.namur", icon: "i-ph-map-pin" },
   {
@@ -84,22 +83,12 @@ export const TEAM_REGIONS = [
 ] as const;
 
 /**
- * Skills suggested while typing: the ones the team already has, plus a few
- * common ones. Skills stay free text, one word per tag since a space ends a tag.
+ * Skills suggested while typing: the ones the team already has. Skills stay
+ * free text, one word per tag since a space ends a tag.
  */
-const SKILL_SUGGESTIONS = [
-  ...new Set([
-    ...SEEDED_SKILLS,
-    "Pose-PV",
-    "Toiture",
-    "Onduleurs",
-    "Batteries",
-    "Bornes-VE",
-    "RGIE",
-    "Monitoring",
-    "Entretien",
-  ]),
-].sort((a, b) => a.localeCompare(b, "fr"));
+const SKILL_SUGGESTIONS = [...SEEDED_SKILLS].sort((a, b) =>
+  a.localeCompare(b, "fr"),
+);
 
 /**
  * The availability's labels and colours, and the text beside its box in the
@@ -109,7 +98,6 @@ const ONLINE_STATUS = {
   onlineLabel: "$helio.team.status.online",
   offlineLabel: "$helio.team.status.offline",
   onlineColor: "success",
-  offlineColor: "neutral",
   label: "$helio.team.form.online_label",
 };
 
@@ -224,14 +212,7 @@ class teamDataAPI extends DataController(
     type: new DefaultDataTypes.SelectType({ items: [...TEAM_ROLES] }),
     filterable: true,
     defaultValue: "technician",
-    display: new DefaultDisplays.StatusPillDisplay({
-      tones: {
-        manager: "warning",
-        sales: "info",
-        technician: "success",
-        office: "neutral",
-      },
-    }),
+    display: new DefaultDisplays.StatusPillDisplay(),
   })
   @Mandatory("new", "edit")
   @Access(AccessMode.ReadWrite)

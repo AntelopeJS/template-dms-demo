@@ -6,7 +6,7 @@ import {
   localTime,
   startOfLocalMonth,
 } from "../shared/office-time";
-import { lastDays, type TimeRange } from "../shared/period";
+import { lastDays, parseInstant, type TimeRange } from "../shared/period";
 
 export type { TimeRange } from "../shared/period";
 
@@ -46,15 +46,9 @@ const SPARKLINE_POINTS = 12;
 const DAILY_LIMIT_DAYS = 45;
 const WEEKLY_LIMIT_DAYS = 210;
 
-function instant(value: QueryValue): number | undefined {
-  if (value === undefined || value === true) return undefined;
-  const time = Date.parse(value);
-  return Number.isFinite(time) ? time : undefined;
-}
-
 function rangeOf(from: QueryValue, to: QueryValue): TimeRange | undefined {
-  const start = instant(from);
-  const end = instant(to);
+  const start = parseInstant(from);
+  const end = parseInstant(to);
   if (start === undefined || end === undefined || end < start) return undefined;
   return { from: start, to: end };
 }

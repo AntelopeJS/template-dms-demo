@@ -10,7 +10,7 @@ import type { Activity } from "./database";
 import { ACTIVITY_TONES, type ActivityRecordKind } from "./activity-links";
 import { helioNow } from "../shared/clock";
 
-export type ActivitySeed = Pick<
+type ActivitySeed = Pick<
   Activity,
   "_id" | "at" | "actor" | "type" | "subject" | "tone"
 > & {
@@ -25,8 +25,6 @@ const HOUR_MS = 60 * 60 * 1000;
 const SALES = teamIdsByRole("sales");
 const OFFICE = teamIdsByRole("office");
 const TECHNICIANS = teamIdsByRole("technician");
-
-export { HELIO_LINKS } from "./activity-links";
 
 type EventDraft = Omit<ActivitySeed, "_id" | "tone">;
 

@@ -40,10 +40,11 @@ import { isKickoffNextStep, kickoffNextStep } from "./kickoff-step";
 import { LOST_REASON_NOT_GIVEN, withLostReason } from "./lost-reason";
 import { salesRepController } from "./sales-rep-controller";
 import { helioNow } from "../shared/clock";
+import { DAY_MS } from "../shared/seed";
 import { WorkspaceModel } from "../shared/workspace";
 
 /** The pipeline stages, in order: the kanban columns, tabs and views read them. */
-export const DEAL_STAGES = [
+const DEAL_STAGES = [
   {
     value: "lead",
     label: "$helio.crm.stages.lead",
@@ -104,10 +105,8 @@ export const OPEN_DEAL_STAGES: readonly DealStage[] = [
   "negotiation",
 ];
 
-export { STAGE_PROBABILITY } from "./fixtures";
-
 /** The reasons a lost deal can give, as the lost-reason select offers them. */
-export const LOST_REASONS = [
+const LOST_REASONS = [
   {
     value: "price",
     label: "$helio.crm.lostReasons.price",
@@ -151,7 +150,6 @@ const LOST_REASON_LABELS: ReadonlyMap<string, string> = new Map(
 
 /** Days without activity after which an open deal reads as stalled. */
 const STALLED_DAYS = 21;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The pipeline table's data controller, served under `/api/helio/deals`.
@@ -257,15 +255,6 @@ class dealDataAPI extends DataController(
     filterable: true,
     defaultValue: "lead",
     display: new DefaultDisplays.StatusPillDisplay({
-      tones: {
-        lead: "neutral",
-        qualified: "info",
-        site_visit: "info",
-        proposal: "primary",
-        negotiation: "warning",
-        won: "success",
-        lost: "error",
-      },
       subField: "stageDetail",
       subTone: "muted",
     }),
@@ -487,10 +476,10 @@ class dealDataAPI extends DataController(
   }
 }
 
+export type DealRow = { [Field in keyof dealDataAPI]: dealDataAPI[Field] };
+
 /**
  * The deal controller, typed as `ControllerClass` for the relation columns of
  * other domains (see the TS2742 note on the class).
  */
-export type DealRow = { [Field in keyof dealDataAPI]: dealDataAPI[Field] };
-
 export const dealController: ControllerClass<DealRow> = dealDataAPI;
