@@ -4,7 +4,11 @@ import { type CustomerKind, CustomerModel } from "../crm/database";
 import { ProjectModel } from "../projects/database";
 import { QuoteModel } from "../sales/database";
 import type { Invoice, InvoiceStatus } from "./database";
-import { type CompanyIdentity, companyIdentity } from "../settings/company";
+import {
+  type CompanyIdentity,
+  companyIdentity,
+  formatVat,
+} from "../settings/company";
 import { currentSettings } from "../settings/current";
 import { DEFAULT_BRAND_COLOR } from "../settings/defaults";
 import { toEuros } from "../shared/money";
@@ -161,7 +165,9 @@ function partiesBlock(data: DocumentData, texts: DocumentTexts): string {
     customer.name,
     customer.contactName === customer.name ? undefined : customer.contactName,
     ...addressLines(customer.address),
-    customer.vatNumber ? `${texts.vatNumber} ${customer.vatNumber}` : undefined,
+    customer.vatNumber
+      ? `${texts.vatNumber} ${formatVat(customer.vatNumber)}`
+      : undefined,
   ].filter((line): line is string => !!line);
   return `<section class="parties">
   <div><h2>${escapeHtml(issuer.name)}</h2>

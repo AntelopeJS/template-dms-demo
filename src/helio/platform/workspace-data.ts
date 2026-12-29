@@ -17,6 +17,7 @@ import {
 } from "@antelopejs/interface-dms/tenant-lifecycle";
 import { ProductCategoryModel, ProductModel } from "../catalog/database";
 import { CustomerModel, DealModel } from "../crm/database";
+import { compactStoredVatNumbers } from "../crm/vat-number";
 import { ActivityModel } from "../dashboard/database";
 import { InvoiceModel } from "../finance/database";
 import { SiteModel } from "../monitoring/database";
@@ -122,6 +123,12 @@ async function seedWorkspace(tenantId: string): Promise<void> {
     if (write.status === "rejected") throw write.reason;
 }
 
+/** Seeds a workspace, then brings the rows an earlier version of Helio wrote up to date. */
+async function prepareWorkspace(tenantId: string): Promise<void> {
+  await seedWorkspace(tenantId);
+  await compactStoredVatNumbers(tenantId);
+}
+
 /** The workspaces this process opened, or is opening: concurrent callers share one run. */
 const opened = new Map<string, Promise<void>>();
 
@@ -134,7 +141,7 @@ const opened = new Map<string, Promise<void>>();
 export async function openWorkspace(tenantId: string): Promise<string> {
   let run = opened.get(tenantId);
   if (!run) {
-    run = seedWorkspace(tenantId);
+    run = prepareWorkspace(tenantId);
     opened.set(tenantId, run);
     run.catch(() => opened.delete(tenantId));
   }

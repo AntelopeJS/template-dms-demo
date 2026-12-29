@@ -206,7 +206,8 @@ class customerDataAPI extends DataController(
 
   /**
    * The VAT number, asked of a business only: a business is invoiced with VAT,
-   * a household has no number.
+   * a household has no number. Its type checks it, stores it without
+   * separators, and reads the text of a search the same way.
    */
   @Searchable()
   @Listable()
@@ -214,9 +215,8 @@ class customerDataAPI extends DataController(
   @Column({
     name: "$helio.crm.customers.columns.vatNumber",
     group: "identity",
-    type: new DefaultDataTypes.StringType({
+    type: new DefaultDataTypes.VatNumberType({
       placeholder: "BE0123.456.749",
-      maxLength: 20,
     }),
     filterable: true,
     isVisible: false,
