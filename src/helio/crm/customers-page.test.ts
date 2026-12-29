@@ -18,7 +18,7 @@ import { storeRows } from "../shared/stored-rows.test-helper";
 import { customerController, dealController } from "./controller";
 import { HelioCrmRoutes } from "./customer-routes";
 import { PageHelioCustomers } from "./customers-page";
-import { Customer, CustomerModel, DealModel } from "./database";
+import { Customer, CustomerModel, Deal, DealModel } from "./database";
 
 const rawRequest = new IncomingMessage(new Socket());
 const request: RequestContext = {
@@ -103,5 +103,35 @@ void describe("the deletion of an archived customer", () => {
         ? assert.doesNotReject(remove)
         : assert.rejects(remove, { status: 409 }));
     }
+  });
+
+  void it("takes its name off its closed deals, and leaves the other deals theirs", async () => {
+    assert.ok(PageHelioCustomers);
+    const { controllerGuards } = GetMetadata(customerController, TableViewMeta);
+    const customers = ["Dupont", "Martin"].map((name) =>
+      Object.assign(new Customer(), { _id: name, name, isArchived: true }),
+    );
+    storeRows(CustomerModel, customers);
+    const deals = customers.map(({ _id, name }) =>
+      Object.assign(new Deal(), {
+        _id: `deal-${_id}`,
+        customer: _id,
+        customerName: name,
+        stage: "lost",
+      } as const),
+    );
+    storeRows(DealModel, deals);
+    storeRows(InvoiceModel, []);
+    storeRows(QuoteModel, []);
+    storeRows(ProjectModel, []);
+    const afterDelete = await controllerGuards?.delete?.(request, {
+      ids: ["Dupont"],
+    });
+    customers.shift();
+    await afterDelete?.();
+    assert.deepStrictEqual(
+      deals.map(({ customerName }) => customerName),
+      ["", "Martin"],
+    );
   });
 });

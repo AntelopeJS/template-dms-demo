@@ -85,7 +85,8 @@ export class PageHelioCustomers extends PageController(
    *   read-only, for the row clicked or the one `?record=<id>` names.
    * - The invoices action opens every status of the customer's invoices,
    *   whatever tab was left open.
-   * - A rename reaches the deals and quotes that carry the name for the search.
+   * - A rename reaches the deals and quotes that carry the name for the search,
+   *   and a deletion takes the name off the closed deals it leaves.
    */
   static table = TableView(customerController, {
     caption: "$helio.crm.customers.caption",
@@ -266,6 +267,7 @@ export class PageHelioCustomers extends PageController(
             message: "$helio.crm.customers.errors.hasRecords",
           });
         }
+        return () => syncCustomerNames(tenantId);
       },
     },
   });
