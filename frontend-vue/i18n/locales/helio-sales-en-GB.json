@@ -160,7 +160,8 @@
           "reasonTooLong": "The reason is a text of at most 200 characters.",
           "dealOfOtherCustomer": "This deal belongs to another customer. Pick one of this customer's deals or leave the field empty.",
           "customerDeleted": "The customer of this quote was deleted. Pick another one before you send it.",
-          "businessVat": "A business customer pays 21% VAT: the 6% rate only covers a private home over 10 years old."
+          "businessVat": "A business customer pays 21% VAT: the 6% rate only covers a private home over 10 years old.",
+          "numberTaken": "Other quotes keep taking the number of this one. Try again."
         },
         "quickAction": "New quote"
       }

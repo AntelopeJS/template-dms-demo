@@ -183,7 +183,6 @@ export class PageHelioService extends PageController(
         const tenantId = getRequestTenantId(ctx);
         this.serviceLevels = await readServiceLevels(tenantId);
         await fillTicketDefaults(tenantId, body);
-        await assertUniqueNumber(tenantId, body.number);
         await assertSiteOfCustomer(tenantId, body.customer, body.site);
       },
       edit: async function (ctx, { id, body, current }) {

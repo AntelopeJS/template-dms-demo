@@ -46,7 +46,7 @@ import { REASON_LENGTH } from "../shared/text-limits";
 import { Quote, type QuoteLine, QuoteModel } from "./database";
 import { expireLapsedQuotes } from "./expiry";
 import { quoteTotals, VAT_RESIDENTIAL } from "./lines";
-import { takeQuoteNumber } from "./numbering";
+import { inTurn, takeQuoteNumber } from "./numbering";
 import { defaultVatRate } from "./vat-rate";
 import {
   EXPIRING_WITHIN_MS,
@@ -123,14 +123,16 @@ class quoteDataAPI extends DataController(
       ...routes.summary,
       callback: afterExpiry(routes.summary.callback),
     },
-    new: withBodyDefaults(TableViewRoutes.New, async (body, tenantId) => {
-      if (isBlank(body.vatRate))
-        body.vatRate = await defaultVatRate(
-          tenantId,
-          textOf(body.customer),
-          await currentSettings(tenantId),
-        );
-    }),
+    new: inTurn(
+      withBodyDefaults(TableViewRoutes.New, async (body, tenantId) => {
+        if (isBlank(body.vatRate))
+          body.vatRate = await defaultVatRate(
+            tenantId,
+            textOf(body.customer),
+            await currentSettings(tenantId),
+          );
+      }),
+    ),
   },
   Controller("/api/helio/quotes"),
 ) {

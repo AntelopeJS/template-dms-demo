@@ -1,6 +1,8 @@
+import { HTTPResult } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { currentSettings } from "../settings/current";
 import { nextNumber } from "../settings/number-pattern";
+import { numberedWrites } from "../shared/numbered-writes";
 import { QuoteModel } from "./database";
 
 /** The pattern a quote is numbered with when the Settings page has none usable. */
@@ -54,3 +56,9 @@ export function takeQuoteNumber(tenantId: string, issuedAt: Date): string {
   used.add(number);
   return number;
 }
+
+/** Runs the quote creations of a workspace one after the other, each until its number is its own. */
+export const { inTurn } = numberedWrites(
+  () =>
+    new HTTPResult(409, { message: "$helio.sales.quotes.errors.numberTaken" }),
+);

@@ -88,15 +88,23 @@ The local module lives in [`src/`](./src):
   the monitoring webhook work on that workspace only, but for the reminders of
   overdue invoices: they go out in every workspace a member opened, by its own
   settings, and tell its own owners.
-- A unique index gives each invoice of a workspace its own number, however many
-  servers share the database. A database that already holds a number twice keeps
-  both invoices, but PostgreSQL then builds neither that index nor the new ones
-  after it: each start logs `Building the indexes of schema 'dms-tenant'
-  failed` until you change one of the two numbers. This query lists them:
+- Unique indexes give each invoice, quote and ticket of a workspace its own
+  number, however many servers share the database. A database that already holds
+  a number twice keeps both rows, but PostgreSQL then builds neither that index
+  nor the new ones after it: each start logs `Building the indexes of schema
+  'dms-tenant' failed` until you change one of the two numbers. This query lists
+  them:
 
   ```sql
-  select _instance, number, count(*) from "dms-tenant".helio_invoices
-  group by _instance, number having count(*) > 1;
+  select 'invoice' as kind, _instance, number, count(*)
+  from "dms-tenant".helio_invoices group by _instance, number having count(*) > 1
+  union all
+  select 'quote', _instance, number, count(*)
+  from "dms-tenant".helio_quotes group by _instance, number having count(*) > 1
+  union all
+  select 'ticket', _instance, number, count(*)
+  from "dms-tenant".helio_tickets
+  where number is not null group by _instance, number having count(*) > 1;
   ```
 
 - A database written before each workspace had its own data keeps the old shared

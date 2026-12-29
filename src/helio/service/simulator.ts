@@ -17,7 +17,7 @@ import {
 } from "./desk-rules";
 import type { TicketSeed } from "./fixtures";
 import { notifyUrgentTicket } from "./notifications";
-import { nextTicketNumber, retireHighestNumber } from "./numbering";
+import { insertNumbered, retireHighestNumber } from "./numbering";
 import { SERVICE_TOPIC } from "./options";
 import { readServiceLevels, type ServiceLevels, slaDueAt } from "./sla";
 import { SUBJECTS } from "./subjects";
@@ -79,13 +79,12 @@ function draftTicket(
   tenantId: string,
   rng: Rng,
   site: Site,
-  number: string,
   options: {
     alertOnly: boolean;
     urgentAllowed: boolean;
     levels: ServiceLevels;
   },
-): TicketSeed {
+): Omit<TicketSeed, "number"> {
   const { alertOnly, urgentAllowed, levels } = options;
   const category = alertOnly
     ? rng.pick(["inverter_error", "no_production"] as const)
@@ -103,7 +102,6 @@ function draftTicket(
       tenantId,
       `${SIMULATED_PREFIX}${createdAt.getTime().toString(36)}`,
     ),
-    number,
     subject: text.subject,
     customer: site.customer,
     site: technical ? site._id : undefined,
@@ -235,18 +233,12 @@ async function openSimulatedTicket(
       (latest, ticket) => Math.max(latest, ticket.createdAt.getTime()),
       0,
     );
-  const ticket = draftTicket(
-    tenantId,
-    rng,
-    rng.pick(sites),
-    await nextTicketNumber(tenantId),
-    {
-      alertOnly: !officeHours,
-      urgentAllowed: Date.now() - lastUrgent >= URGENT_SPACING_MS,
-      levels: await readServiceLevels(tenantId),
-    },
-  );
-  await GetModel(TicketModel, tenantId).insert(ticket);
+  const draft = draftTicket(tenantId, rng, rng.pick(sites), {
+    alertOnly: !officeHours,
+    urgentAllowed: Date.now() - lastUrgent >= URGENT_SPACING_MS,
+    levels: await readServiceLevels(tenantId),
+  });
+  const ticket = await insertNumbered(tenantId, draft);
   await announce(tenantId, "tickets.created", [ticket._id]);
   if (ticket.priority === "urgent") await notifyUrgentTicket(tenantId, ticket);
   fireTicketOpened(tenantId, ticket);

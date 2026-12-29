@@ -25,7 +25,8 @@ export type TicketChannel = "phone" | "email" | "portal" | "monitoring_alert";
 export class Ticket extends Table {
   @Field("string") declare _id: string;
 
-  @Index() @Field("string") declare number: string;
+  /** One ticket of the workspace per number, whichever server writes it. */
+  @Index({ unique: true }) @Field("string") declare number: string;
   @Field("string") declare subject: string;
   @Index() @Field("string") declare customer: string;
   @Index() @Field("string") declare site?: string;
