@@ -52,6 +52,9 @@ const LONG_TEXTS: [field: string, value: Json][] = [
   ["address", { ...NEW_CUSTOMER.address, city: "W".repeat(5000) }],
 ];
 
+/** The ways a person writes the VAT number of the customer the journey creates. */
+const VAT_SPELLINGS = ["BE0123.456.749", "BE0123456749", "BE 0123.456.749"];
+
 /** The Helio tables, as a running project already holds them. */
 const STORED_TABLES = [
   "helio_activity",
@@ -258,6 +261,23 @@ async function checkGuards(
   ]);
 }
 
+/** The ids of the customers a search finds for each of `VAT_SPELLINGS`. */
+async function searchByVat(
+  context: JourneyContext,
+  backend: Backend,
+  owner: Owner,
+): Promise<[spelling: string, ids: Json[]][]> {
+  const found: [string, Json[]][] = [];
+  for (const spelling of VAT_SPELLINGS) {
+    const path = `/api/helio/customers/list?search=${encodeURIComponent(spelling)}`;
+    const search = await call(context, backend, path, path, {
+      token: owner.token,
+    });
+    found.push([spelling, customerIds(pick(search.body, "results"))]);
+  }
+  return found;
+}
+
 async function checkCustomerWrites(
   context: JourneyContext,
   backend: Backend,
@@ -300,6 +320,7 @@ async function checkCustomerWrites(
     "psql reads the new customer",
     `(select coalesce(json_agg(json_build_object('_id', _id, 'kind', kind, 'vatNumber', "vatNumber", 'email', email)), '[]') from ${CUSTOMERS} where name = ${literal(NEW_CUSTOMER.name)})`,
   );
+  const found = await searchByVat(context, backend, owner);
   context.expect(
     stored.step,
     [
@@ -318,14 +339,19 @@ async function checkCustomerWrites(
         [created.status, id !== ""],
         [200, true],
       ),
-      equal("PostgreSQL holds only the valid customer, as sent", stored.value, [
+      equal("PostgreSQL holds only the valid one, VAT compact", stored.value, [
         {
           _id: id,
           kind: "business",
-          vatNumber: "BE0123.456.749",
+          vatNumber: "BE0123456749",
           email: NEW_CUSTOMER.email,
         },
       ]),
+      equal(
+        "a search finds the customer however its VAT number is written",
+        found,
+        VAT_SPELLINGS.map((spelling) => [spelling, [id]]),
+      ),
     ],
     { critical: true },
   );
@@ -369,7 +395,7 @@ async function checkCustomerWrites(
 
 const helioData: Journey = {
   title:
-    "Helio's tables live in the DMS's tenant schema, as the `helio_*` tables the template names, and its customers hold the fields `Customer` declares: the list answers every stored row, the Projects page's first 25 projects answer within 2 s, the guarded routes refuse a request without a token, a business needs a valid VAT number, and only an archived customer can be deleted",
+    "Helio's tables live in the DMS's tenant schema, as the `helio_*` tables the template names, and its customers hold the fields `Customer` declares: the list answers every stored row, the Projects page's first 25 projects answer within 2 s, the guarded routes refuse a request without a token, a business needs a valid VAT number and is found by it with or without its dots, and only an archived customer can be deleted",
   entryPoint:
     "`/api/helio/customers/list`, `new`, `archive` and `delete`, `/api/helio/projects/list`, and the guarded `/api/helio/crm`, `/api/helio/project-detail` and `/api/helio/dashboard` routes, which the pages of the dashboard call",
   async run(context) {
