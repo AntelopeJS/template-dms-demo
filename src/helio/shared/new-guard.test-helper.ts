@@ -25,3 +25,12 @@ export async function guardNew<Body extends object>(
   await controllerGuards?.new?.call({}, request, { body });
   return body;
 }
+
+/** Runs the `delete` guard of the table over `controller` for the rows `ids`, as its route does before it deletes them. */
+export async function guardDelete(
+  controller: Parameters<typeof GetMetadata>[0],
+  ids: string[],
+): Promise<void> {
+  const { controllerGuards } = GetMetadata(controller, TableViewMeta);
+  await controllerGuards?.delete?.call({}, request, { ids });
+}

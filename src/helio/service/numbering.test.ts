@@ -1,10 +1,11 @@
 import assert from "node:assert";
-import { afterEach, describe, it, mock } from "node:test";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { GetModel } from "@antelopejs/interface-database-decorators";
 import { HelioSettingsModel } from "../settings/database";
-import { guardNew } from "../shared/new-guard.test-helper";
+import { guardDelete, guardNew } from "../shared/new-guard.test-helper";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import { ticketController } from "./controller";
-import { Ticket, TicketModel } from "./database";
+import { RetiredTicketNumberModel, Ticket, TicketModel } from "./database";
 import { assertUniqueNumber, nextTicketNumber } from "./numbering";
 import "./page";
 
@@ -12,9 +13,27 @@ const TENANT = "default";
 const ticketOf = (_id: string, number: string) =>
   Object.assign(new Ticket(), { _id, number });
 
+/** Deletes a ticket as the route of the desk does: its guard, then the row. */
+async function deleteTicket(id: string): Promise<void> {
+  await guardDelete(ticketController, [id]);
+  await GetModel(TicketModel, TENANT).delete(id);
+}
+
+beforeEach(() => storeRows(RetiredTicketNumberModel, []));
 afterEach(() => mock.restoreAll());
 
 void describe("the number of a ticket", () => {
+  void it("is never given again once the newest ticket is deleted", async () => {
+    storeRows(TicketModel, [
+      ticketOf("t1", "T-1009"),
+      ticketOf("t2", "T-1010"),
+    ]);
+    await deleteTicket("t2");
+    assert.strictEqual(await nextTicketNumber(TENANT), "T-1011");
+    await deleteTicket("t1");
+    assert.strictEqual(await nextTicketNumber(TENANT), "T-1011");
+  });
+
   void it("follows the highest one that leaves room for the next", async () => {
     storeRows(TicketModel, [
       ticketOf("t1", "T-1009"),

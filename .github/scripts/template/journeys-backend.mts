@@ -7,6 +7,7 @@ import {
 } from "./harness.mts";
 import { homeJourneys } from "./journeys-home.mts";
 import { ruleJourneys } from "./journeys-rules.mts";
+import { serverJourneys } from "./journeys-servers.mts";
 import { execute, workspaceJourneys } from "./journeys-workspaces.mts";
 import { items, keys, pick, text, type Json } from "./json.mts";
 import { provisioned } from "./provisioning.mts";
@@ -63,6 +64,7 @@ const STORED_TABLES = [
   "helio_project_tasks",
   "helio_projects",
   "helio_quotes",
+  "helio_retired_ticket_numbers",
   "helio_settings",
   "helio_sites",
   "helio_team",
@@ -389,6 +391,9 @@ const helioData: Journey = {
   },
 };
 
+/** The one Helio table a start leaves empty: a row of it is written when a ticket is deleted. */
+const RETIRED_NUMBERS = `${TENANT_SCHEMA}.helio_retired_ticket_numbers`;
+
 const COUNTS = `(select coalesce(json_object_agg(table_schema || '.' || table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text::int order by table_schema collate "C", table_name collate "C"), '{}') from information_schema.tables where (table_schema = ${literal(TENANT_SCHEMA)} and table_name like 'helio\\_%') or (table_schema, table_name) in (('dms-core', 'tenants'), ('dms-tenant', 'mailing_templates'), ('dms-tenant', 'media_folders'), ('dms-tenant', 'seeded_plan_offers'), ('dms-core', 'plans')))`;
 
 /** A page an operator takes off the Starter plan, and one the plan was never offered, as if a new version had just registered it. */
@@ -459,7 +464,10 @@ const restart: Journey = {
         "the first start wrote rows in every table counted",
         [
           keys(before.value).length > 4,
-          keys(before.value).filter((table) => pick(before.value, table) === 0),
+          keys(before.value).filter(
+            (table) =>
+              pick(before.value, table) === 0 && table !== RETIRED_NUMBERS,
+          ),
         ],
         [true, []],
       ),
@@ -489,6 +497,7 @@ const restart: Journey = {
 export const backendJourneys = {
   ...homeJourneys,
   ...ruleJourneys,
+  ...serverJourneys,
   ...workspaceJourneys,
   "helio-data": helioData,
   restart,

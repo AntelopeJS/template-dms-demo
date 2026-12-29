@@ -17,7 +17,7 @@ import {
 } from "./desk-rules";
 import type { TicketSeed } from "./fixtures";
 import { notifyUrgentTicket } from "./notifications";
-import { nextTicketNumber } from "./numbering";
+import { nextTicketNumber, retireHighestNumber } from "./numbering";
 import { SERVICE_TOPIC } from "./options";
 import { readServiceLevels, type ServiceLevels, slaDueAt } from "./sla";
 import { SUBJECTS } from "./subjects";
@@ -160,6 +160,7 @@ async function advanceSimulated(
     const kept = isNotified(ticket);
     if (!kept) clearable++;
     if (!kept && (resolvedFor > CLEAR_AFTER_MS || clearable > MAX_SIMULATED)) {
+      await retireHighestNumber(tenantId, [ticket._id]);
       await model.delete(ticket._id);
       changes.deleted.push(ticket._id);
     } else if (!ticket.resolvedAt && age > RESOLVE_AFTER_MS) {

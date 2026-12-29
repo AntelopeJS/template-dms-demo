@@ -15,6 +15,7 @@ export const JOURNEY_SECONDS = {
   "tooling › lint-rejects": 76,
   "smoke › scaffold-checks": 75,
   "backend › home-page": 74,
+  "backend › two-servers": 74,
   "smoke › scaffold-dev": 68,
   "deploy › locked-build": 57,
   "project › onboarding": 53,

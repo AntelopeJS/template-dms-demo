@@ -5,6 +5,7 @@ import { afterEach, describe, it, mock } from "node:test";
 import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import { GetMetadata } from "@antelopejs/interface-core";
 import { DataAPIMeta } from "@antelopejs/interface-data-api/metadata";
+import { DuplicateKeyError } from "@antelopejs/interface-database";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { TableViewMeta } from "@antelopejs/interface-dms/base/table-view";
 import * as realtime from "@antelopejs/interface-dms/realtime";
@@ -17,6 +18,7 @@ import { isObject } from "../shared/json";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import { invoiceController } from "./controller";
 import { Invoice, InvoiceModel } from "./database";
+import { inTurn } from "./numbering";
 import { invoicesTable } from "./table";
 
 const rawRequest = new IncomingMessage(new Socket());
@@ -38,6 +40,23 @@ const add = async (body: Partial<Invoice>) => guards?.new?.(request, { body });
 
 const edit = async (current: Partial<Invoice>, body: Partial<Invoice>) =>
   guards?.edit?.(request, { id: "i1", body, current });
+
+/** The creation of an invoice of June 2025 without a number, stored by `store`. It answers the number stored. */
+function creation(store: (invoice: Partial<Invoice>) => Promise<void>) {
+  const route = inTurn({
+    args: [],
+    method: "post",
+    func: async () => {
+      const body: Partial<Invoice> = {
+        issuedAt: new Date("2025-06-01T10:00:00Z"),
+      };
+      await add(body);
+      await store(body);
+      return body.number;
+    },
+  });
+  return async () => route.func.call({}, request, {});
+}
 
 /** The invoices already stored; their customer "c1" is a business. */
 function storeInvoices(...invoices: Partial<Invoice>[]) {
@@ -137,20 +156,6 @@ void describe("a new invoice", () => {
     );
   });
 
-  void it("takes a number of its own when several are created at once", async () => {
-    storeInvoices({ number: "F-2025-0007" });
-    const bodies = Array.from({ length: 3 }, () => ({
-      number: "",
-      issuedAt: new Date("2025-06-01T10:00:00Z"),
-    }));
-    await Promise.all(bodies.map(add));
-    assert.deepStrictEqual(bodies.map(({ number }) => number).sort(), [
-      "F-2025-0008",
-      "F-2025-0009",
-      "F-2025-0010",
-    ]);
-  });
-
   void it("compares its number without the spaces around it", async () => {
     storeInvoices({ number: "F-2024-0001" });
     await assert.rejects(add({ number: " F-2024-0001 " }), { status: 400 });
@@ -207,6 +212,51 @@ void describe("a new invoice", () => {
     await assert.rejects(edit({ customer: "c1" }, { vatRate: 0.06 }), {
       status: 400,
     });
+  });
+});
+
+void describe("an invoice created at the same time as others", () => {
+  void it("takes a number of its own when several are created at once", async () => {
+    storeInvoices({ number: "F-2025-0007" });
+    const create = creation(async (invoice) => {
+      await GetModel(InvoiceModel, "default").insert(invoice);
+    });
+    assert.deepStrictEqual(await Promise.all([create(), create(), create()]), [
+      "F-2025-0008",
+      "F-2025-0009",
+      "F-2025-0010",
+    ]);
+  });
+
+  void it("takes the number after when another server stored its own first", async () => {
+    storeInvoices({ number: "F-2025-0007" });
+    let isLost = false;
+    const create = creation(async (invoice) => {
+      if (isLost) return;
+      isLost = true;
+      await GetModel(InvoiceModel, "default").insert(invoice);
+      throw new DuplicateKeyError("number", ["number"]);
+    });
+    assert.strictEqual(await create(), "F-2025-0009");
+  });
+
+  void it("is refused, and never retried for good, while every number it takes is lost", async () => {
+    storeInvoices();
+    const create = creation(async () => {
+      throw new DuplicateKeyError("number", ["number"]);
+    });
+    await assert.rejects(create(), { status: 400 });
+  });
+
+  void it("fails at once on another duplicate than its number", async () => {
+    storeInvoices();
+    let writes = 0;
+    const create = creation(async () => {
+      writes += 1;
+      throw new DuplicateKeyError("_id", ["_id"]);
+    });
+    await assert.rejects(create(), DuplicateKeyError);
+    assert.strictEqual(writes, 1);
   });
 });
 

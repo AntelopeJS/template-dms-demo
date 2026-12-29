@@ -52,7 +52,8 @@ function markOf([name, type]: [name: string, type: string]): string[] {
 
 /**
  * Marks the rows of `table` outside of B. A's rows are first copied to no workspace, where a query without a
- * workspace id reads, and each of the other workspaces gets a row under an id B does not have.
+ * workspace id reads, and each of the other workspaces gets a row under an id B does not have, a copy but for its
+ * number, which no two invoices of a workspace share.
  */
 export function plant(
   table: string,
@@ -65,6 +66,11 @@ export function plant(
     ([name]) => !["_id", "_instance"].includes(name),
   );
   const names = values.map(([name]) => `"${name}"`).join(", ");
+  const copied = values
+    .map(([name]) =>
+      name === "number" ? `${literal(ELSEWHERE)} || "number"` : `"${name}"`,
+    )
+    .join(", ");
   const marks = values
     .filter(([name]) => name !== "_extra")
     .flatMap(markOf)
@@ -72,7 +78,7 @@ export function plant(
   const outside = `_instance <> ${literal(b.tenant)}`;
   return [
     `insert into ${target} (_instance, _id, ${names}) select '', _id, ${names} from ${target} where _instance = ${literal(a.tenant)}`,
-    `insert into ${target} (_instance, _id, ${names}) select distinct on (_instance) _instance, ${literal(ELSEWHERE)}, ${names} from ${target} where ${outside}`,
+    `insert into ${target} (_instance, _id, ${names}) select distinct on (_instance) _instance, ${literal(ELSEWHERE)}, ${copied} from ${target} where ${outside}`,
     `update ${target} set ${marks} where ${outside}`,
   ].join(";\n");
 }
