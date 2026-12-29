@@ -14,22 +14,16 @@ interface TicketOpenedConfig {
   priority?: string;
 }
 
-/** The handle an armed trigger hands back, so `deactivate()` can recognise its own. */
-class Subscription {
-  constructor(readonly stop: () => void) {}
-}
-
-function stopListening(handle: Subscription | undefined): Promise<void> {
-  handle?.stop();
-  return Promise.resolve();
-}
-
 /**
  * Starts a procedure when a ticket is opened. The optional priority filter
  * lives on the trigger rather than in an If node, so a procedure about urgent
  * tickets starts no run at all for the others.
  */
-const ticketOpened: TriggerType<TicketOpenedConfig, TicketOpenedEvent> = {
+const ticketOpened: TriggerType<
+  TicketOpenedConfig,
+  TicketOpenedEvent,
+  () => void
+> = {
   id: HELIO_TRIGGERS.ticketOpened,
   name: "$helio.platform.automation.triggers.ticketOpened.name",
   description: "$helio.platform.automation.triggers.ticketOpened.description",
@@ -90,14 +84,17 @@ const ticketOpened: TriggerType<TicketOpenedConfig, TicketOpenedEvent> = {
     const stop = listen("ticket-opened", (event) => {
       if (!priority || event.priority === priority) emit(event);
     });
-    return Promise.resolve(new Subscription(stop));
+    return Promise.resolve(stop);
   },
-  deactivate: (handle) =>
-    stopListening(handle instanceof Subscription ? handle : undefined),
+  deactivate: (stop) => Promise.resolve(stop()),
 };
 
 /** Starts a procedure when a customer signs a quote. */
-const quoteAccepted: TriggerType<Record<string, never>, QuoteAcceptedEvent> = {
+const quoteAccepted: TriggerType<
+  Record<string, never>,
+  QuoteAcceptedEvent,
+  () => void
+> = {
   id: HELIO_TRIGGERS.quoteAccepted,
   name: "$helio.platform.automation.triggers.quoteAccepted.name",
   description: "$helio.platform.automation.triggers.quoteAccepted.description",
@@ -135,10 +132,9 @@ const quoteAccepted: TriggerType<Record<string, never>, QuoteAcceptedEvent> = {
     },
   },
   activate(_config, emit) {
-    return Promise.resolve(new Subscription(listen("quote-accepted", emit)));
+    return Promise.resolve(listen("quote-accepted", emit));
   },
-  deactivate: (handle) =>
-    stopListening(handle instanceof Subscription ? handle : undefined),
+  deactivate: (stop) => Promise.resolve(stop()),
 };
 
 /**

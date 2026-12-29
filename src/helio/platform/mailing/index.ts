@@ -6,15 +6,7 @@ import { importMailHistory } from "./history";
 import { recordNotice } from "./notices";
 import { declareTemplates } from "./templates";
 
-export {
-  mailInstallation,
-  mailInvoiceReminder,
-  mailQuoteAccepted,
-  mailQuoteSent,
-  mailTicketReceived,
-  mailTicketsResolved,
-  MAIL_SOURCES,
-} from "./send";
+export { mailInstallation, mailInvoiceReminder, MAIL_SOURCES } from "./send";
 export { noticedRecords, recordNotice } from "./notices";
 
 /**

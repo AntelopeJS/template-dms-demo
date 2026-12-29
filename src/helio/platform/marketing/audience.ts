@@ -2,7 +2,7 @@ import type { Rng } from "../../shared/seed";
 import type { PageId } from "./site";
 
 /** A kind of device and browser a visitor browses with. */
-export interface Device {
+interface Device {
   userAgent: string;
   screens: readonly string[];
   isMobile: boolean;
@@ -165,7 +165,7 @@ export type Channel =
  * so traffic follows the calendar.
  */
 export const CAMPAIGNS = {
-  autumnBattery: { start: 24, end: 0 },
+  autumnBattery: { start: 24 },
   newsletters: [
     { day: 52, campaign: "newsletter-autoconsommation" },
     { day: 21, campaign: "newsletter-batterie" },

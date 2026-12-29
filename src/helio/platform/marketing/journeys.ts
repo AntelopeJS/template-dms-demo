@@ -28,7 +28,7 @@ const CALLBACK_RATE_OUTSIDE_TEST = 0.13;
 const SKUS = ["PV-MONO-430", "PV-BIF-540", "INV-HYB-6K", "BAT-10", "EV-WB-11"];
 const INTERESTS = ["pv", "pv_battery", "battery", "ev", "business"] as const;
 
-export interface VisitContext {
+interface VisitContext {
   rng: Rng;
   visitor: Visitor;
   acquisition: Acquisition;
@@ -262,12 +262,13 @@ function nextPage(rng: Rng, page: PageId): PageId | undefined {
 }
 
 /**
- * Every event of one visit to the website, in time order, never past `now`,
- * as the tracker would have sent it: pageviews along a plausible path, the
- * custom events of the simulator, the quote form and the offers, the A/B
- * exposures of the tests running at that moment, and the scroll depths and
- * clicks of sampled page loads. Only the landing pageview carries the
- * referrer, since the module reads it there.
+ * Every event of one visit to the website, never past `now`, as the tracker
+ * would have sent it (the marketing module sorts each visitor's events on
+ * import): pageviews along a plausible path, the custom events of the
+ * simulator, the quote form and the offers, the A/B exposures of the tests
+ * running at that moment, and the scroll depths and clicks of sampled page
+ * loads. Only the landing pageview carries the referrer, since the module
+ * reads it there.
  */
 export function buildVisit(ctx: VisitContext): MarketingImportEvent[] {
   const { rng, acquisition } = ctx;

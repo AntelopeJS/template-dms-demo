@@ -21,8 +21,6 @@ import {
 } from "./procedures";
 import { helioTriggerTypes } from "./triggers";
 
-export { fireQuoteAccepted, fireTicketOpened } from "./events";
-
 /**
  * Adds the Helio triggers and actions to the procedure builder, and gives the
  * first owner their first runs. Call it from construct(): the registrations are

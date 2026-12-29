@@ -31,10 +31,8 @@ export interface DateRange {
   end: Date;
 }
 
-/** Identity and branding of the company. */
 export interface CompanySettings {
   companyName: string;
-  legalForm: string;
   enterpriseNumber: string;
   vatNumber: string;
   address: DefaultDataTypes.Address;
@@ -50,7 +48,6 @@ export interface CompanySettings {
   tagline: Record<string, string>;
 }
 
-/** Invoices, quotes and the collection of unpaid invoices. */
 export interface InvoicingSettings {
   paymentTermsDays: number;
   defaultVatRate: number;
@@ -67,7 +64,6 @@ export interface InvoicingSettings {
   reminders: ReminderStep[];
 }
 
-/** Working hours, service levels and field work. */
 export interface OperationsSettings {
   workdayStart: number;
   workdayEnd: number;
@@ -83,7 +79,6 @@ export interface OperationsSettings {
   travelRadiusKm: number;
 }
 
-/** API access, webhooks, e-mail delivery and accounting. */
 export interface IntegrationSettings {
   apiKey: string;
   monitoringEndpoint: string;
@@ -97,7 +92,7 @@ export interface IntegrationSettings {
   accountingSoftware: string;
 }
 
-/** Who is alerted, how, and about what (the instant-save form). */
+/** Who is alerted, how, and about what. */
 export interface NotificationSettings {
   alertChannels: string[];
   digestFrequency: string;

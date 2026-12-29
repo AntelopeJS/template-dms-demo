@@ -140,7 +140,6 @@ const fieldworkSection: FormSection = {
   ],
 };
 
-/** The Operations part of the settings form: hours, then field work. */
 export const operationsSections: FormSection[] = [
   hoursSection,
   fieldworkSection,

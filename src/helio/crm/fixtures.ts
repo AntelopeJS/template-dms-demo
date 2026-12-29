@@ -1,13 +1,7 @@
 import type { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { COUNTS, customerId, dealId, teamIdsByRole } from "../shared/roster";
 import { fromEuros, toEuros } from "../shared/money";
-import {
-  createRng,
-  daysFromNow,
-  perSeed,
-  type Rng,
-  roundRatio,
-} from "../shared/seed";
+import { createRng, daysFromNow, perSeed, type Rng } from "../shared/seed";
 import type { CustomerKind, DealStage, LeadSource } from "./database";
 import { BUSINESSES, type BusinessSeed } from "./seed-businesses";
 import {
@@ -411,7 +405,7 @@ function openDeal(draft: DealDraft): DealSeed {
   const nudge = rng.int(-1, 1) * 0.05;
   return {
     ...baseDeal(draft),
-    probability: roundRatio(STAGE_PROBABILITY[stage] + nudge),
+    probability: Math.round((STAGE_PROBABILITY[stage] + nudge) * 100) / 100,
     expectedClose: daysFromNow(overdue ? -rng.int(1, 15) : rng.int(3, 120), 12),
     lastActivityAt: activity,
   };

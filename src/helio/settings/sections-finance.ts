@@ -177,7 +177,6 @@ const collectionsSection: FormSection = {
   ],
 };
 
-/** The Finance part of the settings form: invoicing, then collections. */
 export const financeSections: FormSection[] = [
   invoicingSection,
   collectionsSection,

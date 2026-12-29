@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { SLA_HOURS } from "../service/options";
 import { localTime } from "../shared/office-time";
 import { rowId } from "../shared/row-id";
@@ -13,7 +13,7 @@ import {
   type OperationsSettings,
   settingsId,
 } from "./types";
-import { helioNow } from "../shared/clock";
+import { helioNow, helioSecret } from "../shared/clock";
 
 const HOUR_MS = 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
@@ -28,14 +28,6 @@ export const DEFAULT_INVOICE_PATTERN = "F-{YYYY}-{SEQ:4}";
 /** A new live API key, as the rotate route hands it out. */
 export function generateApiKey(): string {
   return `hk_live_${randomBytes(API_KEY_BYTES).toString("hex")}`;
-}
-
-/** The key the seed writes: derived from `HELIO_NOW` when it is set, so two runs on an empty database write the same one. */
-function seededApiKey(): string {
-  const fixed = process.env.HELIO_NOW;
-  if (!fixed) return generateApiKey();
-  const digest = createHash("sha256").update(`helio-api-key:${fixed}`);
-  return `hk_live_${digest.digest("hex").slice(0, API_KEY_BYTES * 2)}`;
 }
 
 const IBAN = "BE71 0961 2345 6769";
@@ -87,7 +79,6 @@ function nextWinterClosure(): DateRange {
 function companyDefaults(): CompanySettings {
   return {
     companyName: "Helio SRL",
-    legalForm: "srl",
     enterpriseNumber: "0742.318.065",
     vatNumber: "BE0742318065",
     address: {
@@ -157,7 +148,7 @@ function operationsDefaults(tenantId: string): OperationsSettings {
 
 function integrationDefaults(): IntegrationSettings {
   return {
-    apiKey: seededApiKey(),
+    apiKey: `hk_live_${helioSecret("api-key", API_KEY_BYTES)}`,
     monitoringEndpoint:
       "https://api.helio.example/hooks/monitoring/7c1e4b9a2f5d4e08",
     webhooks: [

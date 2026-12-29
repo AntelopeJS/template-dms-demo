@@ -35,7 +35,6 @@
       },
       "fields": {
         "companyName": "Nom de la société",
-        "legalForm": "Forme juridique",
         "enterpriseNumber": "Numéro d'entreprise",
         "vatNumber": "Numéro de TVA",
         "address": "Siège social",
@@ -165,13 +164,6 @@
         "addReminder": "Ajouter un rappel",
         "addWebhook": "Ajouter un webhook",
         "addHeader": "Ajouter un en-tête"
-      },
-      "legalForms": {
-        "srl": "Société à responsabilité limitée (SRL)",
-        "sa": "Société anonyme (SA)",
-        "sc": "Société coopérative (SC)",
-        "snc": "Société en nom collectif (SNC)",
-        "sole": "Entreprise individuelle"
       },
       "weekdays": {
         "mon": "Lundi",

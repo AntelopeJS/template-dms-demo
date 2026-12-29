@@ -19,7 +19,7 @@ import { helioNow } from "../../shared/clock";
  * Once `signal` aborts, the next import does not start and the step rejects.
  */
 export async function provisionHelioMarketing(
-  signal?: AbortSignal,
+  signal: AbortSignal,
 ): Promise<void> {
   const now = helioNow();
   const site = await EnsureWebsite(HELIO_WEBSITE);
@@ -31,7 +31,7 @@ export async function provisionHelioMarketing(
     `[helio] marketing declared: website ${site.status}, funnels ${funnels.map((f) => `${f.id} ${f.status}`).join(", ")}`,
   );
   for (const batch of historyImports(now)) {
-    signal?.throwIfAborted();
+    signal.throwIfAborted();
     const result = await ImportAnalytics(batch);
     Logging.Info(
       `[helio] marketing history ${result.importId}: ${result.status}, ${result.sessions} visits, ${result.events} events, ${result.dropped} dropped`,

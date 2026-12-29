@@ -8,7 +8,7 @@ import {
   localTime,
   startOfLocalDay,
 } from "../../shared/office-time";
-import { createRng, type Rng } from "../../shared/seed";
+import { createRng, HOUR_MS, type Rng } from "../../shared/seed";
 import {
   acquire,
   CAMPAIGNS,
@@ -21,7 +21,6 @@ import { WEBSITE_ID } from "./site";
 
 const HISTORY_DAYS = 84;
 const DAYS_PER_IMPORT = 28;
-const HOUR_MS = 60 * 60 * 1000;
 const RETURNING_SHARE = 0.24;
 const RECENT_VISITORS = 600;
 const SEED = 20_261_017;

@@ -15,7 +15,11 @@ import type { TicketSeed } from "../../service/fixtures";
 import { defaultHolderFor } from "../../service/assignees";
 import { notifyUrgentTicket } from "../../service/notifications";
 import { insertNumbered } from "../../service/numbering";
-import { SERVICE_DESK_PATH, SERVICE_TOPIC } from "../../service/options";
+import {
+  isClosedTicketStatus,
+  SERVICE_TOPIC,
+  ticketDeskLink,
+} from "../../service/options";
 import { readServiceLevels, slaDueAt } from "../../service/sla";
 import { currentSettings } from "../../settings/current";
 import { TeamMemberModel } from "../../team/database";
@@ -25,8 +29,6 @@ import { fireTicketOpened } from "./events";
 import { helioNow } from "../../shared/clock";
 import { rowId } from "../../shared/row-id";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
-
-const CLOSED = new Set(["resolved", "closed"]);
 
 /** What a monitoring platform posts (also accepted under `payload`). */
 interface AlertInput {
@@ -55,9 +57,6 @@ type AssignmentOutput = {
   link: string;
 };
 
-const deskLink = (number: string) =>
-  `${SERVICE_DESK_PATH}?ticket=${encodeURIComponent(number)}`;
-
 async function findSite(
   tenantId: string,
   siteId: string | undefined,
@@ -84,7 +83,7 @@ async function openAlertTicket(
     (ticket) =>
       ticket.channel === "monitoring_alert" &&
       ticket.category === category &&
-      !CLOSED.has(ticket.status),
+      !isClosedTicketStatus(ticket.status),
   );
 }
 
@@ -237,7 +236,7 @@ async function onCallTechnician(tenantId: string): Promise<string | undefined> {
     .filter((member) => member.role === "technician")
     .map(({ _id }) => _id);
   const open = (await GetModel(TicketModel, tenantId).getAll()).filter(
-    (ticket) => ticket.assignee && !CLOSED.has(ticket.status),
+    (ticket) => ticket.assignee && !isClosedTicketStatus(ticket.status),
   );
   const load = (id: string) =>
     open.filter((ticket) => ticket.assignee === id).length;
@@ -327,7 +326,7 @@ const assignOnCall: ActionType<{ ticketId?: string }, AssignmentOutput> = {
       assignee: name,
       number: ticket.number,
       summary: `${ticket.number} · ${name} · ${ticket.subject} — ${customer?.name ?? ""}`,
-      link: deskLink(ticket.number),
+      link: ticketDeskLink(ticket.number),
     };
   },
 };

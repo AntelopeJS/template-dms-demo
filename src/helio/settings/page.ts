@@ -16,6 +16,7 @@ import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { helioCategory } from "../category";
 import type { JsonObject } from "../shared/json";
+import { currentSettings } from "./current";
 import { notificationsSection } from "./notifications";
 import {
   SETTINGS_DANGER_URL,
@@ -27,7 +28,6 @@ import { financeSections } from "./sections-finance";
 import { integrationSections } from "./sections-integrations";
 import { operationsSections } from "./sections-operations";
 import {
-  readCompanyName,
   readSettings,
   resetSettings,
   rotateApiKey,
@@ -112,7 +112,7 @@ export class PageHelioSettings extends PageController(
   async dangerZoneContent(
     @AuthUserWithPermission(PageHelioSettings.dangerZone) _user: User,
   ): Promise<BannerContent> {
-    const companyName = await readCompanyName(this.tenantId);
+    const { companyName } = await currentSettings(this.tenantId);
     return {
       tone: "error",
       size: "sm",

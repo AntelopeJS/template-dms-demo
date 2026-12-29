@@ -150,7 +150,6 @@ const accountingSection: FormSection = {
   ],
 };
 
-/** The Integrations part of the settings form. */
 export const integrationSections: FormSection[] = [
   apiSection,
   emailSection,

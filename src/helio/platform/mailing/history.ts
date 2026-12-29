@@ -14,7 +14,7 @@ import { currentSettings } from "../../settings/current";
 import { DAY_MS } from "../../shared/seed";
 import { TeamMemberModel } from "../../team/database";
 import type { HelioTemplateSlug } from "./format";
-import { type Engagement, historyEvents } from "./history-events";
+import { after, type Engagement, historyEvents } from "./history-events";
 import {
   type HelioMail,
   installationMail,
@@ -32,7 +32,7 @@ import { atLocalHour } from "../../shared/office-time";
 const WINDOW_DAYS = 45;
 const MINUTE_MS = 60 * 1000;
 /** Installation dates are confirmed nine days ahead (the weekly run's rhythm). */
-export const CONFIRMATION_LEAD_DAYS = 9;
+const CONFIRMATION_LEAD_DAYS = 9;
 /** An unpaid invoice gets its first reminder a week after its due date. */
 const FIRST_REMINDER_DAYS = 7;
 const SIMULATED_TICKET = "ticket-sim-";
@@ -59,7 +59,6 @@ interface HistoryEntry {
   remindedInvoice?: string;
 }
 
-/** A send of the history, with what happened to it. */
 function toImportedSend(entry: HistoryEntry): ImportedSend {
   const { importId, sentAt, mail, source } = entry;
   return {
@@ -113,9 +112,6 @@ const inWindow = (date: Date | undefined, now: number): date is Date =>
   date.getTime() <= now - MINUTE_MS &&
   date.getTime() >= now - WINDOW_DAYS * DAY_MS;
 
-const later = (date: Date, minutes: number) =>
-  new Date(date.getTime() + minutes * MINUTE_MS);
-
 /** The quote e-mails: each quote sent and each quote signed within the window. */
 async function salesHistory(
   tenantId: string,
@@ -135,7 +131,7 @@ async function salesHistory(
     if (inWindow(quote.sentAt, now)) {
       entries.push({
         importId: `helio:quote-sent:${quote._id}`,
-        sentAt: later(quote.sentAt, 2),
+        sentAt: after(quote.sentAt, 2 * MINUTE_MS),
         mail: quoteSentMail(quote, customer, rep),
         source: MAIL_SOURCES.quoteSend,
       });
@@ -143,7 +139,7 @@ async function salesHistory(
     if (inWindow(quote.signedAt, now)) {
       entries.push({
         importId: `helio:quote-accepted:${quote._id}`,
-        sentAt: later(quote.signedAt, 1),
+        sentAt: after(quote.signedAt, MINUTE_MS),
         mail: quoteAcceptedMail(quote, customer, rep),
         source: MAIL_SOURCES.quoteAccept,
       });
@@ -213,12 +209,12 @@ async function billingHistory(
     if (inWindow(invoice.issuedAt, now)) {
       entries.push({
         importId: `helio:invoice-issued:${invoice._id}`,
-        sentAt: later(invoice.issuedAt, 95),
+        sentAt: after(invoice.issuedAt, 95 * MINUTE_MS),
         mail: invoiceIssuedMail(invoice, customer, settings),
         source: MAIL_SOURCES.invoiceIssued,
       });
     }
-    const remindedAt = later(invoice.dueAt, FIRST_REMINDER_DAYS * 24 * 60);
+    const remindedAt = after(invoice.dueAt, FIRST_REMINDER_DAYS * DAY_MS);
     const paidAfter = !invoice.paidAt || invoice.paidAt > remindedAt;
     if (
       invoice.status !== "cancelled" &&
@@ -261,7 +257,7 @@ async function serviceHistory(
     if (inWindow(ticket.createdAt, now)) {
       entries.push({
         importId: `helio:ticket-received:${ticket._id}`,
-        sentAt: later(ticket.createdAt, 1),
+        sentAt: after(ticket.createdAt, MINUTE_MS),
         mail: ticketReceivedMail(ticket, customer),
         source: MAIL_SOURCES.ticketCreated,
       });
@@ -269,7 +265,7 @@ async function serviceHistory(
     if (inWindow(ticket.resolvedAt, now)) {
       entries.push({
         importId: `helio:ticket-resolved:${ticket._id}`,
-        sentAt: later(ticket.resolvedAt, 3),
+        sentAt: after(ticket.resolvedAt, 3 * MINUTE_MS),
         mail: ticketResolvedMail(ticket, customer),
         source: MAIL_SOURCES.ticketResolved,
       });
@@ -278,7 +274,6 @@ async function serviceHistory(
   });
 }
 
-/** What an import of the send history did. */
 export interface HistoryImport {
   imported: number;
   skipped: number;

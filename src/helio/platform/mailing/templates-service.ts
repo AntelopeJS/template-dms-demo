@@ -1,14 +1,13 @@
-import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
-import type { TemplateDeclaration } from "@antelopejs/interface-dms-mailing";
 import {
   button,
   fact,
   heading,
+  type HelioTemplateDeclaration,
   localeContent,
   paragraph,
   variable,
 } from "./blocks";
-import { HELIO_MAIL_CATEGORY, HELIO_TEMPLATES } from "./format";
+import { HELIO_TEMPLATES } from "./format";
 
 const TEST_TICKET = {
   number: "T-1187",
@@ -16,11 +15,9 @@ const TEST_TICKET = {
   url: "https://portail.helio.example/tickets/T-1187",
 };
 
-const ticketReceived: TemplateDeclaration = {
-  tenantId: DEFAULT_TENANT_ID,
+const ticketReceived: HelioTemplateDeclaration = {
   slug: HELIO_TEMPLATES.ticketReceived,
   name: { en: "Service request received", fr: "Demande d'intervention reçue" },
-  category: HELIO_MAIL_CATEGORY,
   variables: [
     variable("customer.name", "string"),
     variable("ticket.number", "string"),
@@ -84,14 +81,12 @@ const ticketReceived: TemplateDeclaration = {
   },
 };
 
-const ticketResolved: TemplateDeclaration = {
-  tenantId: DEFAULT_TENANT_ID,
+const ticketResolved: HelioTemplateDeclaration = {
   slug: HELIO_TEMPLATES.ticketResolved,
   name: {
     en: "Service request resolved",
     fr: "Demande d'intervention résolue",
   },
-  category: HELIO_MAIL_CATEGORY,
   variables: [
     variable("customer.name", "string"),
     variable("ticket.number", "string"),

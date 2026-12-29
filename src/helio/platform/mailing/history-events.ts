@@ -22,7 +22,7 @@ function seedOf(importId: string): number {
   return createHash("sha256").update(importId).digest().readUInt32BE(0);
 }
 
-const after = (at: Date, ms: number) => new Date(at.getTime() + ms);
+export const after = (at: Date, ms: number) => new Date(at.getTime() + ms);
 
 function bounce(rng: Rng, sentAt: Date, email: string): ImportedSendEvent {
   const hard =

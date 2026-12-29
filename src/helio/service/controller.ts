@@ -49,6 +49,7 @@ import {
 import { announcingTicket, inTurn, NUMBER_MAX_LENGTH } from "./numbering";
 import { BUILT_IN_LEVELS, type ServiceLevels, slaDueAt } from "./sla";
 import {
+  isClosedTicketStatus,
   SERVICE_TOPIC,
   TICKET_CATEGORIES,
   TICKET_CHANNELS,
@@ -58,10 +59,7 @@ import {
 import { helioNow } from "../shared/clock";
 import { WorkspaceId, WorkspaceModel } from "../shared/workspace";
 
-export * from "./options";
-
 const HOUR_MS = 60 * 60 * 1000;
-const CLOSED: readonly string[] = ["resolved", "closed"];
 
 const day = (date: Date) =>
   ({ type: "date", value: date.toISOString(), format: "day" }) as const;
@@ -212,12 +210,6 @@ class ticketDataAPI extends DataController(
     filterable: true,
     defaultValue: "normal",
     display: new DefaultDisplays.StatusPillDisplay({
-      tones: {
-        low: "neutral",
-        normal: "info",
-        high: "warning",
-        urgent: "error",
-      },
       liveValues: ["urgent"],
     }),
     size: 135,
@@ -249,13 +241,6 @@ class ticketDataAPI extends DataController(
     filterable: true,
     defaultValue: "new",
     display: new DefaultDisplays.StatusPillDisplay({
-      tones: {
-        new: "info",
-        open: "primary",
-        waiting: "warning",
-        resolved: "success",
-        closed: "neutral",
-      },
       subField: "statusDetail",
       subTone: "muted",
       liveValues: ["new"],
@@ -269,7 +254,7 @@ class ticketDataAPI extends DataController(
   }
   set status(value: TicketStatus) {
     this.table.status = value;
-    if (!CLOSED.includes(value)) this.table.resolvedAt = undefined;
+    if (!isClosedTicketStatus(value)) this.table.resolvedAt = undefined;
     else this.table.resolvedAt ??= new Date(helioNow());
   }
 
@@ -329,7 +314,7 @@ class ticketDataAPI extends DataController(
   })
   @Access(AccessMode.ReadOnly)
   get slaDueAt(): Date | null {
-    return CLOSED.includes(this.table.status) ? null : this.table.slaDueAt;
+    return isClosedTicketStatus(this.table.status) ? null : this.table.slaDueAt;
   }
 
   /**
@@ -407,7 +392,7 @@ class ticketDataAPI extends DataController(
   @Access(AccessMode.ReadOnly)
   get statusDetail(): CellSubline | null {
     const { status, slaDueAt, resolvedAt } = this.table;
-    if (CLOSED.includes(status)) {
+    if (isClosedTicketStatus(status)) {
       return resolvedAt
         ? {
             text: {
@@ -472,7 +457,7 @@ class ticketDataAPI extends DataController(
     await assertCanWriteTickets(ctx, user);
     const ids = await resolveBulkRowIds(this, ctx, user);
     const open = (await this.loadTickets(ids)).filter(
-      ({ status }) => !CLOSED.includes(status),
+      ({ status }) => !isClosedTicketStatus(status),
     );
     const resolvedAt = new Date(helioNow());
     await Promise.all(
@@ -502,7 +487,7 @@ class ticketDataAPI extends DataController(
     await assertCanWriteTickets(ctx, user);
     const ids = await resolveBulkRowIds(this, ctx, user);
     const closed = (await this.loadTickets(ids)).filter(({ status }) =>
-      CLOSED.includes(status),
+      isClosedTicketStatus(status),
     );
     const reopened = Object.fromEntries([
       ["status", "open"],

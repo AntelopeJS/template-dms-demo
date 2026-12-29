@@ -1,6 +1,5 @@
 import type {
   ProcedureDataEdge,
-  ProcedureGraph,
   ProcedureGraphNode,
   ProcedureTriggerEdge,
 } from "@antelopejs/interface-dms-automation";
@@ -56,18 +55,4 @@ export function wire(
     from: { node: from, port },
     to: { node: to, field },
   };
-}
-
-/**
- * Assembles a procedure graph in the shape the builder's "Export JSON"
- * produces, from nodes and edges written with `node`, `next` and `wire`. Their
- * node and edge ids are stable because `DeclareProcedure` compares the
- * declaration with the last one to decide whether to refresh it.
- */
-export function graph(
-  nodes: ProcedureGraphNode[],
-  triggerEdges: ProcedureTriggerEdge[],
-  dataEdges: ProcedureDataEdge[] = [],
-): ProcedureGraph {
-  return { nodes, triggerEdges, dataEdges };
 }

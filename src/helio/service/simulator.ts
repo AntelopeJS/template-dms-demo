@@ -111,8 +111,6 @@ function draftTicket(
     channel,
     slaDueAt: slaDueAt(levels, priority, createdAt),
     createdAt,
-    resolvedAt: undefined,
-    assignee: undefined,
     description: text.description,
     pinned: false,
   };

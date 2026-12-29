@@ -12,7 +12,7 @@ const INTL_LOCALE: Record<MailLocale, string> = { fr: "fr-BE", en: "en-GB" };
 const TIME_ZONE = "Europe/Brussels";
 
 /** Where customers follow their quotes, invoices and tickets (fictional). */
-export const HELIO_PORTAL_URL = "https://portail.helio.example";
+const HELIO_PORTAL_URL = "https://portail.helio.example";
 
 /** The Mailing workspace category every Helio template belongs to. */
 export const HELIO_MAIL_CATEGORY = "helio";

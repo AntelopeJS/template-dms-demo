@@ -44,9 +44,7 @@ function isJsonObject(value: unknown): value is JsonObject {
 export function readBody(raw: Buffer | string): JsonObject | undefined {
   try {
     const parsed: unknown = JSON.parse(raw.toString());
-    return isJsonObject(parsed)
-      ? Object.fromEntries(Object.entries(parsed))
-      : undefined;
+    return isJsonObject(parsed) ? parsed : undefined;
   } catch (error) {
     if (error instanceof SyntaxError) return undefined;
     throw error;
@@ -65,8 +63,7 @@ export const isBlank = (value: JsonValue | undefined): boolean =>
 /**
  * A data API route whose body gets the values `fill` writes in before the
  * route runs. Defaults that need the database (the settings) are written here
- * and the amended object is handed on (the data API takes a parsed body since
- * interface-data-api#43); the route's permission check, guard and
+ * and the amended object is handed on; the route's permission check, guard and
  * validation then see them as sent. `fill` also gets the caller's workspace,
  * whose rows it reads: a caller who may not add a row goes to the route as they
  * came, which refuses them before anything is read.
