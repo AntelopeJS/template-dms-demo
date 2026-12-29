@@ -80,6 +80,7 @@
           "paidAtHint": "Today by default: change it to the day the money arrived.",
           "success": "Payment recorded | {count} payments recorded",
           "futureDate": "A payment cannot be dated in the future.",
+          "tooEarly": "A payment can be dated at most 45 days before its invoice.",
           "methodRequired": "Choose how the customer paid.",
           "nothing": "None of these invoices is waiting for a payment."
         },

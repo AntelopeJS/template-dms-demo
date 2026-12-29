@@ -12,7 +12,7 @@ import {
   type InvoiceStatus,
   type PaymentMethod,
 } from "./database";
-import { isPastDue } from "./due";
+import { daysLate, isPastDue } from "./due";
 import { helioNow } from "../shared/clock";
 
 const HTTP_BAD_REQUEST = 400;
@@ -107,6 +107,26 @@ function paymentDate(raw: string | undefined): Date {
   return date;
 }
 
+/**
+ * How many days before its invoice a deposit can be paid. Belgian VAT asks for
+ * the invoice by the 15th of the month after the payment: 45 days after the
+ * 1st of a 31-day month, the longest wait it allows.
+ */
+const DEPOSIT_LEAD_DAYS = 45;
+
+/** Refuses with a 400 a payment dated too long before one of the invoices it pays. */
+function assertPaymentNotTooEarly(paidAt: Date, invoices: Invoice[]): void {
+  const isTooEarly = invoices.some(
+    ({ issuedAt }) => daysLate(paidAt, issuedAt.getTime()) > DEPOSIT_LEAD_DAYS,
+  );
+  if (isTooEarly) {
+    throw new HTTPResult(HTTP_BAD_REQUEST, {
+      message: "$helio.finance.invoices.markPaid.tooEarly",
+      field: "paidAt",
+    });
+  }
+}
+
 function paymentMethod(raw: string | undefined): PaymentMethod {
   if (raw && isPaymentMethod(raw)) return raw;
   throw new HTTPResult(HTTP_BAD_REQUEST, {
@@ -168,7 +188,8 @@ async function moveInvoices(
 /**
  * Records the payment of the invoices still to be paid among `ids`: paid on
  * that date with that method, nothing left due. Answers how many were paid;
- * refuses when none of them could be.
+ * refuses when none of them could be, and pays none when the date is too early
+ * for one of them.
  */
 export async function markInvoicesPaid(
   tenantId: string,
@@ -177,12 +198,13 @@ export async function markInvoicesPaid(
 ): Promise<number> {
   const method = paymentMethod(input.paymentMethod);
   const paidAt = paymentDate(input.paidAt);
-  const invoices = await moveInvoices(
-    tenantId,
-    await pickInvoices(tenantId, ids, isPayable),
-    "paid",
-    { paidAt, amountDue: 0, paymentMethod: method },
-  );
+  const payable = await pickInvoices(tenantId, ids, isPayable);
+  assertPaymentNotTooEarly(paidAt, payable);
+  const invoices = await moveInvoices(tenantId, payable, "paid", {
+    paidAt,
+    amountDue: 0,
+    paymentMethod: method,
+  });
   if (invoices.length === 0) {
     throw new HTTPResult(HTTP_CONFLICT, {
       message: "$helio.finance.invoices.markPaid.nothing",

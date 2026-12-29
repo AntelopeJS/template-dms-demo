@@ -80,6 +80,7 @@
           "paidAtHint": "Aujourd'hui par défaut : indiquez le jour où l'argent est arrivé.",
           "success": "Paiement enregistré | {count} paiements enregistrés",
           "futureDate": "Un paiement ne peut pas être daté dans le futur.",
+          "tooEarly": "Un paiement peut être daté au plus tôt 45 jours avant sa facture.",
           "methodRequired": "Indiquez le mode de paiement du client.",
           "nothing": "Aucune de ces factures n'attend de paiement."
         },
