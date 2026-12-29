@@ -32,23 +32,19 @@ const request: RequestContext = {
 afterEach(() => mock.restoreAll());
 
 void describe("a customer", () => {
-  void it("is refused with a VAT number made of spaces", () => {
-    assert.ok(PageHelioCustomers);
-    const { controllerGuards } = GetMetadata(customerController, TableViewMeta);
-    const add = (vatNumber: string) =>
-      controllerGuards?.new?.(request, { body: { vatNumber } });
-    assert.throws(() => add("   "), { status: 400 });
-    assert.doesNotThrow(() => add("BE0123456749"));
-  });
-
-  void it("is saved with a short Romanian VAT number", () => {
-    assert.ok(PageHelioCustomers);
-    const { controllerGuards } = GetMetadata(customerController, TableViewMeta);
-    const add = (vatNumber: string) =>
-      controllerGuards?.new?.(request, { body: { vatNumber } });
-    assert.doesNotThrow(() => add("RO 1234567"));
-    assert.throws(() => add("RO1"), { status: 400 });
-    assert.throws(() => add("FR1234567"), { status: 400 });
+  void it("keeps one form of its VAT number, however it is written", () => {
+    const { type } = GetMetadata(customerController, TableViewMeta).columns
+      .vatNumber;
+    const read = (typed: string) =>
+      type.getValidation().safeParse(typed).data ?? "refused";
+    assert.deepStrictEqual(
+      ["BE0123.456.749", "be 0123456749", "RO 1234567"].map(read),
+      ["BE0123456749", "BE0123456749", "RO1234567"],
+    );
+    assert.deepStrictEqual(
+      ["   ", "BE0123.456.789", "RO1", "FR1234567"].map(read),
+      ["refused", "refused", "refused", "refused"],
+    );
   });
 
   void it("leaves every picker of a new record once archived", () => {

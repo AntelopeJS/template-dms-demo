@@ -34,7 +34,7 @@ export class Customer extends Table {
 
   @Index() @Field("string") declare kind: CustomerKind;
   @Field("string") declare name: string;
-  /** Belgian VAT number, businesses only (null once cleared). */
+  /** VAT number without separators ("BE0419789670"), businesses only (null once cleared). */
   @Field("string") declare vatNumber?: string | null;
   @Field("string") declare contactName: string;
   @Field("string") declare email: string;

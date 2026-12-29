@@ -159,8 +159,7 @@ function fictionalDomain(domain: string): string {
 function vatNumber(index: number): string {
   const base = 4_000_000 + ((index * 137_731) % 5_999_999);
   const check = pad2(97 - (base % 97));
-  const digits = `0${base}${check}`;
-  return `BE${digits.slice(0, 4)}.${digits.slice(4, 7)}.${digits.slice(7)}`;
+  return `BE0${base}${check}`;
 }
 
 /**

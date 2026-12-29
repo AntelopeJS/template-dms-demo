@@ -4,6 +4,7 @@ import type { MeterSegment } from "@antelopejs/interface-dms/base/meter";
 import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
 import type { Tone } from "@antelopejs/interface-dms/base/types";
 import { isBilled } from "../finance/kpis";
+import { formatVat } from "../settings/company";
 import type { TeamMember } from "../team/database";
 import {
   addressLine,
@@ -199,7 +200,7 @@ export function customerContact(
     {
       id: "vat",
       label: "$helio.projects.detail.contact.vat",
-      value: customer.vatNumber ?? null,
+      value: customer.vatNumber ? formatVat(customer.vatNumber) : null,
       type: "mono",
     },
   ];

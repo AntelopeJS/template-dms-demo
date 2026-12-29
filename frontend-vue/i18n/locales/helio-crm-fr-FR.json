@@ -130,8 +130,7 @@
           "openDeals": "Ce client a encore des affaires en cours.",
           "hasRecords": "Une facture, un devis ou un chantier porte ce client : laissez-le archivé.",
           "notArchived": "Seuls les clients archivés peuvent être supprimés : archivez-les d'abord.",
-          "notFound": "Ce client n'existe plus.",
-          "vatFormat": "Numéro de TVA invalide. Un numéro belge s'écrit BE et 10 chiffres : le premier est 0 ou 1, et les deux derniers contrôlent les autres (ex. BE0123.456.749). Le numéro d'un autre pays de l'UE est aussi accepté."
+          "notFound": "Ce client n'existe plus."
         },
         "newCustomer": "Nouveau client"
       },

@@ -1,7 +1,7 @@
 import type { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import type { Customer } from "../crm/database";
 import { toEuros } from "../shared/money";
-import type { CompanyIdentity } from "../settings/company";
+import { type CompanyIdentity, formatVat } from "../settings/company";
 import type { Quote, QuoteLine } from "./database";
 import {
   type DocumentTexts,
@@ -198,7 +198,9 @@ function drawParties(page: PdfPage, f: Formatters, input: QuoteDocumentInput) {
   const details = [
     customer?.kind === "business" ? customer.contactName : undefined,
     ...addressLines(customer?.address),
-    customer?.vatNumber ? `${f.texts.vat} ${customer.vatNumber}` : undefined,
+    customer?.vatNumber
+      ? `${f.texts.vat} ${formatVat(customer.vatNumber)}`
+      : undefined,
     customer?.email,
   ].filter((line): line is string => Boolean(line));
   details.slice(0, 5).forEach((line, i) => {

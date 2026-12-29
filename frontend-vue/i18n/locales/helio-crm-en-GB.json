@@ -130,8 +130,7 @@
           "openDeals": "This customer still has deals in progress.",
           "hasRecords": "An invoice, a quote or a project names this customer: leave them archived.",
           "notArchived": "Only archived customers can be deleted: archive them first.",
-          "notFound": "This customer no longer exists.",
-          "vatFormat": "Invalid VAT number. A Belgian one is BE and 10 digits: the first is 0 or 1, and the last two check the others (e.g. BE0123.456.749). The number of another EU country is accepted too."
+          "notFound": "This customer no longer exists."
         },
         "newCustomer": "New customer"
       },

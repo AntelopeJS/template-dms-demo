@@ -9,14 +9,12 @@ import {
 import { QuickAction } from "@antelopejs/interface-dms/quick-actions";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { helioSalesCategory } from "../category";
-import { isText } from "../shared/json";
 import { helioQuickActions } from "../shared/quick-actions";
 import { CUSTOMER_KINDS, customerController } from "./customer-controller";
 import { countCustomerDeals } from "./customer-deals";
 import { syncCustomerNames } from "./customer-names";
 import { hasCustomerRecords } from "./customer-records";
 import { CustomerModel } from "./database";
-import { isValidVatNumber } from "./vat-number";
 import {
   CUSTOMER_DELETE_CONFIRM_URL,
   INVOICES_URL,
@@ -25,22 +23,6 @@ import {
   QUOTES_URL,
 } from "./links";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
-
-/**
- * Refuses a VAT number that is not valid, whichever client sent it. The
- * guards call it only for a non-blank string: a blank number passes, because
- * the column asks for one, mandatory, from a business only
- * (`customer-controller.ts`; a customer turned household loses the number and
- * website it stored).
- */
-function assertVatFormat(vatNumber: string): void {
-  if (!isValidVatNumber(vatNumber)) {
-    throw new HTTPResult(400, {
-      message: "$helio.crm.customers.errors.vatFormat",
-      field: "vatNumber",
-    });
-  }
-}
 
 async function refuseActiveCustomers(
   tenantId: string,
@@ -241,13 +223,7 @@ export class PageHelioCustomers extends PageController(
       ],
     },
     guards: {
-      new: (_ctx, { body }) => {
-        if (isText(body.vatNumber) && body.vatNumber !== "")
-          assertVatFormat(body.vatNumber);
-      },
       edit: (ctx, { body, current }) => {
-        if (isText(body.vatNumber) && body.vatNumber !== "")
-          assertVatFormat(body.vatNumber);
         const renamed = body.name !== undefined && body.name !== current.name;
         return renamed
           ? () => syncCustomerNames(getRequestTenantId(ctx))

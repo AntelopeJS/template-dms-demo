@@ -50,7 +50,7 @@ type IdentitySource = Pick<
   Pick<InvoicingSettings, "iban" | "bic">;
 
 /** Formats a VAT number the way Belgian documents write it: BE0742318065 → BE 0742.318.065. */
-function formatVat(vat: string): string {
+export function formatVat(vat: string): string {
   const digits = vat.replace(/\D/g, "");
   if (!vat.toUpperCase().startsWith("BE") || digits.length !== 10) return vat;
   return `BE ${digits.slice(0, 4)}.${digits.slice(4, 7)}.${digits.slice(7)}`;
