@@ -7,6 +7,7 @@ import {
 } from "./harness.mts";
 import { homeJourneys } from "./journeys-home.mts";
 import { ruleJourneys } from "./journeys-rules.mts";
+import { serverJourneys } from "./journeys-servers.mts";
 import { execute, workspaceJourneys } from "./journeys-workspaces.mts";
 import { items, keys, pick, text, type Json } from "./json.mts";
 import { provisioned } from "./provisioning.mts";
@@ -489,6 +490,7 @@ const restart: Journey = {
 export const backendJourneys = {
   ...homeJourneys,
   ...ruleJourneys,
+  ...serverJourneys,
   ...workspaceJourneys,
   "helio-data": helioData,
   restart,
