@@ -117,7 +117,6 @@ export class HelioDashboardApi extends Controller("/api/helio/dashboard") {
     return offlineSitesBanner(this.tenantId);
   }
 
-  /** Same readers as the snapshot, which already counts the overdue invoices. */
   @Get("overdue-invoices")
   overdueInvoices() {
     return overdueInvoicesBanner(this.tenantId);

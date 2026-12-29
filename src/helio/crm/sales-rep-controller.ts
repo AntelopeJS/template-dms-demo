@@ -91,12 +91,12 @@ class salesRepDataAPI extends DataController(
   declare role: string;
 }
 
-/**
- * The sales rep controller, typed as `ControllerClass` for the relation columns
- * (see the TS2742 note on the class).
- */
 export type SalesRepRow = {
   [Field in keyof salesRepDataAPI]: salesRepDataAPI[Field];
 };
 
+/**
+ * The sales rep controller, typed as `ControllerClass` for the relation columns
+ * (see the TS2742 note on the class).
+ */
 export const salesRepController: ControllerClass<SalesRepRow> = salesRepDataAPI;

@@ -72,7 +72,6 @@ const VIEWS: TableViewOptions["views"] = {
 
 const FORMS: TableViewOptions["formContainer"] = {
   type: "modal",
-  size: "lg",
   pages: {
     new: {
       displayName: "$helio.catalog.products.form.newTitle",
@@ -99,20 +98,13 @@ export const productTableOptions: TableViewOptions<ProductRow> = {
    * grouped display stay one click away.
    */
   displays: [{ id: "cards" }, { id: "table" }],
-  defaultDisplay: "cards",
   card: {
     fields: ["picture", "price", "category", "stock", "margin", "stockLevel"],
   },
-  /**
-   * Grouped by range and not by family: with `reorder`, the grouped display
-   * still lists the rows by position instead of by group, and a database
-   * computed field (the family) is only returned when sorted on. The seeded
-   * positions keep each range together, so the groups read right.
-   */
   grouped: { groupByField: "category", collapsible: true, count: true },
   /**
-   * The order the sales team sets by hand, which quotes follow too. A product
-   * moves within the page it is on.
+   * The order the sales team sets by hand. A product moves within the page it
+   * is on.
    */
   reorder: { field: "displayOrder" },
   pageSize: 25,
@@ -160,12 +152,9 @@ export const productTableOptions: TableViewOptions<ProductRow> = {
     copyLink: true,
     hasSelection: true,
     delete: {
-      isEnabled: true,
       confirm: {
         title: "$helio.catalog.products.delete.title",
         description: "$helio.catalog.products.delete.description",
-        icon: "i-ph-trash",
-        color: "error",
         confirmLabel: "$helio.catalog.products.delete.confirm",
       },
     },

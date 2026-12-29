@@ -9,8 +9,6 @@ import type { Tone } from "@antelopejs/interface-dms/base/types";
 import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 import type { ActivityType } from "./activity-links";
 
-export type { ActivityType } from "./activity-links";
-
 const TABLE_NAME = "helio_activity";
 
 /** The business events the dashboard's activity feed lists, newest first. */

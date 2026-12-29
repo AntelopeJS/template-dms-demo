@@ -5,7 +5,7 @@ import { isNumber } from "../shared/json";
 import { rowId } from "../shared/row-id";
 
 /** Views of the catalog table the figures lead to, built by the page. */
-export interface CatalogStatLinks {
+interface CatalogStatLinks {
   active: string;
   toReorder: string;
 }

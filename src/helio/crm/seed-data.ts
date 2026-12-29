@@ -229,13 +229,6 @@ export const LOCALITIES: readonly Locality[] = [
   },
 ];
 
-/** Index into LOCALITIES by city name, for the hand-written businesses. */
-export function localityIndex(city: string): number {
-  const index = LOCALITIES.findIndex((locality) => locality.city === city);
-  if (index < 0) throw new Error(`Unknown locality ${city}`);
-  return index;
-}
-
 export const FIRST_NAMES = [
   "Marie",
   "Jean",

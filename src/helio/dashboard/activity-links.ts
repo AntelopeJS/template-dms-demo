@@ -17,7 +17,7 @@ export type ActivityType =
  * Dashboard paths the feed links to, by record kind; `{id}` is the record's
  * `_id`, and `?record=` opens it in the list page's deep-linked drawer.
  */
-export const HELIO_LINKS = {
+const HELIO_LINKS = {
   deal: `${HELIO_PAGES.pipeline}?record={id}`,
   quote: `${HELIO_PAGES.quotes}?record={id}`,
   project: `${HELIO_PAGES.project}/{id}`,

@@ -1,11 +1,9 @@
 import assert from "node:assert";
-import { IncomingMessage, ServerResponse } from "node:http";
-import { Socket } from "node:net";
 import { afterEach, describe, it, mock } from "node:test";
-import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import * as attachments from "@antelopejs/interface-dms/attachments";
 import { readBody } from "../shared/body-defaults";
 import type { JsonObject } from "../shared/json";
+import { testRequest } from "../shared/new-guard.test-helper";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import { TeamMemberModel } from "../team/database";
 import { HelioSettings, HelioSettingsModel } from "./database";
@@ -31,15 +29,6 @@ function openSettings(changes: Partial<HelioSettings> = {}): HelioSettings {
   storeRows(TeamMemberModel, []);
   return row;
 }
-
-const rawRequest = new IncomingMessage(new Socket());
-const request: RequestContext = {
-  rawRequest,
-  rawResponse: new ServerResponse(rawRequest),
-  url: new URL("http://localhost/dms/pages/helio/settings/values"),
-  routeParameters: {},
-  response: new HTTPResult(),
-};
 
 /** Saves `body` as the form does, the DMS storing its files under `stored/`. */
 function save(body: JsonObject) {
@@ -68,7 +57,7 @@ function save(body: JsonObject) {
       mimetype: key.endsWith(".pdf") ? "application/pdf" : "image/png",
     }),
   );
-  return saveSettings(request, TENANT, body, PageHelioSettings.form);
+  return saveSettings(testRequest, TENANT, body, PageHelioSettings.form);
 }
 
 afterEach(() => mock.restoreAll());

@@ -46,10 +46,10 @@ import { ROW_ID_SEPARATOR } from "../shared/row-id";
 import { WorkspaceModel } from "../shared/workspace";
 
 /**
- * The data API of the products, behind every table, picker and form that
- * reads them. Not exported on purpose: emitting a .d.ts for this class would
- * require naming types from the nested @antelopejs/interface-core copies
- * (TS2742), so `productController` is exported instead.
+ * The data API of the products, behind the catalog page. Not exported on
+ * purpose: emitting a .d.ts for this class would require naming types from the
+ * nested @antelopejs/interface-core copies (TS2742), so `productController` is
+ * exported instead.
  */
 @RegisterDataController()
 class productDataAPI extends DataController(
@@ -118,7 +118,6 @@ class productDataAPI extends DataController(
     }),
     filterable: true,
     display: new DefaultDisplays.MonoDisplay({ copy: true }),
-    size: 150,
   })
   @Mandatory("new", "edit")
   @Access(AccessMode.ReadWrite)
@@ -183,7 +182,6 @@ class productDataAPI extends DataController(
     name: "$helio.catalog.products.columns.description",
     type: new DefaultDataTypes.StringType({
       textarea: true,
-      rows: 3,
       maxLength: 300,
       showCount: true,
     }),
@@ -251,7 +249,6 @@ class productDataAPI extends DataController(
       step: 1,
       suffix: "$helio.catalog.products.powerSuffix",
       width: "compact",
-      fallback: "—",
     }),
     filterable: true,
     isVisible: false,
@@ -470,14 +467,7 @@ class productDataAPI extends DataController(
     readonlyBehavior: FORMS_ONLY_VIEW,
     type: new DefaultDataTypes.SelectType({ items: [...STOCK_LEVELS] }),
     validate: false,
-    display: new DefaultDisplays.StatusPillDisplay({
-      tones: {
-        in_stock: "success",
-        running_low: "warning",
-        reorder: "error",
-        not_stocked: "neutral",
-      },
-    }),
+    display: new DefaultDisplays.StatusPillDisplay(),
     size: 140,
   })
   @Access(AccessMode.ReadOnly)
@@ -513,7 +503,6 @@ class productDataAPI extends DataController(
   }
 }
 
-/** ControllerClass-typed alias of `productDataAPI` for quote lines, project pages and the catalog (see the TS2742 note above). */
 export type ProductRow = {
   [Field in keyof productDataAPI]: productDataAPI[Field];
 };

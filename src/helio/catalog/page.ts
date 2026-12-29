@@ -29,9 +29,8 @@ const PAGE_SLUG = "/helio/sales/catalog";
 /**
  * The product catalog: what Helio sells and installs, as cards with their
  * visual, grouped by range or as a grid, in the order the sales team set by
- * hand (the order quotes offer them in). The stock of each product reads
- * against its reorder threshold, and the ranges the products are filed under
- * are managed below.
+ * hand. The stock of each product reads against its reorder threshold, and the
+ * ranges the products are filed under are managed below.
  */
 @RegisterPage()
 export class PageHelioCatalog extends PageController(

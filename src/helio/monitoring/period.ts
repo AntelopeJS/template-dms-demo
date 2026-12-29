@@ -1,5 +1,5 @@
 import { addLocalTime } from "../shared/office-time";
-import { lastDays, type TimeRange } from "../shared/period";
+import { lastDays, parseInstant, type TimeRange } from "../shared/period";
 import { DAY_MS } from "../shared/seed";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -17,26 +17,20 @@ export interface Period extends TimeRange {
   compare?: TimeRange;
 }
 
-function instant(value: string | null): number | undefined {
-  if (!value) return undefined;
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) ? ms : undefined;
-}
-
 /**
  * The period of a request. The PeriodSelector sends ISO instants (`from`,
  * `to`, and `compareFrom` / `compareTo` while comparing). Without bounds
  * (`all`, or a block outside the scope) it is the last 24 hours.
  */
 export function readPeriod(query: URLSearchParams, now: number): Period {
-  const from = instant(query.get("from"));
-  const to = instant(query.get("to"));
+  const from = parseInstant(query.get("from"));
+  const to = parseInstant(query.get("to"));
   const range =
     from !== undefined && to !== undefined && to > from
       ? lastDays({ from, to }, MAX_DAYS)
       : { from: now - DAY_MS, to: now };
-  const compareFrom = instant(query.get("compareFrom"));
-  const compareTo = instant(query.get("compareTo"));
+  const compareFrom = parseInstant(query.get("compareFrom"));
+  const compareTo = parseInstant(query.get("compareTo"));
   if (compareFrom === undefined || compareTo === undefined) return range;
   return {
     ...range,

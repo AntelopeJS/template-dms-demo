@@ -1,8 +1,5 @@
 import assert from "node:assert";
-import { IncomingMessage, ServerResponse } from "node:http";
-import { Socket } from "node:net";
 import { afterEach, describe, it, mock } from "node:test";
-import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
 import { GetMetadata } from "@antelopejs/interface-core";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { TableViewMeta } from "@antelopejs/interface-dms/base/table-view";
@@ -14,20 +11,12 @@ import { Project, ProjectModel } from "../projects/database";
 import { quoteController } from "../sales/controller";
 import { Quote, QuoteModel } from "../sales/database";
 import { ticketController } from "../service/controller";
+import { testRequest } from "../shared/new-guard.test-helper";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import { customerController, dealController } from "./controller";
 import { HelioCrmRoutes } from "./customer-routes";
 import { PageHelioCustomers } from "./customers-page";
 import { Customer, CustomerModel, Deal, DealModel } from "./database";
-
-const rawRequest = new IncomingMessage(new Socket());
-const request: RequestContext = {
-  rawRequest,
-  rawResponse: new ServerResponse(rawRequest),
-  url: new URL("http://localhost/api/helio/customers/new"),
-  routeParameters: {},
-  response: new HTTPResult(),
-};
 
 afterEach(() => mock.restoreAll());
 
@@ -94,7 +83,7 @@ void describe("the deletion of an archived customer", () => {
       const dialog = await routes.deleteConfirm(name, true);
       assert.strictEqual(dialog.blocked ?? false, !isFree, name);
       const remove = async () =>
-        controllerGuards?.delete?.(request, { ids: [name] });
+        controllerGuards?.delete?.(testRequest, { ids: [name] });
       await (isFree
         ? assert.doesNotReject(remove)
         : assert.rejects(remove, { status: 409 }));
@@ -120,7 +109,7 @@ void describe("the deletion of an archived customer", () => {
     storeRows(InvoiceModel, []);
     storeRows(QuoteModel, []);
     storeRows(ProjectModel, []);
-    const afterDelete = await controllerGuards?.delete?.(request, {
+    const afterDelete = await controllerGuards?.delete?.(testRequest, {
       ids: ["Dupont"],
     });
     customers.shift();

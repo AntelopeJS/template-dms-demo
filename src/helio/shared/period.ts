@@ -13,3 +13,12 @@ export interface TimeRange {
 export function lastDays({ from, to }: TimeRange, days: number): TimeRange {
   return { from: Math.max(from, to - days * DAY_MS), to };
 }
+
+/** Parses a query instant (`from`, `to`, `compareFrom`, `compareTo`), or undefined when absent or invalid. */
+export function parseInstant(
+  value: string | boolean | null | undefined,
+): number | undefined {
+  if (!value || value === true) return undefined;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? time : undefined;
+}

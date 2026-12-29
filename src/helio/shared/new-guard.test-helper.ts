@@ -5,7 +5,9 @@ import { GetMetadata } from "@antelopejs/interface-core";
 import { TableViewMeta } from "@antelopejs/interface-dms/base/table-view";
 
 const rawRequest = new IncomingMessage(new Socket());
-const request: RequestContext = {
+
+/** Shared fake request context for guard and route tests that ignore `url`. */
+export const testRequest: RequestContext = {
   rawRequest,
   rawResponse: new ServerResponse(rawRequest),
   url: new URL("http://localhost/new"),
@@ -22,7 +24,7 @@ export async function guardNew<Body extends object>(
   body: Body,
 ): Promise<Body> {
   const { controllerGuards } = GetMetadata(controller, TableViewMeta);
-  await controllerGuards?.new?.call({}, request, { body });
+  await controllerGuards?.new?.call({}, testRequest, { body });
   return body;
 }
 
@@ -32,5 +34,5 @@ export async function guardDelete(
   ids: string[],
 ): Promise<void> {
   const { controllerGuards } = GetMetadata(controller, TableViewMeta);
-  await controllerGuards?.delete?.call({}, request, { ids });
+  await controllerGuards?.delete?.call({}, testRequest, { ids });
 }

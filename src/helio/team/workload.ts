@@ -3,7 +3,9 @@ import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
 import type { TopListItem } from "@antelopejs/interface-dms/base/top-list-card";
 import type { ComposedText } from "@antelopejs/interface-dms/base/types/composed-text";
 import type { Project } from "../projects/database";
+import { PROJECTS_PAGE_URL } from "../projects/links";
 import type { Ticket, TicketStatus } from "../service/database";
+import { SERVICE_DESK_PATH } from "../service/options";
 import { isDayOver, localTime } from "../shared/office-time";
 import type { TeamMember } from "./database";
 
@@ -34,10 +36,6 @@ const RUNNING_PROJECT_STATUSES = new Set(["in_progress", "inspection"]);
  * booked for December does not weigh on this fortnight.
  */
 const PLANNING_HORIZON_MS = 14 * 24 * 60 * 60 * 1000;
-
-/** Where the service desk and the projects live, for the cards' links. */
-const SERVICE_DESK_URL = "/helio/operations/service";
-const PROJECTS_URL = "/helio/operations/projects";
 
 const count = (value: number) => ({ type: "count", value }) as const;
 
@@ -92,13 +90,10 @@ function onSiteDetail(
   rows: Pick<WorkloadRows, "projects" | "now">,
   key: string,
 ): ComposedText {
-  if (isWeekend(rows.now)) {
-    return {
-      key: `${key}_weekend`,
-      params: { count: count(runningSites(rows).length) },
-    };
-  }
-  return { key, params: { count: count(sitesToday(rows).length) } };
+  return {
+    key: isWeekend(rows.now) ? `${key}_weekend` : key,
+    params: { count: count(runningSites(rows).length) },
+  };
 }
 
 function peopleOnSite(
@@ -165,7 +160,7 @@ export function teamStats(rows: WorkloadRows): StatGroupItem[] {
         params: { onSite: onSite.length, total: technicians.length },
       },
       detail: onSiteDetail(rows, "$helio.team.stats.on_site_detail"),
-      to: PROJECTS_URL,
+      to: PROJECTS_PAGE_URL,
     },
     {
       id: "tickets-per-tech",
@@ -178,7 +173,7 @@ export function teamStats(rows: WorkloadRows): StatGroupItem[] {
         params: { count: count(unassigned) },
       },
       detailTone: unassigned ? "error" : "neutral",
-      to: SERVICE_DESK_URL,
+      to: SERVICE_DESK_PATH,
     },
   ];
 }
@@ -216,7 +211,7 @@ export function ticketLoad(
       },
       value: held,
       avatar: avatarOf(member),
-      to: SERVICE_DESK_URL,
+      to: SERVICE_DESK_PATH,
     }));
 }
 
@@ -258,7 +253,7 @@ export function siteLoad(
       },
       value: lead + crew,
       avatar: avatarOf(member),
-      to: PROJECTS_URL,
+      to: PROJECTS_PAGE_URL,
     }));
 }
 

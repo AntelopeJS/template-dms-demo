@@ -1,7 +1,7 @@
 import { TEAM_ROSTER, type TeamRole } from "../shared/roster";
 import { daysFromNow } from "../shared/seed";
 
-export interface TeamMemberSeed {
+interface TeamMemberSeed {
   _id: string;
   name: string;
   email: string;
@@ -168,19 +168,15 @@ export function buildTeamMembers(): TeamMemberSeed[] {
   return TEAM_ROSTER.map((member) => {
     const detail = DETAILS.get(member.id);
     if (!detail) throw new Error(`No team detail for ${member.id}`);
+    const { avatarImage, daysSinceHire, ...fields } = detail;
     return {
+      ...fields,
       _id: member.id,
       name: member.name,
       email: member.email,
       role: member.role,
-      phone: detail.phone,
-      avatar: `https://i.pravatar.cc/240?img=${detail.avatarImage}`,
-      skills: detail.skills,
-      online: detail.online,
-      color: detail.color,
-      region: detail.region,
-      hiredAt: daysFromNow(-detail.daysSinceHire, 9),
-      bio: detail.bio,
+      avatar: `https://i.pravatar.cc/240?img=${avatarImage}`,
+      hiredAt: daysFromNow(-daysSinceHire, 9),
     };
   });
 }

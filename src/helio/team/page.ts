@@ -84,7 +84,6 @@ export class PageHelioTeam extends PageController(
           title: "$helio.team.load.tickets_title",
           description: "$helio.team.load.tickets_description",
           fetchUrl: route("/workload/tickets"),
-          valueFormat: "number",
           valuePrecision: 0,
           showBar: true,
           showDelta: false,
@@ -106,7 +105,6 @@ export class PageHelioTeam extends PageController(
           title: "$helio.team.load.sites_title",
           description: "$helio.team.load.sites_description",
           fetchUrl: route("/workload/sites"),
-          valueFormat: "number",
           valuePrecision: 0,
           showBar: true,
           showDelta: false,
@@ -173,7 +171,6 @@ export class PageHelioTeam extends PageController(
     rowClick: "single",
     pageSize: 12,
     displays: [{ id: "cards" }, { id: "table" }],
-    defaultDisplay: "cards",
     grouped: { groupByField: "role", collapsible: true, count: true },
     card: { fields: ["role", "region", "online", "skills"] },
     defaultSort: { field: "name" },
@@ -292,13 +289,9 @@ export class PageHelioTeam extends PageController(
       },
     },
     rowActions: {
-      add: true,
-      edit: true,
       details: false,
-      copyLink: true,
       hasSelection: true,
       delete: {
-        isEnabled: true,
         confirm: {
           title: "$helio.team.delete.title",
           description: "$helio.team.delete.description",

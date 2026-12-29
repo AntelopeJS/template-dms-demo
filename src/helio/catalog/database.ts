@@ -12,9 +12,7 @@ import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 import type { ProductRosterEntry } from "../shared/roster";
 
 export const CATEGORIES_TABLE = "helio_product_categories";
-export const PRODUCTS_TABLE = "helio_products";
-
-export type ProductUnit = ProductRosterEntry["unit"];
+const PRODUCTS_TABLE = "helio_products";
 
 /**
  * Options for the localized fields: each stores one value per interface
@@ -59,7 +57,7 @@ export class Product extends Table.with(LocalizationModifier) {
   @Field("number") declare cost: number | null;
   /** Peak power (W) for panels and inverters, capacity (Wh) for batteries, absent for services. */
   @Field("number") declare power?: number;
-  @Field("string") declare unit: ProductUnit;
+  @Field("string") declare unit: ProductRosterEntry["unit"];
   /** Units in the warehouse; absent for services, null once emptied in the form. */
   @Field("number") declare stock?: number | null;
   /** Reorder threshold; absent for services, null once emptied in the form. */

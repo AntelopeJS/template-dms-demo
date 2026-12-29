@@ -25,7 +25,7 @@ import {
   Select,
   TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
-import { Customer, type CustomerKind, CustomerModel } from "./database";
+import { Customer, CustomerModel } from "./database";
 import { salesRepController } from "./sales-rep-controller";
 import { EMAIL_LENGTH, limited, NAME_LENGTH } from "../shared/text-limits";
 import { WorkspaceModel } from "../shared/workspace";
@@ -91,7 +91,7 @@ export const LEAD_SOURCES = [
 ] as const;
 
 /** Segments offered while typing; they stay free tags. */
-export const CUSTOMER_SEGMENTS = [
+const CUSTOMER_SEGMENTS = [
   "photovoltaïque",
   "batterie",
   "borne",
@@ -103,11 +103,6 @@ export const CUSTOMER_SEGMENTS = [
   "copropriété",
   "prime",
 ];
-
-const KIND_ICONS: Record<CustomerKind, string> = {
-  residential: "i-ph-house-line",
-  business: "i-ph-buildings",
-};
 
 /**
  * The customers table's data controller, served under `/api/helio/customers`.
@@ -195,9 +190,7 @@ class customerDataAPI extends DataController(
     }),
     filterable: true,
     defaultValue: "residential",
-    display: new DefaultDisplays.StatusPillDisplay({
-      tones: { residential: "info", business: "primary" },
-    }),
+    display: new DefaultDisplays.StatusPillDisplay(),
     size: 160,
   })
   @Mandatory("new", "edit")
@@ -414,8 +407,8 @@ class customerDataAPI extends DataController(
   /** The tile of the identity cell: a house or a building. */
   @Listable(["kind"])
   @Access(AccessMode.ReadOnly)
-  get kindIcon(): string {
-    return KIND_ICONS[this.table.kind];
+  get kindIcon(): string | undefined {
+    return CUSTOMER_KINDS.find((item) => item.value === this.table.kind)?.icon;
   }
 
   /**
@@ -433,14 +426,14 @@ class customerDataAPI extends DataController(
   }
 }
 
-/**
- * The customer controller, typed as `ControllerClass` for the relation columns
- * of other domains (see the TS2742 note on the class).
- */
 export type CustomerRow = {
   [Field in keyof customerDataAPI]: customerDataAPI[Field];
 };
 
+/**
+ * The customer controller, typed as `ControllerClass` for the relation columns
+ * of other domains (see the TS2742 note on the class).
+ */
 export const customerController: ControllerClass<CustomerRow> = customerDataAPI;
 
 /** The filter of a form's customer picker: an archived customer takes no new record. */

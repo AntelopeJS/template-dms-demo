@@ -3,7 +3,6 @@ import { COUNTS, customerId, dealId, teamIdsByRole } from "../shared/roster";
 import { fromEuros, toEuros } from "../shared/money";
 import {
   createRng,
-  DAY_MS,
   daysFromNow,
   perSeed,
   type Rng,
@@ -16,7 +15,6 @@ import {
   LAST_NAMES,
   LOCALITIES,
   type Locality,
-  localityIndex,
   MAIL_DOMAINS,
   NEXT_STEPS,
   RESIDENTIAL_NOTES,
@@ -235,7 +233,7 @@ function businessCustomer(
   business: BusinessSeed,
   rng: Rng,
 ): CustomerSeed {
-  const locality = LOCALITIES[localityIndex(business.city)];
+  const locality = LOCALITIES.find((entry) => entry.city === business.city);
   if (!locality) throw new Error(`Unknown locality ${business.city}`);
   const [contactFirst = "contact"] = business.contactName.split(" ");
   return {
@@ -261,8 +259,7 @@ function businessCustomer(
 /**
  * The 60 generated customers: every third one is a business. They are
  * deterministic (a seeded PRNG) with dates relative to now, so other domains
- * read them through this function, {@link buildDeals} and {@link wonDeals} to
- * stay coherent.
+ * read them through this function and {@link buildDeals} to stay coherent.
  */
 export const buildCustomers = perSeed((): CustomerSeed[] =>
   Array.from({ length: COUNTS.customers }, (_, offset) => {
@@ -344,10 +341,6 @@ function shuffled<T>(rng: Rng, items: T[]): T[] {
   return result;
 }
 
-function minutesAgo(minutes: number): Date {
-  return new Date(helioNow() - minutes * 60_000);
-}
-
 interface DealDraft {
   index: number;
   customer: CustomerSeed;
@@ -414,7 +407,7 @@ function openDeal(draft: DealDraft): DealSeed {
   const overdue = rng.chance(0.1);
   const activity = rng.chance(0.25)
     ? daysFromNow(-rng.int(22, 60), rng.int(9, 17))
-    : minutesAgo(rng.int(20, 14 * 24 * 60));
+    : new Date(helioNow() - rng.int(20, 14 * 24 * 60) * 60_000);
   const nudge = rng.int(-1, 1) * 0.05;
   return {
     ...baseDeal(draft),
@@ -475,46 +468,3 @@ export const buildDeals = perSeed((): DealSeed[] => {
     weightedAmount: Math.round(deal.amount * deal.probability),
   }));
 });
-
-export interface WonDealFact {
-  dealId: string;
-  customerId: string;
-  customerKind: CustomerKind;
-  owner: string;
-  title: string;
-  /** Amount excluding VAT, in euro cents. */
-  amount: number;
-  /** When the deal was signed (its expectedClose). */
-  closedAt: Date;
-}
-
-/** deal-001 … deal-040 with what accepted quotes and projects need, oldest first. */
-export function wonDeals(): WonDealFact[] {
-  const customers = new Map(
-    buildCustomers().map((customer) => [customer._id, customer]),
-  );
-  return buildDeals()
-    .filter((deal) => deal.stage === "won")
-    .map((deal) => ({
-      dealId: deal._id,
-      customerId: deal.customer,
-      customerKind: customers.get(deal.customer)?.kind ?? "residential",
-      owner: deal.owner,
-      title: deal.title,
-      amount: deal.amount,
-      closedAt: deal.expectedClose,
-    }));
-}
-
-/** The customer of won deal `index` (1 … WON_DEAL_COUNT). */
-export function wonDealCustomer(index: number): string {
-  const deal = buildDeals()[index - 1];
-  if (!deal || deal.stage !== "won")
-    throw new Error(`deal-${index} is not a won deal`);
-  return deal.customer;
-}
-
-/** Days between a won deal's signature and now, handy to age its project. */
-export function daysSinceWon(fact: WonDealFact): number {
-  return Math.round((helioNow() - fact.closedAt.getTime()) / DAY_MS);
-}
