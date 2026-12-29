@@ -17,6 +17,7 @@ function storeOverdue(...others: Partial<Invoice>[]): Invoice {
     number: "F-2026-0001",
     customer: "c1",
     status: "overdue",
+    issuedAt: new Date("2025-12-01T12:00:00Z"),
     dueAt: new Date("2026-01-01T12:00:00Z"),
     amountDue: 12_100,
   } as const);
@@ -59,6 +60,28 @@ void it("logs payments in the order named, each with its own customer", async ()
     logged.map(({ subject }) => subject),
     ["F-2026-0003", "F-2026-0002 · Martin", "F-2026-0001 · Dupont"],
   );
+});
+
+void describe("a payment dated before its invoice", () => {
+  const pay = (ids: string[], paidAt: string) =>
+    markInvoicesPaid(TENANT, ids, { paymentMethod: "transfer", paidAt });
+
+  void it("is a deposit up to 45 days ahead, counted in office days", async () => {
+    const invoice = storeOverdue();
+    await pay(["i1"], "2025-10-16T22:00:00Z");
+    assert.strictEqual(invoice.status, "paid");
+  });
+
+  void it("is refused any earlier, and pays no invoice of the selection", async () => {
+    const older = { _id: "i2", issuedAt: new Date("2025-11-01T12:00:00Z") };
+    const invoice = storeOverdue(older);
+    await assert.rejects(pay(["i2", "i1"], "2025-10-16T21:59:00Z"), {
+      status: 400,
+      body: /markPaid\.tooEarly.*"field":"paidAt"/,
+    });
+    const { status } = (await GetModel(InvoiceModel, TENANT).get("i2")) ?? {};
+    assert.deepStrictEqual([invoice.status, status], ["overdue", "overdue"]);
+  });
 });
 
 void describe("two actions on one invoice at once", () => {
