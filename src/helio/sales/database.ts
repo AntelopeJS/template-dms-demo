@@ -30,7 +30,8 @@ export interface QuoteLine {
 export class Quote extends Table {
   @Field("string") declare _id: string;
 
-  @Index() @Field("string") declare number: string;
+  /** One quote of the workspace per number, whichever server writes it. */
+  @Index({ unique: true }) @Field("string") declare number: string;
   @Index() @Field("string") declare customer: string;
   /** The customer's name, kept in step for the search (customer-names.ts). */
   @Field("string") declare customerName: string;

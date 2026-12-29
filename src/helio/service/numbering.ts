@@ -5,11 +5,13 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { nextNumber } from "../settings/number-pattern";
 import { helioNow } from "../shared/clock";
 import { isObject, isText } from "../shared/json";
+import { numberedWrites } from "../shared/numbered-writes";
 import { rowId } from "../shared/row-id";
 import { fireTicketOpened } from "../platform/automation/events";
 import { mailTicketReceived } from "../platform/mailing/send";
 import { defaultHolderFor } from "./assignees";
 import { RetiredTicketNumberModel, type Ticket, TicketModel } from "./database";
+import type { TicketSeed } from "./fixtures";
 import { notifyUrgentTicket } from "./notifications";
 import { resolveRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
@@ -22,13 +24,15 @@ export const NUMBER_MAX_LENGTH = 12;
 /**
  * The number after the highest one of `rows`. A number of the full length is
  * left out of the count, as the one after it could be too long, and so is a
- * ticket an older import stored without one.
+ * ticket an older import stored without one. The case does not count: "t-1010"
+ * is T-1010 (see assertUniqueNumber).
  */
 function numberAfter(rows: readonly Partial<Pick<Ticket, "number">>[]): string {
   const numbers = rows
     .map((row) => row.number)
     .filter(isText)
-    .filter((number) => number.length < NUMBER_MAX_LENGTH);
+    .filter((number) => number.length < NUMBER_MAX_LENGTH)
+    .map((number) => number.toUpperCase());
   return nextNumber(
     NUMBER_PATTERN,
     new Date(helioNow()),
@@ -79,6 +83,29 @@ export async function retireHighestNumber(
   }
 }
 
+const numberTaken = (): HTTPResult =>
+  new HTTPResult(400, {
+    message: "$helio.service.rules.numberTaken",
+    field: "number",
+  });
+
+const { untilNumbered, inTurn } = numberedWrites(numberTaken);
+
+/** Runs the ticket writes of a workspace one after the other, each until its number is its own. */
+export { inTurn };
+
+/** Stores a ticket no request writes, such as a simulated one, under the next number, and answers it. */
+export async function insertNumbered(
+  tenantId: string,
+  draft: Omit<TicketSeed, "number">,
+): Promise<TicketSeed> {
+  return untilNumbered(async () => {
+    const ticket = { ...draft, number: await nextTicketNumber(tenantId) };
+    await GetModel(TicketModel, tenantId).insert(ticket);
+    return ticket;
+  });
+}
+
 const normalizedNumber = (number: string): string =>
   number.trim().toLowerCase();
 
@@ -102,12 +129,7 @@ export async function assertUniqueNumber(
       isText(ticket.number) &&
       normalizedNumber(ticket.number) === normalizedNumber(number),
   );
-  if (isTaken) {
-    throw new HTTPResult(400, {
-      message: "$helio.service.rules.numberTaken",
-      field: "number",
-    });
-  }
+  if (isTaken) throw numberTaken();
 }
 
 /**
@@ -132,15 +154,17 @@ export function trimNumber(body: Partial<Pick<Ticket, "number">>): void {
 /**
  * Fills in what the body of a new ticket leaves empty: the number, and the
  * holder when it names nobody (see defaultHolderFor). The table's `new` guard
- * runs it, for a ticket typed in as for each row of an imported file. Two
- * tickets created in the same instant could draw the same number: fine for a
- * demo, a real desk would use an atomic counter.
+ * runs it, for a ticket typed in as for each row of an imported file. A typed
+ * number is refused (400) when it is taken. A given one that another server
+ * stores meanwhile is refused by the unique index, and `inTurn` numbers the
+ * ticket again.
  */
 export async function fillTicketDefaults(
   tenantId: string,
   body: Partial<Pick<Ticket, "number" | "assignee" | "priority">>,
 ): Promise<void> {
   trimNumber(body);
+  await assertUniqueNumber(tenantId, body.number);
   body.number ||= await nextTicketNumber(tenantId);
   body.assignee ||= await defaultHolderFor(tenantId, body.priority);
 }

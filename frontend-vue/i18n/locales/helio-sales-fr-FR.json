@@ -160,7 +160,8 @@
           "reasonTooLong": "Le motif est un texte de 200 caractères au plus.",
           "dealOfOtherCustomer": "Cette opportunité appartient à un autre client. Choisissez une opportunité de ce client ou laissez le champ vide.",
           "customerDeleted": "Le client de ce devis a été supprimé. Choisissez-en un autre avant de l'envoyer.",
-          "businessVat": "Un client entreprise est facturé à 21 % : le taux de 6 % ne vaut que pour une habitation privée de plus de 10 ans."
+          "businessVat": "Un client entreprise est facturé à 21 % : le taux de 6 % ne vaut que pour une habitation privée de plus de 10 ans.",
+          "numberTaken": "D'autres devis prennent sans cesse le numéro de celui-ci. Réessayez."
         },
         "quickAction": "Nouveau devis"
       }

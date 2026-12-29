@@ -1,23 +1,18 @@
-import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
-import type { DataControllerCallback } from "@antelopejs/interface-data-api";
-import { IsDuplicateKeyError } from "@antelopejs/interface-database";
+import { HTTPResult } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
-import { resolveRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 import { defaultVatRate } from "../sales/vat-rate";
 import { currentSettings } from "../settings/current";
 import { DEFAULT_INVOICE_PATTERN, pickerDay } from "../settings/defaults";
 import { nextNumber } from "../settings/number-pattern";
 import { isBlank } from "../shared/body-defaults";
 import { isText } from "../shared/json";
+import { numberedWrites } from "../shared/numbered-writes";
 import { DAY_MS } from "../shared/seed";
 import { type Invoice, InvoiceModel } from "./database";
 import { structuredReference } from "./document";
 import { helioNow } from "../shared/clock";
 
 const HTTP_BAD_REQUEST = 400;
-
-/** How often a write runs again because another server stored its number first. */
-const MAX_ATTEMPTS = 20;
 
 /**
  * The next free number the invoice pattern of the Settings page gives on
@@ -135,50 +130,5 @@ export async function assertUniqueNumber(
   if (taken.some((invoice) => invoice._id !== id)) throw numberTaken();
 }
 
-/**
- * Runs `write` again while another server stores its number first. Nothing of
- * the refused write is kept, and the next run reads the invoices again: it
- * takes the number after, or refuses a typed one as taken.
- */
-async function untilNumbered<T>(write: () => Promise<T> | T): Promise<T> {
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    try {
-      return await write();
-    } catch (error) {
-      if (!IsDuplicateKeyError(error) || !error.fields.includes("number"))
-        throw error;
-    }
-  }
-  throw numberTaken();
-}
-
-/** Per workspace, the last invoice write waiting or running. */
-const lastWrites = new Map<string, Promise<unknown>>();
-
-/**
- * A route that writes invoices, run once the write before it in the same
- * workspace ended, so the requests of one server never compete for a number.
- * Those of several servers do: the one that loses runs again.
- */
-export function inTurn(route: DataControllerCallback): DataControllerCallback {
-  return {
-    ...route,
-    func: async function (
-      this: unknown,
-      ctx: RequestContext,
-      ...rest: [params?: unknown, ...args: unknown[]]
-    ) {
-      const tenantId = await resolveRequestTenantId(ctx);
-      const previous = lastWrites.get(tenantId);
-      const write = Promise.allSettled([previous]).then<unknown>(() =>
-        untilNumbered(() => route.func.call(this, ctx, ...rest)),
-      );
-      lastWrites.set(tenantId, write);
-      try {
-        return await write;
-      } finally {
-        if (lastWrites.get(tenantId) === write) lastWrites.delete(tenantId);
-      }
-    },
-  };
-}
+/** Runs the invoice writes of a workspace one after the other, each until its number is its own. */
+export const { inTurn } = numberedWrites(numberTaken);

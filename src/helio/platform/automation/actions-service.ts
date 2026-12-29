@@ -14,7 +14,7 @@ import {
 import type { TicketSeed } from "../../service/fixtures";
 import { defaultHolderFor } from "../../service/assignees";
 import { notifyUrgentTicket } from "../../service/notifications";
-import { nextTicketNumber } from "../../service/numbering";
+import { insertNumbered } from "../../service/numbering";
 import { SERVICE_DESK_PATH, SERVICE_TOPIC } from "../../service/options";
 import { readServiceLevels, slaDueAt } from "../../service/sla";
 import { currentSettings } from "../../settings/current";
@@ -100,9 +100,8 @@ async function insertAlertTicket(
   message: string | undefined,
 ): Promise<TicketSeed> {
   const createdAt = new Date(helioNow());
-  const ticket: TicketSeed = {
+  return insertNumbered(tenantId, {
     _id: rowId(tenantId, `ticket-alert-${randomUUID()}`),
-    number: await nextTicketNumber(tenantId),
     subject: `Alerte monitoring — ${kind.subject} (${site.name})`,
     customer: site.customer,
     site: site._id,
@@ -118,9 +117,7 @@ async function insertAlertTicket(
       message ||
       `Alerte reçue de la plateforme de monitoring pour ${site.name} (${site.city}).`,
     pinned: false,
-  };
-  await GetModel(TicketModel, tenantId).insert(ticket);
-  return ticket;
+  });
 }
 
 /** Settles once the last alert received has its ticket. */

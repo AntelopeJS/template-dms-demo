@@ -46,7 +46,7 @@ import {
   type TicketPriority,
   type TicketStatus,
 } from "./database";
-import { announcingTicket, NUMBER_MAX_LENGTH } from "./numbering";
+import { announcingTicket, inTurn, NUMBER_MAX_LENGTH } from "./numbering";
 import { BUILT_IN_LEVELS, type ServiceLevels, slaDueAt } from "./sla";
 import {
   SERVICE_TOPIC,
@@ -76,7 +76,12 @@ const day = (date: Date) =>
 @RegisterDataController()
 class ticketDataAPI extends DataController(
   Ticket,
-  { ...TableViewRoutes.All, new: announcingTicket(TableViewRoutes.New) },
+  {
+    ...TableViewRoutes.All,
+    new: announcingTicket(inTurn(TableViewRoutes.New)),
+    import: inTurn(TableViewRoutes.Import),
+    edit: inTurn(TableViewRoutes.Edit),
+  },
   Controller("/api/helio/tickets"),
 ) {
   @ModelReference()
