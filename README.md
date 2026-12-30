@@ -304,9 +304,8 @@ first run, and starts the project even when the sync warns.
 
 This repository's `.claude/settings.json` registers the plugin for Claude Code.
 Open the project in Claude Code, accept the folder trust dialog, and the plugin is
-enabled. `/antelopejs:sync-skills` syncs the skills again, for example in a
-project created before the `postinstall` script, and `/antelopejs:skills` lists
-them. To install it by hand instead:
+enabled. `/antelopejs:sync-skills` syncs the skills again, and
+`/antelopejs:skills` lists them. To install it by hand instead:
 
 ```bash
 claude plugin marketplace add AntelopeJS/agent-skills

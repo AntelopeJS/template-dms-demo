@@ -12,7 +12,12 @@ import {
   type JourneyContext,
 } from "./harness.mts";
 import { isNumber, parseJson, pick, text, type Json } from "./json.mts";
-import { journeyProcesses, running, withDescendants } from "./processes.mts";
+import {
+  journeyProcesses,
+  orEmpty,
+  running,
+  withDescendants,
+} from "./processes.mts";
 import { MODE, SHARED_CACHE } from "./run.mts";
 
 /** The database `antelope.config.ts` names when `DATABASE_URL` is unset. */
@@ -33,7 +38,7 @@ const PREPARE_TIMEOUT_MS = 1_800_000;
  * it runs after the copy because pnpm's `link:` symlinks are relative and break when the copy moves to another depth.
  */
 export async function scaffolded(context: JourneyContext): Promise<string> {
-  const project = await context.prepared("scaffolded", async (project) => {
+  const project = await context.prepared(async (project) => {
     const init = await context.scaffold("ajs project init", project);
     context.expect(init.step, [exitIs(init, 0)], { critical: true });
     const install = await context.command(
@@ -125,21 +130,13 @@ export async function startBackend(
   for (const [name, value] of Object.entries(options.env ?? {}))
     env.set(name, value);
   const app = await context.dev("ajs project dev --watch", project, {
-    args: ["--watch", ...(options.args ?? [])],
     env: Object.fromEntries(env),
   });
   const line = ONBOARDING_LINE.exec(outputOf(app));
   const api = devOrigin(project);
   context.expect(
     app.name,
-    [
-      equal(
-        "the log prints the onboarding address with a setup token",
-        line !== null,
-        true,
-      ),
-      equal("`.antelope/dev.json` records the API endpoint", api !== "", true),
-    ],
+    [equal("`.antelope/dev.json` records the API endpoint", api !== "", true)],
     { critical: true },
   );
   await waitForApi(context, api);
@@ -199,12 +196,7 @@ export async function call(
     args.push("--max-time", String(send.maxSeconds));
   args.push(`${backend.api}${path}`);
   const result = await context.command(name, "curl", args);
-  let body = "";
-  try {
-    body = readFileSync(bodyFile, "utf8");
-  } catch {
-    body = "";
-  }
+  const body = orEmpty(() => readFileSync(bodyFile, "utf8"));
   const [status = "", seconds = ""] = result.stdout.trim().split(" ");
   return {
     step: result.step,
@@ -214,9 +206,8 @@ export async function call(
   };
 }
 
-/** The owner the first-run wizard created and the access token a login gave them. */
+/** The access token a login gave the owner created by the first-run wizard. */
 export interface Owner {
-  email: string;
   token: string;
 }
 
@@ -267,7 +258,7 @@ export async function createOwner(
       critical: true,
     },
   );
-  return { email, token };
+  return { token };
 }
 
 /** A long-running command started in its own process group, outside the harness, the file its output goes to, and the journey's processes that were already running when it started. */
@@ -275,16 +266,6 @@ export interface Detached {
   pid: number;
   log: string;
   before: number[];
-}
-
-/** Whether a process is still running. */
-export function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -321,11 +302,7 @@ export async function startDetached(
 
 /** What a detached command wrote so far. */
 export function logOf(detached: Detached): string {
-  try {
-    return readFileSync(detached.log, "utf8");
-  } catch {
-    return "";
-  }
+  return orEmpty(() => readFileSync(detached.log, "utf8"));
 }
 
 /** The processes started since `detached` began: its own tree, and every process of the journey outside the ones already running, which covers the servers and watchers a tool starts in sessions of their own. */

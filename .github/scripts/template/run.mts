@@ -43,8 +43,8 @@ export interface Run {
   dir: string;
   manifestUrl: string;
   postgresContainer: string;
-  /** The folders `prepared` kept, by key. */
-  prepared: Map<string, string>;
+  /** The folder `prepared` kept, once built. */
+  prepared?: string;
 }
 
 function git(cwd: string, args: string[]): string {
@@ -241,7 +241,6 @@ export function currentRun(): Run {
     dir,
     manifestUrl: seedSources(dir),
     postgresContainer,
-    prepared: new Map(),
   };
   return started;
 }

@@ -13,7 +13,8 @@ function listPids(): number[] {
     .map(Number);
 }
 
-function orEmpty(read: () => string): string {
+/** Runs `read` and returns an empty string if it throws. */
+export function orEmpty(read: () => string): string {
   try {
     return read();
   } catch {
