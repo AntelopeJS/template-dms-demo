@@ -141,9 +141,9 @@ export function drawArray(
     for (let col = 0; col < cols; col++) {
       if (row * cols + col >= placed) return;
       const module = moduleQuad(area, col, row, cols, rows);
-      r.quad(module, PANEL_FRAME);
+      r.polygon(module, PANEL_FRAME);
       const glass = subQuad(module, 0.04, 0.05, 0.96, 0.95);
-      r.quad(glass, (x, y) =>
+      r.polygon(glass, (x, y) =>
         mix(
           PANEL_LIGHT,
           PANEL_DARK,
@@ -151,7 +151,7 @@ export function drawArray(
         ),
       );
       const mid = subQuad(glass, 0, 0.49, 1, 0.51);
-      r.quad(mid, hex("#5a74a0"), 0.5);
+      r.polygon(mid, hex("#5a74a0"), 0.5);
     }
   }
 }
@@ -161,7 +161,7 @@ export function drawRails(r: Raster, area: Quad, rows: number): void {
   for (let row = 0; row < rows; row++) {
     for (const v of [0.25, 0.75]) {
       const at = (row + v) / rows;
-      r.quad(subQuad(area, 0, at - 0.008, 1, at + 0.008), hex("#b8bec7"));
+      r.polygon(subQuad(area, 0, at - 0.008, 1, at + 0.008), hex("#b8bec7"));
     }
   }
 }

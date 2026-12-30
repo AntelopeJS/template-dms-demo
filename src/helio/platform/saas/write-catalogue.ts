@@ -7,7 +7,7 @@ import {
 } from "@antelopejs/interface-dms-saas/db";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import { PlanOfferModel } from "./database";
-import { FEATURES, type LocalizedText, type SeedFeature } from "./features";
+import { FEATURES, type SeedFeature } from "./features";
 import { permissionsOf } from "./permissions";
 import { PLANS, type SeedPlan } from "./plans";
 import { insertMissing, type SeedRow } from "./rows";
@@ -15,21 +15,9 @@ import { insertMissing, type SeedRow } from "./rows";
 /** Every locale of a localized field is written at once. */
 const ALL_LOCALES = "*";
 
-/**
- * What a feature without a tooltip or a unit holds: one empty text per
- * language, as the DMS form writes it, because a localized field cannot be
- * read back from a null.
- */
-const NO_TEXT: LocalizedText = { en: "", fr: "" };
-
 function toFeatureRow(feature: SeedFeature): SeedRow<Feature> {
   const { id, ...fields } = feature;
-  return {
-    ...fields,
-    tooltip: fields.tooltip ?? NO_TEXT,
-    unit: fields.unit ?? NO_TEXT,
-    _id: id,
-  };
+  return { ...fields, _id: id };
 }
 
 function localizeAll<Row extends Pick<Feature | Plan, "localize">>(
@@ -38,19 +26,17 @@ function localizeAll<Row extends Pick<Feature | Plan, "localize">>(
   return row.localize(ALL_LOCALES);
 }
 
-/**
- * A plan has no `borderLabel` field at all when it has no badge, for the same
- * reason as `NO_TEXT`: a localized field cannot be read back from a null.
- */
 function toPlanRow(
   plan: SeedPlan,
   grantable: string[],
   createdAt: Date,
 ): SeedRow<Plan> {
-  const { id, grant, features, borderLabel, ...fields } = plan;
-  const row: SeedRow<Plan> = {
+  const { id, grant, features, ...fields } = plan;
+  return {
     ...fields,
     _id: id,
+    currency: "EUR",
+    billingMode: "flat",
     features: Object.entries(features).map(([featureId, value]) => ({
       featureId,
       value,
@@ -63,8 +49,6 @@ function toPlanRow(
     createdAt,
     updatedAt: createdAt,
   };
-  if (borderLabel) row.borderLabel = borderLabel;
-  return row;
 }
 
 /**

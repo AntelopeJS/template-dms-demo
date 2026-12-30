@@ -257,8 +257,6 @@ async function checkFigures(
 const homePage: Journey = {
   title:
     "the home page lays out the demo's hero and one block per section of `content/home/`, serves each section's Markdown in the reader's language with English as the fallback, and counts its figures from what is registered: the menu pages, controllers and modules match counts the journey derives from the scaffold and from the API",
-  entryPoint:
-    "`/dms/pages/home/pagelayout`, `/dms/pages/home/sections/:id` with `x-content-language` and `/dms/pages/home/figures`, which the dashboard's home page calls",
   async run(context) {
     const project = await scaffolded(context);
     const backend = await startBackend(context, project);

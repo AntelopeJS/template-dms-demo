@@ -1,10 +1,12 @@
-import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import type {
   AclEntry,
   AclRight,
   MediaFolderDeclaration,
 } from "@antelopejs/interface-dms-media";
 import { HARDWARE_FAMILIES, type HardwareFamily } from "./datasheets";
+
+/** A folder of the default tenant to declare. */
+export type PendingFolder = Omit<MediaFolderDeclaration, "tenantId">;
 
 /** Page permission ids, as the DMS derives them from the Helio page URLs. */
 export const HELIO_PAGE_PERMISSIONS = {
@@ -45,8 +47,6 @@ const DATASHEET_FOLDER_NAMES: Record<HardwareFamily, string> = {
   "cat-ev": "Bornes de recharge",
 };
 
-const P = HELIO_PAGE_PERMISSIONS;
-
 /**
  * The folder tree of Helio's media library: the top-level folders, then the
  * datasheet families (children inherit the ACL). Each folder's ACL follows the
@@ -55,51 +55,54 @@ const P = HELIO_PAGE_PERMISSIONS;
  * Only the owner manages the structure. The datasheets and the brand assets
  * are public, since the website links to them.
  */
-export function libraryFolders(): MediaFolderDeclaration[] {
-  const roots: MediaFolderDeclaration[] = [
+export function libraryFolders(): PendingFolder[] {
+  const roots: PendingFolder[] = [
     {
-      tenantId: DEFAULT_TENANT_ID,
       key: FOLDER_KEYS.datasheets,
       name: "Fiches techniques",
       visibility: "public",
       acl: [
-        grant(P.catalog, "write"),
-        grant(P.quotes, "read"),
-        grant(P.projects, "read"),
+        grant(HELIO_PAGE_PERMISSIONS.catalog, "write"),
+        grant(HELIO_PAGE_PERMISSIONS.quotes, "read"),
+        grant(HELIO_PAGE_PERMISSIONS.projects, "read"),
       ],
     },
     {
-      tenantId: DEFAULT_TENANT_ID,
       key: FOLDER_KEYS.photos,
       name: "Photos de chantier",
-      acl: [grant(P.projects, "write"), grant(P.service, "read")],
+      acl: [
+        grant(HELIO_PAGE_PERMISSIONS.projects, "write"),
+        grant(HELIO_PAGE_PERMISSIONS.service, "read"),
+      ],
     },
     {
-      tenantId: DEFAULT_TENANT_ID,
       key: FOLDER_KEYS.contracts,
       name: "Contrats et certificats",
-      acl: [grant(P.invoices, "write"), grant(P.customers, "read")],
+      acl: [
+        grant(HELIO_PAGE_PERMISSIONS.invoices, "write"),
+        grant(HELIO_PAGE_PERMISSIONS.customers, "read"),
+      ],
     },
     {
-      tenantId: DEFAULT_TENANT_ID,
       key: FOLDER_KEYS.brand,
       name: "Marque et communication",
       visibility: "public",
-      acl: [grant(P.settings, "write"), grant(P.quotes, "read")],
+      acl: [
+        grant(HELIO_PAGE_PERMISSIONS.settings, "write"),
+        grant(HELIO_PAGE_PERMISSIONS.quotes, "read"),
+      ],
     },
     {
-      tenantId: DEFAULT_TENANT_ID,
       key: FOLDER_KEYS.training,
       name: "Formation et sécurité",
       acl: [
-        grant(P.team, "write"),
-        grant(P.projects, "read"),
-        grant(P.service, "read"),
+        grant(HELIO_PAGE_PERMISSIONS.team, "write"),
+        grant(HELIO_PAGE_PERMISSIONS.projects, "read"),
+        grant(HELIO_PAGE_PERMISSIONS.service, "read"),
       ],
     },
   ];
-  const families = HARDWARE_FAMILIES.map((family): MediaFolderDeclaration => ({
-    tenantId: DEFAULT_TENANT_ID,
+  const families = HARDWARE_FAMILIES.map((family): PendingFolder => ({
     key: DATASHEET_FOLDER_KEYS[family],
     name: DATASHEET_FOLDER_NAMES[family],
     parent: FOLDER_KEYS.datasheets,

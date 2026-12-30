@@ -48,7 +48,7 @@ function drawTiltedRows(r: Raster, roof: Quad, rows: number, cols: number) {
   for (let row = 0; row < rows; row++) {
     const v0 = 0.08 + (row / rows) * 0.86;
     const v1 = v0 + (0.86 / rows) * 0.55;
-    r.quad(
+    r.polygon(
       subQuad(roof, 0.05, v1, 0.95, v1 + (v1 - v0) * 0.35),
       hex("#6d7178"),
       0.6,
@@ -84,8 +84,8 @@ function drawFlatRoof(r: Raster, rng: Rng): void {
     r.rect([x, 400, 100, 110], hex("#7c8389"));
     for (let y = 408; y < 510; y += 10) r.rect([x, y, 100, 2], hex("#5f666c"));
   }
-  r.quad(ROOF_TOP, hex("#9a9ea4"));
-  r.quad(subQuad(ROOF_TOP, 0, 0, 1, 0.03), hex("#c3c6ca"));
+  r.polygon(ROOF_TOP, hex("#9a9ea4"));
+  r.polygon(subQuad(ROOF_TOP, 0, 0, 1, 0.03), hex("#c3c6ca"));
   drawTiltedRows(r, ROOF_TOP, rng.int(6, 8), rng.int(16, 22));
   drawShrubs(r, rng, 515, 60, 140);
   drawTree(r, 60, 520, 150);
@@ -99,7 +99,7 @@ function drawPanelRows(r: Raster, rng: Rng): void {
     [1260, 640],
     [-300, 640],
   ];
-  r.quad(roof, vertical(hex("#a9adb2"), hex("#8b8f95"), 130, 640));
+  r.polygon(roof, vertical(hex("#a9adb2"), hex("#8b8f95"), 130, 640));
   drawTiltedRows(r, roof, 5, 14);
   r.rect([0, 126, PHOTO_WIDTH, 6], hex("#c3c6ca"));
 }

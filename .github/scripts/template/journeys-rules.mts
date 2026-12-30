@@ -517,8 +517,6 @@ async function checkPickers(context: JourneyContext, api: Api): Promise<void> {
 const memberRules: Journey = {
   title:
     "a member reads and writes what their role covers, whichever route answers it: a project's page tells of its customer, its quote and its invoices only what the member may list in their tables",
-  entryPoint:
-    "the hand-written routes of Helio, called with the token of a member of a workspace created at the public sign-up",
   async run(context) {
     const project = await scaffolded(context);
     const backend = await startBackend(context, project, {

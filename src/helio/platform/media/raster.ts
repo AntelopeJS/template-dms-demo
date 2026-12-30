@@ -115,7 +115,6 @@ export class Raster {
   /** Fills the contours with the even-odd rule. */
   fill(contours: ReadonlyArray<readonly Point[]>, paint: Paint, alpha = 1) {
     const edges = contours.flatMap((c) => contourEdges(c, SUPERSAMPLING));
-    if (edges.length === 0) return;
     const ys = edges.flatMap((e) => [e.y0, e.y1]);
     const top = Math.max(Math.floor(Math.min(...ys)), 0);
     const bottom = Math.min(Math.ceil(Math.max(...ys)), this.innerHeight - 1);
@@ -129,10 +128,6 @@ export class Raster {
 
   polygon(points: readonly Point[], paint: Paint, alpha = 1): void {
     this.fill([points], paint, alpha);
-  }
-
-  quad(quad: Quad, paint: Paint, alpha = 1): void {
-    this.fill([quad], paint, alpha);
   }
 
   rect([x, y, w, h]: Box, paint: Paint, alpha = 1): void {

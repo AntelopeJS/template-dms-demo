@@ -243,12 +243,6 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/api",
-        /**
-         * 1.3.0 publishes the API_* variables the config references; 1.3.3 ends open
-         * connections on stop, so Ctrl+C does not wait for a dashboard tab;
-         * 1.4.0 answers 503 until every module has started (core 1.17.0); 1.5.0
-         * declares configVarsFile, which dms-frontend 0.9 reads at build.
-         */
         version: "1.11.1",
       },
       config: {
@@ -264,7 +258,6 @@ export default defineConfig({
       config: {
         storagePath: ".antelope/file-storage",
         baseUrl: "${@api.API_PUBLIC_BASE_URL}",
-        defaultVisibility: "private",
         stagingExpiration: 24 * 60 * 60,
       },
     },

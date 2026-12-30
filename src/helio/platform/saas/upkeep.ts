@@ -32,7 +32,7 @@ function olderThan(date: Date | null, days: number, now: Date): boolean {
  * rewritten with its own status because any write moves `updatedAt`, which
  * dates the data deletion.
  */
-export function freshnessPatch(
+function freshnessPatch(
   workspace: SeedWorkspace,
   subscription: TenantSubscription,
   anchor: Date,

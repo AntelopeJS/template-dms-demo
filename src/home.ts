@@ -42,7 +42,6 @@ const SECTIONS = [
 ] as const;
 type Section = (typeof SECTIONS)[number];
 
-/** Whether `id` names one of the home page's Markdown sections. */
 function isSection(id: string): id is Section {
   return SECTIONS.some((section) => section === id);
 }
@@ -184,7 +183,6 @@ export class PageHome extends PageController(
     columns: 5,
     label: "$demo.home.figures.label",
     fetchUrl: pageRoutePath(HOME_SLUG, "/figures"),
-    skeletonCount: 5,
   });
 
   static story = Grid({ gap: "1rem", minColumnWidth: "420px" })
@@ -196,7 +194,6 @@ export class PageHome extends PageController(
 
   static links = NavCardGrid({
     title: "$demo.home.links.title",
-    columns: 3,
     items: [
       {
         id: "helio",

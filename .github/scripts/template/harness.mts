@@ -65,14 +65,12 @@ export interface App {
   name: string;
   pid: number;
   folder: string;
-  port: number;
   exited: Promise<{ exitCode: number | null; signal: string | null }>;
 }
 
-/** Extra environment and flags of `context.dev`. */
+/** Extra environment of `context.dev`. */
 export interface DevOptions {
   env?: Record<string, string>;
-  args?: string[];
 }
 
 /** The working folder, extra environment and time limit of a command. */
@@ -82,10 +80,9 @@ export interface DriveOptions {
   timeoutMs?: number;
 }
 
-/** A journey of the template: what it checks, where a user starts it, and its steps. */
+/** A journey of the template: what it checks and its steps. */
 export interface Journey {
   title: string;
-  entryPoint: string;
   /** The journey reads and writes no database, so the run starts no PostgreSQL for it. */
   withoutDatabase?: true;
   run(context: JourneyContext): Promise<void>;
@@ -104,6 +101,15 @@ export function exitIs(result: CommandResult, code: number): Check {
   return {
     name: `exit code ${code}`,
     pass: result.exitCode === code,
+    detail: `exit code ${result.exitCode}, signal ${result.signal}: ${excerpt(`${result.stdout}\n${result.stderr}`)}`,
+  };
+}
+
+/** The process exited with a non-zero exit code; the detail carries the end of its output. */
+export function exitedNonZero(name: string, result: CommandResult): Check {
+  return {
+    name,
+    pass: result.exitCode !== 0 && result.exitCode !== null,
     detail: `exit code ${result.exitCode}, signal ${result.signal}: ${excerpt(`${result.stdout}\n${result.stderr}`)}`,
   };
 }
@@ -283,19 +289,11 @@ export class JourneyContext {
     return this.step(name);
   }
 
-  /** One HTTP request; a request nothing answered has a `null` status and the network error. */
-  async http(
-    name: string,
-    url: string,
-    init: { method?: string; body?: string } = {},
-  ): Promise<HttpResult> {
+  /** One HTTP GET request; a request nothing answered has a `null` status and the network error. */
+  async http(name: string, url: string): Promise<HttpResult> {
     const step = this.step(name);
     try {
       const response = await fetch(url, {
-        method: init.method ?? "GET",
-        body: init.body,
-        headers:
-          init.body === undefined ? {} : { "content-type": "application/json" },
         signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
       });
       const body = await response.text();
@@ -324,7 +322,11 @@ export class JourneyContext {
   }
 
   /** Records the checks of a step; a failing `critical` step ends the journey. */
-  expect(step: string, checks: Check[], options: { critical?: boolean } = {}) {
+  expect(
+    step: string,
+    checks: Check[],
+    options: { critical?: boolean } = {},
+  ): void {
     const failed = checks.filter((check) => !check.pass);
     for (const check of failed)
       this.failures.push({
@@ -334,7 +336,6 @@ export class JourneyContext {
       });
     if (failed.length > 0 && options.critical === true)
       throw new JourneyAbort(`critical step ${step} failed`);
-    return failed.length === 0;
   }
 
   /** The connection string of `database` on the run's PostgreSQL, which holds only `postgres` and an empty `template_dms_demo` before each journey. */
@@ -403,7 +404,7 @@ export class JourneyContext {
     return folder;
   }
 
-  /** Starts `ajs project dev` on a free `PORT` in `project` and waits until it installed and loaded its modules, printed the onboarding line and keeps running. */
+  /** Starts `ajs project dev --watch` on a free `PORT` in `project` and waits until it installed and loaded its modules, printed the onboarding line and keeps running. */
   async dev(name: string, project: string, options: DevOptions = {}) {
     const step = this.step(name);
     const folder = join(this.work, "apps", slug(step));
@@ -411,16 +412,12 @@ export class JourneyContext {
     const port = await freePort();
     const stdout = openSync(join(folder, "stdout.txt"), "w");
     const stderr = openSync(join(folder, "stderr.txt"), "w");
-    const child = spawn(
-      process.execPath,
-      [AJS, "project", "dev", ...(options.args ?? [])],
-      {
-        cwd: project,
-        env: this.env({ PORT: String(port), ...options.env }),
-        detached: true,
-        stdio: ["ignore", stdout, stderr],
-      },
-    );
+    const child = spawn(process.execPath, [AJS, "project", "dev", "--watch"], {
+      cwd: project,
+      env: this.env({ PORT: String(port), ...options.env }),
+      detached: true,
+      stdio: ["ignore", stdout, stderr],
+    });
     closeSync(stdout);
     closeSync(stderr);
     child.on("error", (error) =>
@@ -433,7 +430,7 @@ export class JourneyContext {
       child.on("exit", (exitCode, signal) => resolve({ exitCode, signal })),
     );
     if (child.pid === undefined) throw new Error(`could not start ${name}`);
-    const app: App = { name, pid: child.pid, folder, port, exited };
+    const app: App = { name, pid: child.pid, folder, exited };
     this.apps.add(app);
     await this.ready(step, app);
     return app;
@@ -486,7 +483,7 @@ export class JourneyContext {
     try {
       process.kill(app.pid, "SIGINT");
     } catch {
-      return { step, ...(await app.exited), ...readOutput(app) };
+      return { step, ...(await app.exited) };
     }
     const outcome = await Promise.race([
       app.exited,
@@ -496,7 +493,6 @@ export class JourneyContext {
     return {
       step,
       ...(outcome ?? { exitCode: null, signal: "SIGKILL" }),
-      ...readOutput(app),
     };
   }
 
@@ -526,7 +522,8 @@ function killGroup(pid: number): void {
   }
 }
 
-function readOutput(app: App) {
+/** Everything a started app wrote to its stdout and stderr. */
+export function outputOf(app: App): string {
   const read = (file: string) => {
     try {
       return readFileSync(join(app.folder, file), "utf8");
@@ -534,13 +531,7 @@ function readOutput(app: App) {
       return "";
     }
   };
-  return { stdout: read("stdout.txt"), stderr: read("stderr.txt") };
-}
-
-/** Everything a started app wrote to its stdout and stderr. */
-export function outputOf(app: App): string {
-  const { stdout, stderr } = readOutput(app);
-  return `${stdout}\n${stderr}`;
+  return `${read("stdout.txt")}\n${read("stderr.txt")}`;
 }
 
 /** Waits `ms` milliseconds. */

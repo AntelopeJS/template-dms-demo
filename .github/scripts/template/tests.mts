@@ -53,44 +53,18 @@ async function runJourney(feature: string, id: string, journey: Journey) {
   return context.failed();
 }
 
-/** A product defect a journey shows: the one check it fails, what that check observes, and the finding that explains it. */
-export interface KnownFailure {
-  check: string;
-  detail: string;
-  finding: string;
-}
-
-/**
- * Registers each journey as the test `<feature> › <id>`. A journey with a known failure passes only while exactly
- * that check fails with exactly that detail, so fixing the product, or breaking it further, fails the test.
- */
+/** Registers each journey as the test `<feature> › <id>`. */
 export function journeyTests(
   feature: string,
   journeys: Record<string, Journey>,
-  knownFailures = new Map<string, KnownFailure>(),
 ): void {
   void describe(feature, () => {
     for (const [id, journey] of Object.entries(journeys)) {
       if (!inShard(`${feature} › ${id}`, shard)) continue;
-      void test(id, { timeout: JOURNEY_TIMEOUT_MS }, async (t) => {
+      void test(id, { timeout: JOURNEY_TIMEOUT_MS }, async () => {
         const failed = await runJourney(feature, id, journey);
-        const known = knownFailures.get(id);
         const report = failed.map((failure) => failure.line).join("\n");
-        if (known === undefined) {
-          if (report !== "") throw new Error(`${journey.title}\n${report}`);
-          return;
-        }
-        t.diagnostic(`known failure: ${known.finding}`);
-        const [only, ...others] = failed;
-        if (
-          only === undefined ||
-          others.length > 0 ||
-          only.name !== known.check ||
-          only.detail !== known.detail
-        )
-          throw new Error(
-            `${id} must fail only "${known.check}: ${known.detail}" (${known.finding}); it failed:\n${report || "nothing"}`,
-          );
+        if (report !== "") throw new Error(`${journey.title}\n${report}`);
       });
     }
   });

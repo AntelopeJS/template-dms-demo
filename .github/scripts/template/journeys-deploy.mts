@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import {
   equal,
+  exitedNonZero,
   exitIs,
   freePort,
   has,
@@ -13,8 +14,8 @@ import {
   type JourneyContext,
 } from "./harness.mts";
 import { keys, parseJson, pick, text } from "./json.mts";
+import { running } from "./processes.mts";
 import {
-  alive,
   call,
   createOwner,
   DATABASE,
@@ -89,7 +90,7 @@ async function refusedWithout(
     { cwd: project, env, timeoutMs: 180_000 },
   );
   context.expect(run.step, [
-    equal("the start fails", run.exitCode !== 0 && run.exitCode !== null, true),
+    exitedNonZero("the start fails", run),
     has(
       `and names ${missing}`,
       run.stdout + run.stderr,
@@ -99,13 +100,12 @@ async function refusedWithout(
 }
 
 async function waitForOnboarding(
-  context: JourneyContext,
   server: Detached,
 ): Promise<RegExpExecArray | null> {
   let line = ONBOARDING_LINE.exec(logOf(server));
   for (
     let attempt = 1;
-    attempt < START_ATTEMPTS && line === null && alive(server.pid);
+    attempt < START_ATTEMPTS && line === null && running(server.pid);
     attempt += 1
   ) {
     await sleep(1000);
@@ -117,8 +117,6 @@ async function waitForOnboarding(
 const productionEnv: Journey = {
   title:
     "`ajs project build -e production` then `ajs project start -e production` refuse to start while `JWT_SECRET`, `DMS_HTML_RENDER_SECRET` or `DMS_CLIENT_BASE_URL` is unset and name the one missing; with all three the backend starts, prints the onboarding address on the `DMS_CLIENT_BASE_URL` origin without the setup token, the wizard creates the owner with the `DMS_SETUP_TOKEN` it sets, and a token signed with `JWT_SECRET` opens the API",
-  entryPoint:
-    "`ajs project build -e production` and `ajs project start -e production`, with the variables the README's Environment table marks required with `-e production`",
   async run(context) {
     const project = await scaffolded(context);
     const port = await freePort();
@@ -139,7 +137,7 @@ const productionEnv: Journey = {
       env,
     );
     try {
-      const line = await waitForOnboarding(context, server);
+      const line = await waitForOnboarding(server);
       context.expect(
         "the production backend",
         [equal("the log prints the onboarding address", line !== null, true)],
@@ -200,32 +198,36 @@ function removeImage(tag: string): void {
   }).unref();
 }
 
+/** Commits the scaffolded project and returns the path of a clean git clone of it. */
+async function commitAndClone(context: JourneyContext): Promise<string> {
+  const project = await scaffolded(context);
+  const commit = await context.command(
+    "commit the project",
+    "sh",
+    [
+      "-c",
+      "git add -A && git -c user.name=verify -c user.email=verify@example.invalid commit -q -m initial",
+    ],
+    { cwd: project },
+  );
+  context.expect(commit.step, [exitIs(commit, 0)], { critical: true });
+  const clone = join(context.work, "clone");
+  const cloned = await context.command("git clone", "git", [
+    "clone",
+    "-q",
+    project,
+    clone,
+  ]);
+  context.expect(cloned.step, [exitIs(cloned, 0)], { critical: true });
+  return clone;
+}
+
 const frontendImage: Journey = {
   title:
     "`frontend.Dockerfile` builds the dashboard image from a clone of the project without its local files (`.env`, `.antelope`), and the image's command is the installed `ajs-dms start`, which refuses to start without the backend URL",
-  entryPoint:
-    "`docker build -f frontend.Dockerfile .` in a `git clone` of the committed project, as `ajs-cloud link --dockerfile frontend=frontend.Dockerfile` deploys it, with the files a developer's project adds",
   withoutDatabase: true,
   async run(context) {
-    const project = await scaffolded(context);
-    const commit = await context.command(
-      "commit the project",
-      "sh",
-      [
-        "-c",
-        "git add -A && git -c user.name=verify -c user.email=verify@example.invalid commit -q -m initial",
-      ],
-      { cwd: project },
-    );
-    context.expect(commit.step, [exitIs(commit, 0)], { critical: true });
-    const clone = join(context.work, "clone");
-    const cloned = await context.command("git clone", "git", [
-      "clone",
-      "-q",
-      project,
-      clone,
-    ]);
-    context.expect(cloned.step, [exitIs(cloned, 0)], { critical: true });
+    const clone = await commitAndClone(context);
     for (const file of LOCAL_FILES)
       context.edit(`add ${file}`, join(clone, file), "LOCAL_ONLY=1\n");
     const tag = `verify-template-dms-demo-frontend:${Date.now().toString(36)}`;
@@ -286,10 +288,9 @@ const frontendImage: Journey = {
           [carried.exitCode, carried.stdout.trim()],
           [0, ""],
         ),
-        equal(
+        exitedNonZero(
           "the server refuses to start without its environment",
-          started.exitCode !== 0 && started.exitCode !== null,
-          true,
+          started,
         ),
         has(
           "and names the backend URL it needs",
@@ -329,29 +330,9 @@ function installedModules(clone: string): string[] {
 const lockedBuild: Journey = {
   title:
     "`ajs project build -e production` in a clean clone installs exactly the module versions of the committed `antelope-lock/`, and, with frozen modules, fails when a module has no committed lock",
-  entryPoint:
-    "`git clone` of the committed project, then `ajs project build -e production` with an empty module cache, then again with `ANTELOPEJS_FROZEN_MODULES=1`, which AntelopeJS Cloud sets for a project that commits its locks",
   withoutDatabase: true,
   async run(context) {
-    const project = await scaffolded(context);
-    const commit = await context.command(
-      "commit the project",
-      "sh",
-      [
-        "-c",
-        "git add -A && git -c user.name=verify -c user.email=verify@example.invalid commit -q -m initial",
-      ],
-      { cwd: project },
-    );
-    context.expect(commit.step, [exitIs(commit, 0)], { critical: true });
-    const clone = join(context.work, "clone");
-    const cloned = await context.command("git clone", "git", [
-      "clone",
-      "-q",
-      project,
-      clone,
-    ]);
-    context.expect(cloned.step, [exitIs(cloned, 0)], { critical: true });
+    const clone = await commitAndClone(context);
     const tree = await context.command(
       "committed files",
       "git",
@@ -411,15 +392,10 @@ const lockedBuild: Journey = {
       {
         cwd: clone,
         env: { ...PRODUCTION, ANTELOPEJS_FROZEN_MODULES: "1" },
-        timeoutMs: 600_000,
       },
     );
     context.expect(refused.step, [
-      equal(
-        "the build fails",
-        refused.exitCode !== 0 && refused.exitCode !== null,
-        true,
-      ),
+      exitedNonZero("the build fails", refused),
       has(
         "and names the module that has no lock",
         refused.stdout + refused.stderr,

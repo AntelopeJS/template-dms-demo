@@ -150,7 +150,6 @@ async function checkTypedNumber(
 const twoServers: Journey = {
   title:
     "two servers over one database number the invoices, the quotes and the tickets of a workspace as one: those created at once on both have distinct numbers",
-  entryPoint: "two `pnpm dev` with one `DATABASE_URL`, as two replicas run",
   async run(context) {
     const project = await scaffolded(context);
     const env = { HELIO_SIMULATORS: "off" };

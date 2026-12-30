@@ -47,11 +47,10 @@ const SPEC_LABEL_WIDTH = 190;
 const SUN_SEGMENTS = 24;
 
 /** Helio's details as the company settings hold them (fictional company). */
-export const HELIO_IDENTITY = {
+const HELIO_IDENTITY = {
   name: "Helio SRL",
   address: "Rue de l'Énergie 12, 4040 Herstal",
   vat: "TVA BE0742.318.065",
-  contact: "+32 4 220 50 50 · contact@helio.example · helio.example",
 };
 
 /** A filled polygon, in the page's top-left coordinates. */
@@ -76,8 +75,6 @@ function drawMark(
   page: PdfPage,
   [x, y]: readonly [number, number],
   size: number,
-  color: Rgb,
-  background: Rgb,
 ) {
   const r = size * 0.15;
   const cx = x + size * 0.5;
@@ -87,7 +84,7 @@ function drawMark(
       const a = (i / count) * Math.PI * 2;
       return [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius];
     });
-  fillPath(page, circle(r, SUN_SEGMENTS), color);
+  fillPath(page, circle(r, SUN_SEGMENTS), WHITE);
   for (let i = 0; i < RAY_COUNT; i++) {
     const a = (i / RAY_COUNT) * Math.PI * 2;
     const w = 0.12;
@@ -98,7 +95,7 @@ function drawMark(
         [cx + Math.cos(a) * r * 1.95, cy + Math.sin(a) * r * 1.95],
         [cx + Math.cos(a + w) * r * 1.35, cy + Math.sin(a + w) * r * 1.35],
       ],
-      color,
+      WHITE,
     );
   }
   const module: Array<[number, number]> = [
@@ -107,7 +104,7 @@ function drawMark(
     [x + size * 0.76, y + size * 0.66],
     [x + size * 0.9, y + size * 0.98],
   ];
-  fillPath(page, module, color);
+  fillPath(page, module, WHITE);
   for (const t of [0.36, 0.64]) {
     const top = x + size * (0.24 + 0.52 * t);
     const bottom = x + size * (0.1 + 0.8 * t);
@@ -119,7 +116,7 @@ function drawMark(
         [bottom + 0.6, y + size * 0.98],
         [bottom - 0.6, y + size * 0.98],
       ],
-      background,
+      ORANGE,
     );
   }
   fillPath(
@@ -130,12 +127,12 @@ function drawMark(
       [x + size * 0.84, y + size * 0.83],
       [x + size * 0.16, y + size * 0.83],
     ],
-    background,
+    ORANGE,
   );
 }
 
 /** Splits a text into lines no wider than `width`. */
-export function wrap(
+function wrap(
   text: string,
   width: number,
   size = BODY_SIZE,
@@ -198,7 +195,7 @@ class DocWriter {
   private firstHeader(): void {
     const { page, spec } = this;
     page.rect(0, 0, PAGE_WIDTH, HEADER_HEIGHT, ORANGE);
-    drawMark(page, [MARGIN, 24], 40, WHITE, ORANGE);
+    drawMark(page, [MARGIN, 24], 40);
     page.text(MARGIN + 50, 52, "Helio", {
       size: 22,
       font: "bold",

@@ -74,7 +74,7 @@ const MODULE_SCHEMAS = [
   "event-store-database",
 ];
 
-export interface Route {
+interface Route {
   method: string;
   location: string;
 }
@@ -117,7 +117,7 @@ const isRefused = ({ status, body }: Answer): boolean =>
   (status < 200 || status > 299) && !NOT_SERVED.test(body);
 
 /** The Helio routes among `listed`, each once. */
-export function helioRoutes(listed: Json): Route[] {
+function helioRoutes(listed: Json): Route[] {
   const routes = new Map<string, Route>();
   for (const entry of items(listed)) {
     const method = text(pick(entry, "method")).toUpperCase();
@@ -492,7 +492,7 @@ async function checkSchemas(context: JourneyContext): Promise<void> {
  * marked, then its writes. An action a plan can lock and one no role grants stay open to a platform owner alone, so
  * B's member is made one; the workspace of a request stays the one of its token.
  */
-export async function walkWorkspaces(
+async function walkWorkspaces(
   context: JourneyContext,
   api: Api,
   routes: Route[],
@@ -521,8 +521,6 @@ export async function walkWorkspaces(
 const isolation: Journey = {
   title:
     "a member of a workspace reads and changes only that workspace's Helio data, whichever route it calls: once every row of the other workspaces is marked, no route answers a mark, and after every write no row outside of the workspace has changed; no id of its rows exists in another workspace",
-  entryPoint:
-    "every route Helio registers, called with the token of a workspace created at the public sign-up",
   async run(context) {
     const project = await scaffolded(context);
     const home = join(project, "src", "home.ts");

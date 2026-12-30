@@ -34,7 +34,7 @@ export interface SeedWorkspace {
   billing: SeedBillingProfile;
 }
 
-const BE_VAT = 21;
+export const BE_VAT = 21;
 const REVERSE_CHARGE = 0;
 
 function address(

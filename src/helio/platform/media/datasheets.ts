@@ -6,25 +6,21 @@ import {
 } from "../../shared/roster";
 import type { DocBlock, DocSpec } from "./pdf-layout";
 
-export type HardwareFamily =
-  | "cat-panels"
-  | "cat-inverters"
-  | "cat-storage"
-  | "cat-ev";
+export const HARDWARE_FAMILIES = [
+  "cat-panels",
+  "cat-inverters",
+  "cat-storage",
+  "cat-ev",
+] as const;
 
-export interface Datasheet {
+export type HardwareFamily = (typeof HARDWARE_FAMILIES)[number];
+
+interface Datasheet {
   product: ProductRosterEntry;
   family: HardwareFamily;
   fileName: string;
   spec: DocSpec;
 }
-
-export const HARDWARE_FAMILIES: readonly HardwareFamily[] = [
-  "cat-panels",
-  "cat-inverters",
-  "cat-storage",
-  "cat-ev",
-];
 
 const fr = (value: number, digits = 0) =>
   value.toLocaleString("fr-BE", {

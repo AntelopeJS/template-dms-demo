@@ -4,18 +4,17 @@ This project is built on the AntelopeJS DMS (dashboard management system). The
 deep, product-specific guidance is NOT in this repo: it ships as skills inside
 the DMS packages themselves.
 
-Bootstrap: see Getting started in `README.md` (`pnpm install`, then
-`pnpm exec ajs project modules install`, then `pnpm dev`).
+Bootstrap: see Getting started in `README.md` (`pnpm install`,
+`docker compose up -d`, then `pnpm dev`).
 
 Agent skills: `pnpm install` runs `agent-skills sync` (the `postinstall`
 script), which links the skills of the installed packages into
 `.claude/skills/` for Claude Code and `.agents/skills/` for Codex. The `dms-*`
 modules' skills appear after the first `pnpm dev`, which installs the modules
 into `.antelope/cache` and runs `agent-skills sync` again before it starts (a
-sync warning never stops it). In a project created before this, run
-`/antelopejs:sync-skills` in Claude Code, or
-`npx -y github:AntelopeJS/agent-skills sync --target codex` in Codex; restart
-the agent if a skill does not appear.
+sync warning never stops it). Run `/antelopejs:sync-skills` in Claude Code or
+`npx -y github:AntelopeJS/agent-skills sync --target codex` in Codex to sync
+again; restart the agent if a skill does not appear.
 
 - Start with the `dms` skill for the mental model and its routing, and follow
   `dms-best-practices` when building pages and blocks. `dms-project` runs the

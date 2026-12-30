@@ -28,17 +28,24 @@ const CUSTOM_CALL = /\.CustomComponent\)\(/g;
 /** The feature modules' frontend layers: @antelopejs/dms-<feature>-frontend-*. */
 const FEATURE_LAYER = /^@antelopejs\/dms-([a-z-]+?)-frontend/;
 
+function captured(values: readonly string[], pattern: RegExp): Set<string> {
+  const found = new Set<string>();
+  for (const value of values) {
+    const match = pattern.exec(value);
+    if (match?.[1]) found.add(match[1]);
+  }
+  return found;
+}
+
+const locations = () => getRegisteredRoutes().map((route) => route.location);
+
 /**
  * Counts the Helio pages from their layout routes. A detail page takes the
  * record in its path (`project/:id`) and a table's generated form pages sit under
  * it (`quotes/table/new`); every other page is a menu page.
  */
 function helioPages() {
-  const slugs = new Set<string>();
-  for (const route of getRegisteredRoutes()) {
-    const match = HELIO_LAYOUT.exec(route.location);
-    if (match?.[1]) slugs.add(match[1]);
-  }
+  const slugs = captured(locations(), HELIO_LAYOUT);
   const detail = [...slugs].filter(
     (slug) => slug.includes(":") || slug.includes("/table/"),
   ).length;
@@ -46,12 +53,7 @@ function helioPages() {
 }
 
 function dataControllers(): number {
-  const names = new Set<string>();
-  for (const route of getRegisteredRoutes()) {
-    const match = HELIO_LIST.exec(route.location);
-    if (match?.[1]) names.add(match[1]);
-  }
-  return names.size;
+  return captured(locations(), HELIO_LIST).size;
 }
 
 function collections(): number {
@@ -77,12 +79,10 @@ let countedBlocks: number | undefined;
 
 async function featureModules(): Promise<number> {
   const layers = await GetFrontendModules();
-  const features = new Set<string>();
-  for (const layer of layers) {
-    const match = FEATURE_LAYER.exec(layer.name);
-    if (match?.[1]) features.add(match[1]);
-  }
-  return features.size;
+  return captured(
+    layers.map((layer) => layer.name),
+    FEATURE_LAYER,
+  ).size;
 }
 
 /**

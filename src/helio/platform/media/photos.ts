@@ -1,8 +1,6 @@
-import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
-import type { MediaFolderDeclaration } from "@antelopejs/interface-dms-media";
 import { buildProjects, type ProjectSeed } from "../../projects/fixtures";
 import type { ContractProject } from "./contracts";
-import { FOLDER_KEYS } from "./folders";
+import { FOLDER_KEYS, type PendingFolder } from "./folders";
 import type { PhotoKind } from "./scenes";
 
 export interface PhotoPlan {
@@ -21,7 +19,7 @@ export interface PhotoPlan {
  */
 export interface PhotoProject {
   project: ProjectSeed;
-  folder: MediaFolderDeclaration;
+  folder: PendingFolder;
   photos: PhotoPlan[];
   customerName: string;
 }
@@ -120,7 +118,6 @@ function photoProject(project: ProjectSeed): PhotoProject {
     project,
     customerName,
     folder: {
-      tenantId: DEFAULT_TENANT_ID,
       key: folderKey,
       name: `${project.code} - ${customerName}${city ? `, ${city}` : ""}`,
       parent: FOLDER_KEYS.photos,

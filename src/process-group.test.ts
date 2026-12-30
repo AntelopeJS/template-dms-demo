@@ -52,6 +52,7 @@ void describe("stopGroup", () => {
   void it("terminates a group that ignores the interrupt", async () => {
     const { child, grandchild } = await launch(IGNORE_INTERRUPT);
     await stopGroup(child, QUICK);
+    assert.strictEqual(child.signalCode, "SIGTERM");
     assert.strictEqual(alive(child.pid), false);
     assert.strictEqual(alive(grandchild), false);
   });

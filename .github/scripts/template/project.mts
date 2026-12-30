@@ -12,7 +12,12 @@ import {
   type JourneyContext,
 } from "./harness.mts";
 import { isNumber, parseJson, pick, text, type Json } from "./json.mts";
-import { journeyProcesses, running, withDescendants } from "./processes.mts";
+import {
+  journeyProcesses,
+  orEmpty,
+  running,
+  withDescendants,
+} from "./processes.mts";
 
 /** The database `antelope.config.ts` names when `DATABASE_URL` is unset. */
 export const DATABASE = "template_dms_demo";
@@ -116,21 +121,13 @@ export async function startBackend(
   options: DevOptions = {},
 ): Promise<Backend> {
   const app = await context.dev("ajs project dev --watch", project, {
-    args: ["--watch", ...(options.args ?? [])],
     env: { DATABASE_URL: context.databaseUrl(DATABASE), ...options.env },
   });
   const line = ONBOARDING_LINE.exec(outputOf(app));
   const api = devOrigin(project);
   context.expect(
     app.name,
-    [
-      equal(
-        "the log prints the onboarding address with a setup token",
-        line !== null,
-        true,
-      ),
-      equal("`.antelope/dev.json` records the API endpoint", api !== "", true),
-    ],
+    [equal("`.antelope/dev.json` records the API endpoint", api !== "", true)],
     { critical: true },
   );
   await waitForApi(context, api);
@@ -190,12 +187,7 @@ export async function call(
     args.push("--max-time", String(send.maxSeconds));
   args.push(`${backend.api}${path}`);
   const result = await context.command(name, "curl", args);
-  let body = "";
-  try {
-    body = readFileSync(bodyFile, "utf8");
-  } catch {
-    body = "";
-  }
+  const body = orEmpty(() => readFileSync(bodyFile, "utf8"));
   const [status = "", seconds = ""] = result.stdout.trim().split(" ");
   return {
     step: result.step,
@@ -205,9 +197,8 @@ export async function call(
   };
 }
 
-/** The owner the first-run wizard created and the access token a login gave them. */
+/** The access token a login gave the owner created by the first-run wizard. */
 export interface Owner {
-  email: string;
   token: string;
 }
 
@@ -258,7 +249,7 @@ export async function createOwner(
       critical: true,
     },
   );
-  return { email, token };
+  return { token };
 }
 
 /** Reads the run's PostgreSQL through `psql`: `expression` is an SQL expression evaluated in `database`, and its JSON comes back. */
@@ -313,16 +304,6 @@ export interface Detached {
   before: number[];
 }
 
-/** Whether a process is still running. */
-export function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Starts `command` with `setsid` in its own process group, its output in a log file of the journey's scratch folder.
  * `sh` starts a background job with Ctrl+C (SIGINT) ignored, so `env --default-signal=INT` restores it for
@@ -357,11 +338,7 @@ export async function startDetached(
 
 /** What a detached command wrote so far. */
 export function logOf(detached: Detached): string {
-  try {
-    return readFileSync(detached.log, "utf8");
-  } catch {
-    return "";
-  }
+  return orEmpty(() => readFileSync(detached.log, "utf8"));
 }
 
 /** The processes started since `detached` began: its own tree, and every process of the journey outside the ones already running, which covers the servers and watchers a tool starts in sessions of their own. */

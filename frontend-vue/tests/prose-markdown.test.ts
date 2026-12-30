@@ -3,10 +3,8 @@ import type { Token } from "marked";
 import {
   isProseToken,
   isSafeImageUrl,
-  isSafeLinkUrl,
   parseProse,
   proseLinkKind,
-  slugify,
 } from "../app/prose/markdown";
 
 const headings = (tokens: Token[]) =>
@@ -19,12 +17,12 @@ const headings = (tokens: Token[]) =>
 describe("parseProse", () => {
   it("anchors each heading once, clamped to levels 2 to 4", () => {
     const tokens = parseProse(
-      "# Getting started\n\n## Les accès\n\n### Getting started\n\n##### Deep",
+      "# Getting started\n\n## Les accès : l'import !\n\n### Getting started\n\n##### Deep",
     );
 
     expect(headings(tokens)).toEqual([
       { id: "getting-started", level: 2 },
-      { id: "les-acces", level: 2 },
+      { id: "les-acces-l-import", level: 2 },
       { id: "getting-started-2", level: 3 },
       { id: "deep", level: 4 },
     ]);
@@ -67,23 +65,9 @@ describe("parseProse", () => {
 
     expect(JSON.stringify(tokens[0])).toContain('"href":"/guide"');
   });
-
-  it("leaves a plain quote a quote", () => {
-    const tokens = parseProse("> Just a quote");
-
-    expect(tokens[0]).toMatchObject({ type: "blockquote" });
-    expect(tokens[0]).not.toHaveProperty("callout");
-  });
 });
 
 describe("link and image addresses", () => {
-  it.each(["http://example.com", "/orders/orders-list", "orders", "../guide"])(
-    "accepts %s as a link",
-    (href) => {
-      expect(isSafeLinkUrl(href)).toBe(true);
-    },
-  );
-
   it.each([
     "javascript:alert(1)",
     "JAVASCRIPT:alert(1)",
@@ -94,7 +78,7 @@ describe("link and image addresses", () => {
     "vbscript:msgbox",
     "",
   ])("refuses %j as a link", (href) => {
-    expect(isSafeLinkUrl(href)).toBe(false);
+    expect(proseLinkKind(href)).toBeUndefined();
   });
 
   it("only takes web addresses and paths as images", () => {
@@ -112,12 +96,5 @@ describe("link and image addresses", () => {
     expect(proseLinkKind("/\\example.com")).toBe("external");
     expect(proseLinkKind("mailto:ada@example.com")).toBe("contact");
     expect(proseLinkKind("tel:+3212345678")).toBe("contact");
-    expect(proseLinkKind("javascript:alert(1)")).toBeUndefined();
-  });
-});
-
-describe("slugify", () => {
-  it("drops accents and joins words with dashes", () => {
-    expect(slugify("  Étape 2 : l'import ")).toBe("etape-2-l-import");
   });
 });

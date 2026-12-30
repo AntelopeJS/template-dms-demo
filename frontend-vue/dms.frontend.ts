@@ -14,10 +14,7 @@ const components = import.meta.glob<VueModule>("./app/components/**/*.vue");
 
 const frontendModule: DmsFrontendModule = {
   setup(sdk) {
-    const entries = Object.entries(components).sort(([left], [right]) =>
-      left < right ? -1 : 1,
-    );
-    for (const [path, loader] of entries) {
+    for (const [path, loader] of Object.entries(components)) {
       const name = path.replace(/^.*\/|\.vue$/g, "");
       sdk.registerComponent(`Demo${name}`, defineAsyncComponent(loader));
     }

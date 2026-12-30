@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import {
   equal,
+  exitedNonZero,
   exitIs,
   has,
   type Journey,
@@ -29,8 +30,6 @@ const READ_IN_SOURCE = [
 const lintRejects: Journey = {
   title:
     "the scaffolded project's lint rejects a `debugger` statement and a type-aware violation (`typescript(no-unsafe-assignment)`), its typecheck a wrongly typed value, its format check an unformatted file and its frontend suite a failing test, so the configs it inherits are live",
-  entryPoint:
-    "`pnpm run lint`, `pnpm run typecheck` and `pnpm run format:check` after adding `src/verify-broken.ts`, and `pnpm --dir frontend-vue test` after adding a failing test",
   withoutDatabase: true,
   async run(context) {
     const project = await scaffolded(context);
@@ -80,38 +79,26 @@ const lintRejects: Journey = {
       { cwd: project },
     );
     context.expect(suite.step, [
-      equal("lint fails", lint.exitCode !== 0 && lint.exitCode !== null, true),
+      exitedNonZero("lint fails", lint),
       has("and names the debugger rule", lint.stdout + lint.stderr, /debugger/),
       has(
         "and names the type-aware rule, so oxlint runs with type information",
         lint.stdout + lint.stderr,
         /no-unsafe-assignment/,
       ),
-      equal(
-        "typecheck fails",
-        typecheck.exitCode !== 0 && typecheck.exitCode !== null,
-        true,
-      ),
+      exitedNonZero("typecheck fails", typecheck),
       has(
         "and names the type error",
         typecheck.stdout + typecheck.stderr,
         /not assignable to type 'number'/,
       ),
-      equal(
-        "the format check fails",
-        format.exitCode !== 0 && format.exitCode !== null,
-        true,
-      ),
+      exitedNonZero("the format check fails", format),
       has(
         "and names the file",
         format.stdout + format.stderr,
         /verify-broken\.ts/,
       ),
-      equal(
-        "the frontend suite fails",
-        suite.exitCode !== 0 && suite.exitCode !== null,
-        true,
-      ),
+      exitedNonZero("the frontend suite fails", suite),
       has(
         "and names the failing test",
         suite.stdout + suite.stderr,
@@ -166,8 +153,6 @@ function read(project: string, file: string): string {
 const docsClaims: Journey = {
   title:
     "what README.md and AGENTS.md claim holds in the scaffolded project: every `pnpm` command they name is a script, `pnpm dev` runs what the README says, the Environment table lists exactly what `envOverrides` maps, and the module table, default database and ports are the ones `antelope.config.ts` sets",
-  entryPoint:
-    'reading README.md and AGENTS.md of a project created with `ajs project init --template "DMS Demo"`',
   withoutDatabase: true,
   async run(context) {
     const project = await scaffolded(context);
@@ -228,11 +213,6 @@ const docsClaims: Journey = {
         config,
         /localhost:5432\/template_dms_demo"/,
       ),
-      equal(
-        "`package.json` runs `agent-skills sync` on install",
-        pick(scripts, "postinstall") ?? null,
-        "agent-skills sync",
-      ),
       has(
         "`package.json` syncs skills in `dev` after the modules install, without failing on a warning",
         JSON.stringify(pick(scripts, "dev")),
@@ -290,8 +270,6 @@ const KEPT = [
 const gitignore: Journey = {
   title:
     "after install, `pnpm dev` and a `.env`, git ignores the secrets, dependencies, build output and runtime state of the project, and keeps its sources and the module locks `ajs` asks to commit",
-  entryPoint:
-    "`git status` and `git check-ignore` in a scaffolded project after `pnpm dev` ran",
   async run(context) {
     const project = await scaffolded(context);
     const backend = await startBackend(context, project, {

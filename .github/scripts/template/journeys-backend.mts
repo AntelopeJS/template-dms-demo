@@ -396,8 +396,6 @@ async function checkCustomerWrites(
 const helioData: Journey = {
   title:
     "Helio's tables live in the DMS's tenant schema, as the `helio_*` tables the template names, and its customers hold the fields `Customer` declares: the list answers every stored row, the Projects page's first 25 projects answer within 2 s, the guarded routes refuse a request without a token, a business needs a valid VAT number and is found by it with or without its dots, and only an archived customer can be deleted",
-  entryPoint:
-    "`/api/helio/customers/list`, `new`, `archive` and `delete`, `/api/helio/projects/list`, and the guarded `/api/helio/crm`, `/api/helio/project-detail` and `/api/helio/dashboard` routes, which the pages of the dashboard call",
   async run(context) {
     const project = await scaffolded(context);
     const backend = await startBackend(context, project, {
@@ -468,8 +466,6 @@ async function checkStarterPlan(context: JourneyContext): Promise<void> {
 const restart: Journey = {
   title:
     "the first start provisions the default tenant with every Helio step, and a second start on the same database writes no Helio data twice: every demo collection and the tenants, plans, e-mail templates and media folders Helio provisions keep their counts, a plan gets a page registered since but not one an operator removed, and the setup token the second start prints creates the owner",
-  entryPoint:
-    "Ctrl+C on `pnpm dev` with `HELIO_SIMULATORS=off`, then `pnpm dev` again before the onboarding",
   async run(context) {
     const project = await scaffolded(context);
     const first = await startBackend(context, project, { env: SIMULATORS_OFF });
