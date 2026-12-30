@@ -6,6 +6,7 @@ import {
   type Tokens,
   type TokensList,
 } from "marked";
+import { isExternalLink } from "../utils/link";
 
 type ProseHeadingLevel = 2 | 3 | 4;
 
@@ -90,15 +91,7 @@ const SCHEME_PATTERN = /^([a-z][a-z\d+.-]*):/i;
 const SAFE_LINK_SCHEMES = new Set(["http", "https", "mailto", "tel"]);
 const SAFE_IMAGE_SCHEMES = new Set(["http", "https"]);
 const CONTACT_LINK_PATTERN = /^(?:mailto|tel):/i;
-/** A scheme, or `//` as a browser reads it: a backslash stands for a slash there. */
-const EXTERNAL_LINK_PATTERN = /^(?:[a-z][a-z\d+.-]*:|[\\/]{2})/i;
 const IGNORED_URL_CHARACTERS = /[\p{Cc} ]+/gu;
-
-/** Attributes that open an external link safely in a new tab. */
-export const EXTERNAL_LINK_ATTRIBUTES = {
-  target: "_blank",
-  rel: "noopener noreferrer",
-} as const;
 
 /** Whether an address may be an image's source: `http(s)` or a path. */
 export function isSafeImageUrl(src: string): boolean {
@@ -121,7 +114,7 @@ export function proseLinkKind(href: string): ProseLinkKind | undefined {
   if (!hasSafeScheme(href, SAFE_LINK_SCHEMES)) return undefined;
   if (CONTACT_LINK_PATTERN.test(href.trim())) return "contact";
   if (href.startsWith("#")) return "anchor";
-  return EXTERNAL_LINK_PATTERN.test(href) ? "external" : "internal";
+  return isExternalLink(href) ? "external" : "internal";
 }
 
 /** A token's text without its Markdown: what a heading reads as. */

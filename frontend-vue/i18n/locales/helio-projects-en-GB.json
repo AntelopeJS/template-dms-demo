@@ -127,7 +127,6 @@
         "invoiceIssued": "Invoice {number} issued",
         "invoicePaid": "Invoice {number} paid",
         "invoiceOverdue": "Invoice {number} overdue",
-        "amount": "{amount}",
         "by": "by {name}"
       },
       "detail": {
@@ -171,7 +170,6 @@
           "tasksValue": "{done} of {total}",
           "tasksOpen": "nothing left to do | {count} still open | {count} still open",
           "invoiced": "Invoiced incl. VAT",
-          "money": "{amount}",
           "due": "{amount} still due",
           "settled": "Nothing left to pay",
           "noTasks": "No tasks",

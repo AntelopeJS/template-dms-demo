@@ -70,13 +70,6 @@
           "expiring": "Expiring this week",
           "accepted": "Signed in the last 30 days"
         },
-        "quickFilters": {
-          "customer": "Customer"
-        },
-        "chips": {
-          "customer": "Customer",
-          "deal": "Deal"
-        },
         "expand": {
           "label": "Lines and amounts",
           "line": "{qty} × {label} · {amount}",

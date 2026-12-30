@@ -2,7 +2,7 @@ import type { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types
 import { COUNTS, customerId, dealId, teamIdsByRole } from "../shared/roster";
 import { fromEuros, toEuros } from "../shared/money";
 import { createRng, daysFromNow, perSeed, type Rng } from "../shared/seed";
-import type { CustomerKind, DealStage, LeadSource } from "./database";
+import type { Customer, Deal, DealStage, LeadSource } from "./database";
 import { BUSINESSES, type BusinessSeed } from "./seed-businesses";
 import {
   FIRST_NAMES,
@@ -15,46 +15,10 @@ import {
 } from "./seed-data";
 import { helioNow } from "../shared/clock";
 
-export interface CustomerSeed {
-  _id: string;
-  kind: CustomerKind;
-  name: string;
-  vatNumber?: string;
-  contactName: string;
-  email: string;
-  phone: string;
-  address: DefaultDataTypes.Address;
-  segments: string[];
-  source: LeadSource;
-  isVip: boolean;
-  owner: string;
-  website?: string;
-  notes?: string;
-  createdAt: Date;
-  isArchived: boolean;
-}
+export type CustomerSeed = Omit<Customer, never> &
+  Required<Pick<Customer, "owner" | "isArchived">>;
 
-export interface DealSeed {
-  _id: string;
-  title: string;
-  customer: string;
-  /** The customer's name, stored so the pipeline search finds it. */
-  customerName: string;
-  owner: string;
-  stage: DealStage;
-  /** Amount excluding VAT, in euro cents. */
-  amount: number;
-  probability: number;
-  /** amount × probability in euro cents, stored so the pipeline lists and sums it. */
-  weightedAmount: number;
-  /** Neither won nor lost, stored so the pipeline views filter on it. */
-  isOpen: boolean;
-  source: LeadSource;
-  expectedClose: Date;
-  lastActivityAt: Date;
-  nextStep?: string;
-  lostReason?: string;
-}
+export type DealSeed = Omit<Deal, "kickoffQuote">;
 
 /** The won deals are deal-001 … deal-0NN, oldest first. */
 export const WON_DEAL_COUNT = 40;

@@ -39,9 +39,6 @@ const PLANNING_HORIZON_MS = 14 * 24 * 60 * 60 * 1000;
 
 const count = (value: number) => ({ type: "count", value }) as const;
 
-const isOpen = (ticket: Ticket): boolean =>
-  OPEN_TICKET_STATUSES.includes(ticket.status);
-
 /**
  * A ticket nobody holds, the rule of the desk's "Unassigned" view: removing a
  * member clears the holder of their open tickets, so none is left with a
@@ -115,9 +112,8 @@ export function teamStats(rows: WorkloadRows): StatGroupItem[] {
   const online = members.filter((member) => member.online).length;
   const techIds = new Set(technicians.map((member) => member._id));
   const onSite = [...peopleOnSite(rows)].filter((id) => techIds.has(id));
-  const open = rows.tickets.filter(isOpen);
-  const unassigned = open.filter(isUnassigned).length;
-  const onTechs = open.filter(
+  const unassigned = rows.tickets.filter(isUnassigned).length;
+  const onTechs = rows.tickets.filter(
     (ticket) => ticket.assignee && techIds.has(ticket.assignee),
   ).length;
   const perTech = technicians.length
@@ -190,10 +186,11 @@ export function ticketLoad(
   rows: Pick<WorkloadRows, "members" | "tickets" | "now">,
 ): TopListItem[] {
   const now = rows.now.getTime();
-  const open = rows.tickets.filter(isOpen);
   return rows.members
     .map((member) => {
-      const held = open.filter((ticket) => ticket.assignee === member._id);
+      const held = rows.tickets.filter(
+        (ticket) => ticket.assignee === member._id,
+      );
       const urgent = held.filter((t) => t.priority === "urgent").length;
       const late = held.filter(
         (t) => new Date(t.slaDueAt).getTime() < now,
@@ -275,9 +272,8 @@ export function ticketCoverageMeter(
   rows: Pick<WorkloadRows, "members" | "tickets">,
 ): MeterProps {
   const roles = new Map(rows.members.map((m) => [m._id, m.role]));
-  const open = rows.tickets.filter(isOpen);
   const tally = { technician: 0, other: 0, nobody: 0 };
-  for (const ticket of open) {
+  for (const ticket of rows.tickets) {
     if (isUnassigned(ticket)) tally.nobody += 1;
     else if (roles.get(ticket.assignee ?? "") === "technician")
       tally.technician += 1;
@@ -292,7 +288,7 @@ export function ticketCoverageMeter(
     return { value, tone, label };
   };
   return {
-    max: open.length,
+    max: rows.tickets.length,
     segments: [
       segment(
         tally.technician,
@@ -308,7 +304,7 @@ export function ticketCoverageMeter(
     ],
     valueLabel: {
       key: "$helio.team.capacity.tickets_value",
-      params: { count: count(open.length) },
+      params: { count: count(rows.tickets.length) },
     },
   };
 }

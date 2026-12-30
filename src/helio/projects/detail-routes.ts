@@ -44,6 +44,7 @@ import { assertClosable, closingRefused } from "./project-rules";
 import { PROJECTS_LOCATION, TASKS_LOCATION } from "./topics";
 import { isBilled } from "../finance/kpis";
 import { helioNow } from "../shared/clock";
+import { moveStatus } from "../shared/move-status";
 import { WorkspaceId } from "../shared/workspace";
 
 /**
@@ -63,18 +64,8 @@ async function closeProject(
   project: Project,
   patch: Partial<Project>,
 ): Promise<void> {
-  const outcome = await GetModel(ProjectModel, tenantId)
-    .table.atomicMutation(project._id, {
-      type: "update",
-      revisionField: "status",
-      expectedRevision: project.status,
-      nextRevision: "done",
-      patch,
-    })
-    .run();
-  if (outcome === "unknown")
-    throw new Error(`Project ${project._id}: write outcome unknown`);
-  if (outcome !== "applied") throw closingRefused();
+  if (!(await moveStatus(ProjectModel, tenantId, project, "done", patch)))
+    throw closingRefused();
 }
 
 /**

@@ -6,9 +6,8 @@ import type {
   ProjectStatus,
   ProjectTask,
   ProjectTaskStatus,
-  ProjectType,
 } from "./database";
-import { linesSubtotal } from "../sales/lines";
+import { type InstallationType, linesSubtotal } from "../sales/lines";
 import { previousWorkday } from "./calendar";
 import { type ProjectPlan, projectPlans } from "./plan";
 import { POSITION_STEP } from "./task-guards";
@@ -26,7 +25,7 @@ export type ProjectTaskSeed = Pick<ProjectTask, keyof ProjectTask>;
 const OFFICE = teamIdsByRole("office");
 
 /** The French name of each type of project, which starts its name. */
-const TYPE_NAMES: Record<ProjectType, string> = {
+const TYPE_NAMES: Record<InstallationType, string> = {
   residential_pv: "Installation photovoltaïque",
   commercial_pv: "Centrale photovoltaïque",
   battery: "Batterie domestique",
@@ -105,7 +104,7 @@ const COMMON_BEFORE: TaskTemplate[] = [
 ];
 
 /** The steps of each type of project, in order. */
-const TASKS: Record<ProjectType, TaskTemplate[]> = {
+const TASKS: Record<InstallationType, TaskTemplate[]> = {
   residential_pv: [
     ...COMMON_BEFORE,
     {

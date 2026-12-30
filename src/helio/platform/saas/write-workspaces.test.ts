@@ -11,7 +11,6 @@ import {
   type Tenant,
   TenantModel,
 } from "@antelopejs/interface-dms/db";
-import * as billing from "@antelopejs/interface-dms-saas/billing";
 import {
   TenantBillingInfoModel,
   type TenantSubscription,
@@ -32,31 +31,61 @@ void describe("a workspace whose writing was interrupted", () => {
     const tenants: Tenant[] = [];
     const subscriptions: TenantSubscription[] = [];
     storeRows(TenantModel, tenants);
-    storeTable(GetModel(TenantModel).table, tenants);
+    const tenantTable = GetModel(TenantModel).table;
+    storeTable(tenantTable, tenants);
     storeRows(TenantSubscriptionModel, subscriptions);
     storeTable(GetModel(TenantSubscriptionModel, id).table, subscriptions);
     storeTable(GetModel(RoleModel, id).table, []);
     storeTable(GetModel(TenantBillingInfoModel, id).table, []);
     mock.method(Schema, "get", () => undefined);
-    const recompute = mock.method(
-      billing,
-      "RecomputeTenantBillingState",
-      async () => undefined,
-    );
-    recompute.mock.mockImplementationOnce(async () => {
-      throw new Error("server stopped");
-    });
+    let failInsert = true;
+    mock.method(tenantTable, "insert", (row: Tenant) => ({
+      run: async () => {
+        if (failInsert) {
+          failInsert = false;
+          throw new Error("server stopped");
+        }
+        tenants.push(row);
+        return [row._id];
+      },
+    }));
 
     const firstDay = new Date(2026, 5, 1);
     await assert.rejects(writeWorkspace(workspace, [], firstDay));
     const [subscription] = subscriptions;
     assert.ok(subscription);
-    assert.strictEqual(subscription.status, "active");
+    assert.strictEqual(subscription.status, "cancelled");
+    assert.strictEqual(tenants.length, 0);
     await writeWorkspace(workspace, [], new Date(2026, 5, 20));
 
     assert.strictEqual(subscription.status, "cancelled");
     assert.strictEqual(tenants.length, 1);
     assert.deepStrictEqual(tenants[0]?.createdAt, subscription.createdAt);
     assert.strictEqual(await writeWorkspace(workspace, [], firstDay), false);
+  });
+
+  void it("writes valid subscription rows for every seeded workspace", async () => {
+    void RegisterSchema(CORE_SCHEMA_NAME);
+    mock.method(Schema, "get", () => undefined);
+    const now = new Date("2026-06-15T10:00:00Z");
+
+    for (const workspace of WORKSPACES) {
+      const tenants: Tenant[] = [];
+      const subscriptions: TenantSubscription[] = [];
+      storeRows(TenantModel, tenants);
+      storeTable(GetModel(TenantModel).table, tenants);
+      storeRows(TenantSubscriptionModel, subscriptions);
+      storeTable(
+        GetModel(TenantSubscriptionModel, workspace.id).table,
+        subscriptions,
+      );
+      storeTable(GetModel(RoleModel, workspace.id).table, []);
+      storeTable(GetModel(TenantBillingInfoModel, workspace.id).table, []);
+
+      assert.strictEqual(await writeWorkspace(workspace, [], now), true);
+      assert.strictEqual(subscriptions.length, 1);
+      assert.strictEqual(subscriptions[0]?._id, workspace.id);
+      assert.strictEqual(subscriptions[0]?.status, workspace.status);
+    }
   });
 });

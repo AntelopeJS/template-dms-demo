@@ -29,6 +29,7 @@ export class HelioSettings extends Table {
   @Field("string") declare enterpriseNumber: string;
   @Field("string") declare vatNumber: string;
   @Field("any") declare address: DefaultDataTypes.Address;
+  /** Null once cleared on the page, like the website and the BIC. */
   @Field("string") declare phone: string | null;
   @Field("string") declare email: string;
   @Field("string") declare website: string | null;

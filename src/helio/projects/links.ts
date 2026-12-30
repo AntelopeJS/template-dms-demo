@@ -1,12 +1,14 @@
+import { HELIO_PAGES } from "../dashboard/links";
+
 /**
  * The projects list (planning, grid and board). The URLs of this file are kept
  * apart from the page classes so the routes and the pages can both read them
  * without importing each other.
  */
-export const PROJECTS_PAGE_URL = "/helio/operations/projects";
+export const PROJECTS_PAGE_URL = HELIO_PAGES.projects;
 
 /** The detail page of one project, its `_id` in the path. */
-export const PROJECT_PAGE_URL = "/helio/operations/project";
+export const PROJECT_PAGE_URL = HELIO_PAGES.project;
 
 /** A link to one project's detail page, for a row action or a feed entry. */
 export function projectPageUrl(projectId: string): string {
@@ -21,23 +23,19 @@ export function projectDetailRoute(route: string): string {
   return `${PROJECT_DETAIL_API}/{{params.id}}/${route}`;
 }
 
-/**
- * The other Helio pages a project links to. They open the record through
- * `?record=<id>`, the deep link the dashboard's activity links use too.
- */
-export const HELIO_RECORD_LINKS = {
-  customer: "/helio/sales/customers?record=",
-  quote: "/helio/sales/quotes?record=",
-  invoice: "/helio/invoices?record=",
-  member: "/helio/operations/team?record=",
+const RECORD_PAGES = {
+  customer: HELIO_PAGES.customers,
+  quote: HELIO_PAGES.quotes,
+  invoice: HELIO_PAGES.invoices,
+  member: HELIO_PAGES.team,
 } as const;
 
-/** A link opening a record of another Helio page. */
+/** A link opening a record of another Helio page (`?record=<id>`). */
 export function recordLink(
-  kind: keyof typeof HELIO_RECORD_LINKS,
+  kind: keyof typeof RECORD_PAGES,
   id: string,
 ): string {
-  return `${HELIO_RECORD_LINKS[kind]}${encodeURIComponent(id)}`;
+  return `${RECORD_PAGES[kind]}?record=${encodeURIComponent(id)}`;
 }
 
 /** Driving directions to a site address, in Google Maps. */

@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { ActionType } from "@antelopejs/interface-dms-automation";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { UserModel } from "@antelopejs/interface-dms/auth/db";
-import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import { CustomerModel } from "../../crm/database";
 import { type Site, SiteModel } from "../../monitoring/database";
 import {
@@ -13,13 +12,10 @@ import {
 } from "../../service/database";
 import type { TicketSeed } from "../../service/fixtures";
 import { defaultHolderFor } from "../../service/assignees";
+import { announceTickets } from "../../service/events";
 import { notifyUrgentTicket } from "../../service/notifications";
 import { insertNumbered } from "../../service/numbering";
-import {
-  isClosedTicketStatus,
-  SERVICE_TOPIC,
-  ticketDeskLink,
-} from "../../service/options";
+import { isClosedTicketStatus, ticketDeskLink } from "../../service/options";
 import { readServiceLevels, slaDueAt } from "../../service/sla";
 import { currentSettings } from "../../settings/current";
 import { TeamMemberModel } from "../../team/database";
@@ -208,10 +204,7 @@ const createTicket: ActionType<AlertInput, CreatedTicketOutput> = {
         summary: `${existing.number} · ${site.name} (already open)`,
       };
     }
-    await PublishMessage(SERVICE_TOPIC, "tickets.created", {
-      payload: { ids: [ticket._id] },
-      tenantId: DEFAULT_TENANT_ID,
-    });
+    await announceTickets(DEFAULT_TENANT_ID, "tickets.created", [ticket._id]);
     if (priority === "urgent")
       await notifyUrgentTicket(DEFAULT_TENANT_ID, ticket);
     fireTicketOpened(DEFAULT_TENANT_ID, ticket);
@@ -310,10 +303,7 @@ const assignOnCall: ActionType<{ ticketId?: string }, AssignmentOutput> = {
         assignee,
         status: ticket.status === "new" ? "open" : ticket.status,
       });
-      await PublishMessage(SERVICE_TOPIC, "tickets.updated", {
-        payload: { ids: [ticket._id] },
-        tenantId: DEFAULT_TENANT_ID,
-      });
+      await announceTickets(DEFAULT_TENANT_ID, "tickets.updated", [ticket._id]);
     }
     const [customer, name, settings] = await Promise.all([
       GetModel(CustomerModel, DEFAULT_TENANT_ID).get(ticket.customer),

@@ -1,8 +1,7 @@
 import { addLocalTime } from "../shared/office-time";
 import { lastDays, parseInstant, type TimeRange } from "../shared/period";
-import { DAY_MS } from "../shared/seed";
+import { DAY_MS, HOUR_MS } from "../shared/seed";
 
-const HOUR_MS = 60 * 60 * 1000;
 const QUARTER_MS = 15 * 60 * 1000;
 /**
  * The longest period the page covers, two years: the last ones of a longer

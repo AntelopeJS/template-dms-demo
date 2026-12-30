@@ -18,18 +18,16 @@ import {
 } from "@antelopejs/interface-data-api/metadata";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { Searchable } from "@antelopejs/interface-dms/base/searchable";
-import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import {
   Select,
   TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
-import { HelioSettingsModel } from "../settings/database";
-import { settingsId } from "../settings/types";
+import { currentSettings } from "../settings/current";
 import { isObject } from "../shared/json";
 import type { TeamRole } from "../shared/roster";
 import { TeamMember, TeamMemberModel } from "../team/database";
 import { TicketModel } from "./database";
-import { SERVICE_TOPIC } from "./options";
+import { announceTickets } from "./events";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import { WorkspaceModel } from "../shared/workspace";
 
@@ -81,18 +79,15 @@ export async function defaultHolderFor(
   priority: string | undefined,
 ): Promise<string | undefined> {
   if (priority === "urgent" && tenantId === DEFAULT_TENANT_ID) return undefined;
-  const settings = await GetModel(HelioSettingsModel, tenantId).get(
-    settingsId(tenantId),
-  );
-  const id = settings?.defaultTechnician ?? undefined;
+  const settings = await currentSettings(tenantId);
+  const id = settings.defaultTechnician ?? undefined;
   return (await isTicketHolder(tenantId, id)) ? id : undefined;
 }
 
 /**
  * Hands the open tickets of members leaving the team back to nobody: they
  * show in the desk's "Unassigned" view and every unassigned count, ready
- * for a new holder. Resolved and closed tickets keep who held them. The
- * holder is cleared with `null`, as `undefined` would leave it in place.
+ * for a new holder. Resolved and closed tickets keep who held them.
  */
 export async function releaseOpenTickets(
   tenantId: string,
@@ -104,14 +99,14 @@ export async function releaseOpenTickets(
     (ticket) =>
       !ticket.resolvedAt && ticket.assignee && leaving.has(ticket.assignee),
   );
-  const nobody = Object.fromEntries([["assignee", null]]);
-  await Promise.all(held.map(({ _id }) => model.update(_id, nobody)));
-  if (held.length > 0) {
-    await PublishMessage(SERVICE_TOPIC, "tickets.updated", {
-      payload: { ids: held.map(({ _id }) => _id) },
-      tenantId,
-    });
-  }
+  await Promise.all(
+    held.map(({ _id }) => model.update(_id, { assignee: undefined })),
+  );
+  await announceTickets(
+    tenantId,
+    "tickets.updated",
+    held.map(({ _id }) => _id),
+  );
 }
 
 /** The part of a select route's answer that `holdersOnly` reads and rewrites. */

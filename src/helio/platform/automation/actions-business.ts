@@ -20,7 +20,7 @@ import {
   ProjectTaskModel,
 } from "../../projects/database";
 import { QuoteModel } from "../../sales/database";
-import { QUOTES_PAGE_URL } from "../../sales/links";
+import { HELIO_PAGES } from "../../dashboard/links";
 import { currentSettings, reminderSteps } from "../../settings/current";
 import type { ReminderStep } from "../../settings/types";
 import { DAY_MS } from "../../shared/seed";
@@ -327,7 +327,7 @@ const planKickoff: ActionType<{ quoteId?: string }, KickoffOutput> = {
         link: `${PROJECT_PAGE_URL}/${project._id}`,
       };
     }
-    const link = `${QUOTES_PAGE_URL}?record=${quote._id}`;
+    const link = `${HELIO_PAGES.quotes}?record=${quote._id}`;
     if (!quote.deal) {
       ctx.log("warn", `${quote.number} has no project nor deal to carry it`);
       return { target: "none", summary: who, link };
@@ -349,7 +349,7 @@ async function projectsToConfirm(
 ): Promise<Project[]> {
   const [scheduled, noticed] = await Promise.all([
     GetModel(ProjectModel, tenantId).getBy("status", "scheduled"),
-    noticedRecords(tenantId, "installation"),
+    noticedRecords(tenantId),
   ]);
   const now = helioNow();
   return scheduled.filter(
@@ -404,7 +404,6 @@ const confirmInstallations: ActionType<
       if (result && SENT_STATUSES.has(result.status)) {
         await recordNotice(
           DEFAULT_TENANT_ID,
-          "installation",
           project._id,
           new Date(helioNow()),
         );

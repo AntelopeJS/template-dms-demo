@@ -92,13 +92,12 @@ export function readPeriod(query: PeriodQuery): Period {
   };
 }
 
-export function toTime(value: Date | string | undefined | null): number {
-  if (!value) return Number.NaN;
-  return value instanceof Date ? value.getTime() : Date.parse(value);
+export function toTime(value: Date | undefined | null): number {
+  return value ? value.getTime() : Number.NaN;
 }
 
 export function within(
-  value: Date | string | undefined | null,
+  value: Date | undefined | null,
   range: TimeRange,
 ): boolean {
   const time = toTime(value);
@@ -202,7 +201,7 @@ export function bucketLabel(bucket: TimeRange): string {
 export function sumByRange<T>(
   rows: readonly T[],
   ranges: readonly TimeRange[],
-  dateOf: (row: T) => Date | string | undefined | null,
+  dateOf: (row: T) => Date | undefined | null,
   amount: (row: T) => number,
 ): number[] {
   return ranges.map((range) =>

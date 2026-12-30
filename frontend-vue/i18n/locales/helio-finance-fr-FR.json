@@ -140,7 +140,6 @@
       },
       "kpis": {
         "label": "Créances en un coup d'œil",
-        "amount": "{amount}",
         "outstanding": {
           "label": "Encours clients",
           "detail": "Aucune facture en attente de paiement | {count} facture en attente de paiement | {count} factures en attente de paiement"

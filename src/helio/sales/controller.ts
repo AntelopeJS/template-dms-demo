@@ -33,7 +33,7 @@ import {
   ReadonlyBehaviorType,
 } from "@antelopejs/interface-dms/base/types";
 import { resolveRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
-import { onSaleProductController } from "../catalog/controller";
+import { onSaleProductController } from "../catalog/on-sale-controller";
 import {
   ACTIVE_CUSTOMERS,
   customerController,
@@ -56,12 +56,8 @@ import {
 } from "./options";
 import { lineText, otherLinesText } from "./summary";
 import { helioNow } from "../shared/clock";
+import { composedDay as day } from "../shared/composed-day";
 import { WorkspaceId, WorkspaceModel } from "../shared/workspace";
-
-export { QUOTE_STATUSES } from "./options";
-
-const day = (date: Date) =>
-  ({ type: "date", value: date.toISOString(), format: "day" }) as const;
 
 /**
  * For the fields the system writes (number, status, dates of the life cycle):

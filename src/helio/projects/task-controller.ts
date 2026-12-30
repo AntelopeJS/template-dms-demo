@@ -144,7 +144,6 @@ class projectTaskDataAPI extends DataController(
     filterable: true,
     defaultValue: "todo",
     display: new DefaultDisplays.StatusPillDisplay({
-      tones: { todo: "neutral", doing: "primary", done: "success" },
       liveValues: ["doing"],
     }),
     size: 130,

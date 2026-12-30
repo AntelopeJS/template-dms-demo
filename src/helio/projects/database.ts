@@ -8,15 +8,10 @@ import {
 } from "@antelopejs/interface-database-decorators";
 import type { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types";
 import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
+import type { InstallationType } from "../sales/lines";
 
 const PROJECTS_TABLE = "helio_projects";
 const TASKS_TABLE = "helio_project_tasks";
-
-export type ProjectType =
-  | "residential_pv"
-  | "commercial_pv"
-  | "battery"
-  | "ev_charger";
 
 export type ProjectStatus =
   | "planned"
@@ -36,7 +31,7 @@ export class Project extends Table {
   @Field("string") declare name: string;
   @Index() @Field("string") declare customer: string;
   @Index() @Field("string") declare quote?: string;
-  @Index() @Field("string") declare type: ProjectType;
+  @Index() @Field("string") declare type: InstallationType;
   @Index() @Field("string") declare status: ProjectStatus;
   @Index() @Field("date") declare plannedStart: Date;
   @Field("date") declare plannedEnd: Date;

@@ -16,7 +16,7 @@ import {
   startBackend,
   type Api,
 } from "./project.mts";
-import { provisioned } from "./provisioning.mts";
+import { startProvisioned } from "./provisioning.mts";
 import type { Workspace } from "./walk-rows.mts";
 
 /** How many rows each of the two servers creates at once. */
@@ -152,13 +152,7 @@ const twoServers: Journey = {
     "two servers over one database number the invoices, the quotes and the tickets of a workspace as one: those created at once on both have distinct numbers",
   async run(context) {
     const project = await scaffolded(context);
-    const env = { HELIO_SIMULATORS: "off" };
-    const first = await startBackend(context, project, { env });
-    await provisioned(
-      context,
-      first.app,
-      "psql reads the default tenant's provisioning",
-    );
+    const first = await startProvisioned(context, project);
     const copy = `${project}-second`;
     const copied = await context.command("copy the project", "cp", [
       "-a",
@@ -167,7 +161,9 @@ const twoServers: Journey = {
       copy,
     ]);
     context.expect(copied.step, [exitIs(copied, 0)], { critical: true });
-    const second = await startBackend(context, copy, { env });
+    const second = await startBackend(context, copy, {
+      env: { HELIO_SIMULATORS: "off" },
+    });
     await createOwner(context, first);
     const member = await signUp(context, first, "servers");
     await execute(

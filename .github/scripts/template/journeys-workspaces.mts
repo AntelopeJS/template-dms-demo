@@ -9,7 +9,7 @@ import {
   type JourneyContext,
 } from "./harness.mts";
 import { isNumber, items, keys, pick, text, type Json } from "./json.mts";
-import { firstReminders, provisioned } from "./provisioning.mts";
+import { firstReminders, startProvisioned } from "./provisioning.mts";
 import {
   call,
   createOwner,
@@ -19,7 +19,6 @@ import {
   PASSWORD,
   query,
   scaffolded,
-  startBackend,
   type Api,
   type Reply,
 } from "./project.mts";
@@ -534,14 +533,9 @@ const isolation: Journey = {
       home,
       `import "./route-list";\n${readFileSync(home, "utf8")}`,
     );
-    const backend = await startBackend(context, project, {
-      env: { HELIO_SIMULATORS: "off", HELIO_NOW: NOW },
+    const backend = await startProvisioned(context, project, {
+      HELIO_NOW: NOW,
     });
-    await provisioned(
-      context,
-      backend.app,
-      "psql reads the default tenant's provisioning",
-    );
     await createOwner(context, backend);
     await firstReminders(context);
     const listed = await call(context, backend, "routes", "/walk/routes/list");

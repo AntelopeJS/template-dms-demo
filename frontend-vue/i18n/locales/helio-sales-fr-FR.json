@@ -70,13 +70,6 @@
           "expiring": "Expirent cette semaine",
           "accepted": "Signés ces 30 derniers jours"
         },
-        "quickFilters": {
-          "customer": "Client"
-        },
-        "chips": {
-          "customer": "Client",
-          "deal": "Opportunité"
-        },
         "expand": {
           "label": "Lignes et montants",
           "line": "{qty} × {label} · {amount}",

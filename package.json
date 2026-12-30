@@ -66,12 +66,7 @@
   },
   "packageManager": "pnpm@10.34.10",
   "antelopeJs": {
-    "baseUrl": "dist",
-    "paths": {
-      "@/*": [
-        "*"
-      ]
-    }
+    "baseUrl": "dist"
   },
   "dmsFrontend": "dist/frontend-module.js"
 }

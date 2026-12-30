@@ -1,4 +1,4 @@
-import type { CompanySettings, InvoicingSettings } from "./types";
+import type { HelioSettingsValues } from "./types";
 
 /**
  * The issuer block of a document, as printed (quotes, invoices, e-mails). It is
@@ -29,7 +29,7 @@ export interface CompanyIdentity {
 }
 
 type IdentitySource = Pick<
-  CompanySettings,
+  HelioSettingsValues,
   | "companyName"
   | "vatNumber"
   | "address"
@@ -38,8 +38,9 @@ type IdentitySource = Pick<
   | "website"
   | "brandColor"
   | "tagline"
-> &
-  Pick<InvoicingSettings, "iban" | "bic">;
+  | "iban"
+  | "bic"
+>;
 
 /** Formats a VAT number the way Belgian documents write it: BE0742318065 → BE 0742.318.065. */
 export function formatVat(vat: string): string {

@@ -64,8 +64,7 @@
         "description": "After-sales tickets as they arrive: triage, assign and resolve them, opening each one in a drawer."
       },
       "live": {
-        "missed": "{count} new ticket | {count} new tickets",
-        "newTickets": "{count} new ticket | {count} new tickets"
+        "missed": "{count} new ticket | {count} new tickets"
       },
       "stats": {
         "label": "Service desk at a glance",

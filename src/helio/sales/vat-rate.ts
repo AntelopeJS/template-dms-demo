@@ -1,7 +1,7 @@
 import { HTTPResult } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { CustomerModel } from "../crm/database";
-import type { InvoicingSettings } from "../settings/types";
+import type { HelioSettingsValues } from "../settings/types";
 import { isNumber, isText } from "../shared/json";
 import { VAT_BUSINESS } from "./lines";
 
@@ -34,7 +34,7 @@ export async function assertVatRate(
 export async function defaultVatRate(
   tenantId: string,
   customerId: string | undefined,
-  settings: Pick<InvoicingSettings, "defaultVatRate">,
+  settings: Pick<HelioSettingsValues, "defaultVatRate">,
 ): Promise<number> {
   const rate = settings.defaultVatRate;
   if (!isText(customerId) || rate >= VAT_BUSINESS) return rate;

@@ -45,7 +45,7 @@ const PROJECT_VIEWS: TableViewView[] = [
         value: "{{now-14d}}",
       },
     ],
-    sort: [{ field: "plannedStart", desc: false }],
+    sort: [{ field: "plannedStart" }],
   },
   {
     id: "this-week",
@@ -61,7 +61,7 @@ const PROJECT_VIEWS: TableViewView[] = [
         value: "{{now}},{{now+7d}}",
       },
     ],
-    sort: [{ field: "plannedStart", desc: false }],
+    sort: [{ field: "plannedStart" }],
   },
   {
     id: "on-site",
@@ -71,7 +71,7 @@ const PROJECT_VIEWS: TableViewView[] = [
     count: true,
     display: "table",
     filters: [{ accessorKey: "status", mode: "is", value: "in_progress" }],
-    sort: [{ field: "plannedEnd", desc: false }],
+    sort: [{ field: "plannedEnd" }],
   },
   {
     id: "late",
@@ -84,7 +84,7 @@ const PROJECT_VIEWS: TableViewView[] = [
       NOT_DONE,
       { accessorKey: "plannedEnd", mode: "less_than", value: "{{now}}" },
     ],
-    sort: [{ field: "plannedEnd", desc: false }],
+    sort: [{ field: "plannedEnd" }],
   },
   {
     id: "on-hold",
@@ -142,7 +142,6 @@ export class PageHelioProjects extends PageController(
     rowClick: "single",
     pageSize: 25,
     displays: [{ id: "grouped" }, { id: "table" }, { id: "kanban" }],
-    defaultDisplay: "grouped",
     grouped: {
       groupByField: "plannedStart",
       by: "week",
@@ -151,7 +150,7 @@ export class PageHelioProjects extends PageController(
     },
     kanban: { groupByField: "status" },
     card: { fields: ["customer", "plannedStart", "leadTechnician"] },
-    defaultSort: { field: "plannedStart", desc: false },
+    defaultSort: { field: "plannedStart" },
     views: { items: PROJECT_VIEWS, defaultView: "planning", userViews: true },
     queryParamFilters: {
       customer: {
@@ -209,12 +208,9 @@ export class PageHelioProjects extends PageController(
       },
     },
     rowActions: {
-      add: { isEnabled: true, label: "$helio.projects.table.add" },
-      edit: true,
-      duplicate: true,
+      add: { label: "$helio.projects.table.add" },
       hasSelection: true,
       delete: {
-        isEnabled: true,
         rule: { field: "status", in: ["planned", "scheduled", "on_hold"] },
         confirm: {
           title: "$helio.projects.table.deleteConfirm.title",

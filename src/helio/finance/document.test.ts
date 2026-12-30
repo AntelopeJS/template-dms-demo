@@ -186,7 +186,7 @@ void describe("the days of an invoice, on a server in any time zone", () => {
     });
     assert.match(print({ invoice: issued }), /1 January 2027/);
     assert.strictEqual(
-      nextNumber("F-{YYYY}-{MM}-{SEQ:2}", NEW_YEAR, [], ""),
+      nextNumber("F-{YYYY}-{MM}-{SEQ:2}", NEW_YEAR, []),
       "F-2027-01-01",
     );
     assert.strictEqual(

@@ -33,9 +33,8 @@ import { ProductCategory, ProductCategoryModel } from "./database";
 import { WorkspaceId, WorkspaceModel } from "../shared/workspace";
 
 /**
- * A request without a language (a call made on the server) reads and
- * searches the English names: searching a localized field in no language
- * failed with a 500 ($getField of a null field).
+ * A write without a language header (an API client that sends none) stores
+ * the localized name under English instead of failing with a 400.
  */
 function contentLanguageOf(header: string | undefined): string {
   return header || "en";
@@ -56,12 +55,8 @@ class productFamilyDataAPI extends DataController(
   declare model: ProductCategoryModel;
 
   @Parameter("x-content-language", "header")
-  declare contentLanguage: string | undefined;
-
   @ModifierKey(LocalizationModifier)
-  get language(): string {
-    return contentLanguageOf(this.contentLanguage);
-  }
+  declare language: string;
 
   @Select()
   @Access(AccessMode.ReadOnly)

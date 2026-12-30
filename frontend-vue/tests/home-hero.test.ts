@@ -98,4 +98,34 @@ describe("HomeHero", () => {
 
     expect(section.querySelectorAll("[data-stub=UIcon]")).toHaveLength(3);
   });
+
+  it("opens protocol-relative and mailto links in a new tab while keeping anchors in place", async () => {
+    app = createApp({
+      setup: () => () =>
+        h(HomeHero, {
+          title: "Links",
+          actions: [
+            { label: "Anchor", to: "#start" },
+            { label: "CDN", to: "//cdn.example.com/guide" },
+            { label: "Mail", to: "mailto:hello@helio.example" },
+          ],
+        }),
+    });
+    app.component("UIcon", (_, { attrs }) => h("i", attrs));
+    app.component("UButton", (_, { attrs }) =>
+      h("a", { ...attrs, "data-stub": "UButton" }),
+    );
+    app.mount(host);
+    await new Promise((resolve) => setTimeout(resolve));
+
+    const [anchor, cdn, mail] = host.querySelectorAll("[data-stub=UButton]");
+    expect(anchor?.getAttribute("target")).toBe(null);
+    expect(anchor?.getAttribute("variant")).toBe("solid");
+    expect(cdn?.getAttribute("target")).toBe("_blank");
+    expect(cdn?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(cdn?.getAttribute("variant")).toBe("outline");
+    expect(mail?.getAttribute("target")).toBe("_blank");
+    expect(mail?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(mail?.getAttribute("variant")).toBe("outline");
+  });
 });

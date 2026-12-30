@@ -169,9 +169,7 @@ export function tasksPanel() {
     forms: { new: hideTaskFormFields, edit: hideTaskFormFields },
     guards: { new: newProjectTaskGuard },
     rowActions: {
-      add: { isEnabled: true, label: "$helio.projects.detail.tasks.add" },
-      edit: true,
-      delete: true,
+      add: { label: "$helio.projects.detail.tasks.add" },
       hasSelection: true,
     },
   });
@@ -209,7 +207,7 @@ export function invoicesPanel() {
     labelKey: "number",
     routeParamFilters: { id: { field: "project" } },
     columns: { hidden: ["project", "customer"] },
-    defaultSort: { field: "issuedAt", desc: false },
+    defaultSort: { field: "issuedAt" },
     footer: {
       countLabel: "$helio.projects.detail.invoices.count",
       summary: [
@@ -247,9 +245,6 @@ export function invoicesPanel() {
       edit: false,
       duplicate: false,
       delete: false,
-      archive: false,
-      restore: false,
-      details: true,
     },
   });
 }

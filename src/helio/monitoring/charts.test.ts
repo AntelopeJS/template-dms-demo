@@ -1,7 +1,16 @@
 import assert from "node:assert";
-import { describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
+import { GetMetadata } from "@antelopejs/interface-core";
+import { TableViewMeta } from "@antelopejs/interface-dms/base/table-view";
+import { CustomerModel } from "../crm/database";
+import { testRequest } from "../shared/new-guard.test-helper";
+import { storeRows } from "../shared/stored-rows.test-helper";
 import { productionCard, topProducers } from "./charts";
-import type { FleetSite } from "./fleet";
+import { siteController } from "./controller";
+import { Site, SiteModel } from "./database";
+import { type FleetSite, lastSeenAt } from "./fleet";
+import { PageHelioMonitoring } from "./page";
+import { chartBucket, sparklineBucket } from "./period";
 import { energyKwh } from "./solar";
 
 const site: FleetSite = {
@@ -67,5 +76,77 @@ void describe("a winter morning compared with the day before", () => {
       const [top] = topProducers([site], period, period.to).items;
       assert.strictEqual(top?.delta, card.delta ?? null, `until ${until}`);
     }
+  });
+});
+
+void describe("monitoring controller, buckets, lastSeen and heldAt", () => {
+  afterEach(() => mock.restoreAll());
+
+  void it("mounts no TableView on siteController and preserves its columns", () => {
+    const meta = GetMetadata(siteController, TableViewMeta);
+    assert.strictEqual(meta.componentBuilders.length, 0);
+    for (const col of [
+      "name",
+      "city",
+      "customer",
+      "project",
+      "inverterStatus",
+      "capacityKwp",
+      "todayKwh",
+      "lastSeenAt",
+      "commissionedAt",
+    ]) {
+      assert.ok(col in meta.columns, col);
+    }
+  });
+
+  void it("computes chart buckets, sparkline buckets and lastSeenAt for site states", () => {
+    const t0 = Date.parse("2026-06-15T12:00:00Z");
+    assert.strictEqual(chartBucket({ from: t0, to: t0 + 86_400_000 }), 900_000);
+    assert.strictEqual(
+      chartBucket({ from: t0, to: t0 + 4 * 86_400_000 }),
+      3_600_000,
+    );
+    assert.strictEqual(
+      sparklineBucket({ from: t0, to: t0 + 86_400_000 }),
+      3_600_000,
+    );
+    const degraded: FleetSite = { ...site, status: "degraded" };
+    const offline: FleetSite = {
+      ...site,
+      status: "offline",
+      storedLastSeen: 42,
+    };
+    assert.strictEqual(lastSeenAt(offline, t0), 42);
+    assert.ok(lastSeenAt(degraded, t0) <= t0);
+    assert.ok(lastSeenAt(site, t0) <= t0);
+  });
+
+  void it("respects liveHeldAt query parameter and falls back to helioNow", async () => {
+    storeRows(SiteModel, [
+      Object.assign(new Site(), {
+        _id: "site-01",
+        name: "Toiture",
+        city: "Liège",
+        customer: "c1",
+        inverterStatus: "online",
+        capacityKwp: 10,
+        commissionedAt: new Date("2025-01-01T00:00:00Z"),
+      }),
+    ]);
+    storeRows(CustomerModel, []);
+    const page = Object.assign(new PageHelioMonitoring(), {
+      tenantId: "default",
+    });
+    const held = await page.sites({
+      ...testRequest,
+      url: new URL("http://localhost/sites?liveHeldAt=2026-06-15T12:00:00Z"),
+    });
+    const invalid = await page.sites({
+      ...testRequest,
+      url: new URL("http://localhost/sites?liveHeldAt=not-a-date"),
+    });
+    assert.strictEqual(held.total, 1);
+    assert.strictEqual(invalid.total, 1);
   });
 });

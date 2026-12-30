@@ -4,7 +4,13 @@ import { nextWorkday, previousWorkday } from "../projects/calendar";
 import { type ProjectPlan, projectPlans } from "../projects/plan";
 import { quoteTotals, VAT_BUSINESS, VAT_RESIDENTIAL } from "../sales/lines";
 import { COUNTS, invoiceId, PRODUCT_ROSTER } from "../shared/roster";
-import { createRng, DAY_MS, perSeed, type Rng } from "../shared/seed";
+import {
+  createRng,
+  DAY_MS,
+  numberByYear,
+  perSeed,
+  type Rng,
+} from "../shared/seed";
 import type { Invoice, PaymentMethod } from "./database";
 import { isPastDue } from "./due";
 import { helioNow } from "../shared/clock";
@@ -247,15 +253,7 @@ function finish(seeds: InvoiceSeed[]): void {
       seed.paidAt = undefined;
       seed.amountDue = 0;
     });
-  const counters = new Map<number, number>();
-  for (const seed of [...seeds].sort(
-    (a, b) => a.issuedAt.getTime() - b.issuedAt.getTime(),
-  )) {
-    const year = seed.issuedAt.getFullYear();
-    const next = (counters.get(year) ?? 0) + 1;
-    counters.set(year, next);
-    seed.number = `F-${year}-${String(next).padStart(4, "0")}`;
-  }
+  numberByYear(seeds, "F");
 }
 
 /**

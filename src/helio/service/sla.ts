@@ -1,6 +1,5 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
-import { HelioSettingsModel } from "../settings/database";
-import { type DateRange, settingsId } from "../settings/types";
+import { currentSettings } from "../settings/current";
+import type { DateRange } from "../settings/types";
 import { isNumber } from "../shared/json";
 import {
   addLocalTime,
@@ -66,10 +65,7 @@ export function slaDueAt(
 export async function readServiceLevels(
   tenantId: string,
 ): Promise<ServiceLevels> {
-  const settings = await GetModel(HelioSettingsModel, tenantId).get(
-    settingsId(tenantId),
-  );
-  if (!settings) return BUILT_IN_LEVELS;
+  const settings = await currentSettings(tenantId);
   return {
     hours: {
       urgent: valid(settings.slaUrgentHours, SLA_HOURS.urgent),

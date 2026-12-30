@@ -9,8 +9,7 @@ import {
   statusFactor,
 } from "./solar";
 import { rowName } from "../shared/row-id";
-
-const MINUTE_MS = 60 * 1000;
+import { MINUTE_MS } from "../shared/seed";
 
 /**
  * A helio_sites row as the telemetry routes see it: a model profile with the

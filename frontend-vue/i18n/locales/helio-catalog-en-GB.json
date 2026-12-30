@@ -139,7 +139,6 @@
         "services": "Services"
       },
       "stats": {
-        "amount": "{amount}",
         "percent": "{value}",
         "onSale": "On sale",
         "onSaleDetail": "Products: {hardware} · services: {services}",

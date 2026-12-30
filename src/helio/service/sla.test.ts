@@ -1,6 +1,9 @@
 import assert from "node:assert";
-import { describe, it } from "node:test";
-import { type ServiceLevels, slaDueAt } from "./sla";
+import { afterEach, describe, it, mock } from "node:test";
+import { HelioSettings, HelioSettingsModel } from "../settings/database";
+import { buildDefaultSettings } from "../settings/defaults";
+import { storeRows } from "../shared/stored-rows.test-helper";
+import { readServiceLevels, type ServiceLevels, slaDueAt } from "./sla";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -42,4 +45,19 @@ void describe("the deadline of a ticket opened during the winter closure", () =>
         else process.env.TZ = TZ;
       }
     });
+
+  afterEach(() => mock.restoreAll());
+
+  void it("reads service levels and closure from stored workspace settings", async () => {
+    const settings = Object.assign(
+      new HelioSettings(),
+      buildDefaultSettings("default"),
+      { slaUrgentHours: 2, workdayStart: 8 * HOUR_MS },
+    );
+    storeRows(HelioSettingsModel, [settings]);
+    const levels = await readServiceLevels("default");
+    assert.strictEqual(levels.hours.urgent, 2);
+    assert.strictEqual(levels.closure.workdayStart, 8 * HOUR_MS);
+    assert.deepStrictEqual(levels.closure.range, settings.winterClosure);
+  });
 });

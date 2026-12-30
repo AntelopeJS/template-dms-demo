@@ -3,6 +3,7 @@ import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import { tableViewLink } from "@antelopejs/interface-dms/base/table-view";
 import { sweepOverdueInvoices } from "./actions";
 import { InvoiceModel } from "./database";
+import { sumInvoices } from "./kpis";
 import { PageHelioInvoices } from "./page";
 
 /**
@@ -21,10 +22,7 @@ export async function overdueInvoicesBanner(
     await GetModel(InvoiceModel, tenantId).getBy("status", "overdue")
   ).filter((invoice) => !invoice.isArchived);
   if (overdue.length === 0) return null;
-  const amount = overdue.reduce(
-    (total, invoice) => total + invoice.amountDue,
-    0,
-  );
+  const amount = sumInvoices(overdue, (invoice) => invoice.amountDue);
   return {
     tone: "warning",
     icon: "i-ph-warning-circle",

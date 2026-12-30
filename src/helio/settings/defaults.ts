@@ -3,16 +3,7 @@ import { SLA_HOURS } from "../service/options";
 import { localTime } from "../shared/office-time";
 import { rowId } from "../shared/row-id";
 import { daysFromNow } from "../shared/seed";
-import {
-  type CompanySettings,
-  type DateRange,
-  type HelioSettingsValues,
-  type IntegrationSettings,
-  type InvoicingSettings,
-  type NotificationSettings,
-  type OperationsSettings,
-  settingsId,
-} from "./types";
+import { type DateRange, type HelioSettingsValues, settingsId } from "./types";
 import { helioNow, helioSecret } from "../shared/clock";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -40,7 +31,12 @@ const BIC = "GEBABEBB";
  * and the late-payment terms are not repeated: the document writes them from the
  * settings, which may change after the footer was stored.
  */
-function invoiceFooter(company: CompanySettings): string {
+function invoiceFooter(
+  company: Pick<
+    HelioSettingsValues,
+    "companyName" | "enterpriseNumber" | "address"
+  >,
+): string {
   const { address } = company;
   return `<p><strong>${company.companyName}</strong> · ${address.streetName} ${address.houseNumber}, ${address.postalCode} ${address.city} · TVA BE${company.enterpriseNumber}</p>`;
 }
@@ -76,7 +72,7 @@ function nextWinterClosure(): DateRange {
 }
 
 /** The company defaults. The brand colour differs from the module default so the field offers "Use default". */
-function companyDefaults(): CompanySettings {
+function companyDefaults() {
   return {
     companyName: "Helio SRL",
     enterpriseNumber: "0742.318.065",
@@ -103,7 +99,7 @@ function companyDefaults(): CompanySettings {
   };
 }
 
-function invoicingDefaults(): InvoicingSettings {
+function invoicingDefaults() {
   return {
     paymentTermsDays: DEFAULT_PAYMENT_TERMS_DAYS,
     defaultVatRate: 0.21,
@@ -129,7 +125,7 @@ function invoicingDefaults(): InvoicingSettings {
  * computes its SLAs with, and the bridge days (jours de pont) are days the crews
  * take off, spread over the season.
  */
-function operationsDefaults(tenantId: string): OperationsSettings {
+function operationsDefaults(tenantId: string) {
   return {
     workdayStart: 7 * HOUR_MS + 30 * MINUTE_MS,
     workdayEnd: 17 * HOUR_MS,
@@ -146,7 +142,7 @@ function operationsDefaults(tenantId: string): OperationsSettings {
   };
 }
 
-function integrationDefaults(): IntegrationSettings {
+function integrationDefaults() {
   return {
     apiKey: `hk_live_${helioSecret("api-key", API_KEY_BYTES)}`,
     monitoringEndpoint:
@@ -181,7 +177,7 @@ function integrationDefaults(): IntegrationSettings {
   };
 }
 
-function notificationDefaults(): NotificationSettings {
+function notificationDefaults() {
   return {
     alertChannels: ["email", "teams"],
     digestFrequency: "daily",

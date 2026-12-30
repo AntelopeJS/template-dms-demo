@@ -4,6 +4,7 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { HelioSettingsModel } from "../settings/database";
 import { guardDelete, guardNew } from "../shared/new-guard.test-helper";
 import { storeRows } from "../shared/stored-rows.test-helper";
+import { TeamMemberModel } from "../team/database";
 import { ticketController } from "./controller";
 import { RetiredTicketNumberModel, Ticket, TicketModel } from "./database";
 import { assertUniqueNumber, nextTicketNumber } from "./numbering";
@@ -53,6 +54,7 @@ void describe("the number of a ticket", () => {
   void it("is given to each row of an imported file that leaves it empty", async () => {
     storeRows(TicketModel, [ticketOf("t1", "T-1009")]);
     storeRows(HelioSettingsModel, []);
+    storeRows(TeamMemberModel, []);
     for (const empty of ["", "   "]) {
       const { number } = await guardNew(
         ticketController,

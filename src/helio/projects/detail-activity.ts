@@ -181,7 +181,7 @@ function toItem(
   const meta: ActivityFeedItem["meta"] = [];
   if (milestone.amount !== undefined) {
     meta.push({
-      key: "$helio.projects.activity.amount",
+      key: "$helio.amount",
       params: {
         amount: { type: "money", value: milestone.amount, currency: "EUR" },
       },

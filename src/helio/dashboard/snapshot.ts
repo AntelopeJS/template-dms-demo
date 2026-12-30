@@ -18,6 +18,7 @@ import { TicketModel } from "../service/database";
 import { PageHelioService } from "../service/page";
 import { DAY_MS } from "../shared/seed";
 import { TeamMemberModel } from "../team/database";
+import { OPEN_TICKET_STATUSES } from "../team/workload";
 import { HELIO_PAGES } from "./links";
 import { toTime } from "./period";
 import { helioNow } from "../shared/clock";
@@ -26,7 +27,6 @@ import { startOfLocalDay } from "../shared/office-time";
 const SOON_DAYS = 14;
 const CLOSING_DAYS = 30;
 const SLA_WARNING_MS = DAY_MS;
-const OPEN_TICKET_STATUSES = ["new", "open", "waiting"];
 
 /** The open deals: their total amount, and the amount weighted by each deal's probability (stored 0–1). */
 async function pipelineItem(tenantId: string): Promise<StatGroupItem> {
@@ -43,7 +43,7 @@ async function pipelineItem(tenantId: string): Promise<StatGroupItem> {
     icon: "i-ph-funnel",
     eyebrow: "$helio.dashboard.snapshot.pipeline",
     value: {
-      key: "$helio.dashboard.snapshot.money",
+      key: "$helio.amount",
       params: { amount: { type: "money", value: total, currency: "EUR" } },
     },
     detail: {

@@ -23,6 +23,7 @@ import { ProjectModel } from "../projects/database";
 import { releaseOpenTickets } from "../service/assignees";
 import { TicketModel } from "../service/database";
 import { helioQuickActions } from "../shared/quick-actions";
+import { tabsOf } from "../shared/table-access";
 import { TEAM_ROLES, teamController } from "./controller";
 import { TeamMemberModel } from "./database";
 import {
@@ -185,14 +186,7 @@ export class PageHelioTeam extends PageController(
       ],
       fieldsLabel: "$helio.team.table.expand_label",
     },
-    tabs: TEAM_ROLES.map((role) => ({
-      id: role.value,
-      label: role.label,
-      icon: role.icon,
-      iconColor: role.iconColor,
-      textColor: role.textColor,
-      filter: { accessorKey: "role", value: role.value, mode: "is" },
-    })),
+    tabs: tabsOf("role", TEAM_ROLES),
     views: {
       layout: "menu",
       defaultView: "everyone",

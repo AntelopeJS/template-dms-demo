@@ -1,5 +1,9 @@
 import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
+import { GetModel } from "@antelopejs/interface-database-decorators";
+import type { DataControllerCallback } from "@antelopejs/interface-data-api";
+import * as dataFunctions from "@antelopejs/interface-dms/base/table-view/data-functions";
+import { testRequest } from "../shared/new-guard.test-helper";
 import { storeRows } from "../shared/stored-rows.test-helper";
 import {
   Customer,
@@ -8,6 +12,7 @@ import {
   DealModel,
   type DealStage,
 } from "./database";
+import { dealController } from "./deal-controller";
 import { afterDealNew } from "./deal-derived";
 
 const TENANT = "default";
@@ -96,5 +101,38 @@ void describe("a deal just created", () => {
       },
     );
     assert.deepStrictEqual(older, before);
+  });
+
+  void it("clears lostReason via column conditions when leaving the lost stage", async () => {
+    const lost = Object.assign(dealOf("deal-lost", "lost", 0), {
+      lostReason: "price",
+    });
+    storeRows(DealModel, [lost]);
+    mock.method(dataFunctions, "fetchRowForGuard", async () => lost);
+    const controller = Object.assign(new dealController(), {
+      model: GetModel(DealModel, TENANT),
+    });
+    let writtenBody: Record<string, string | null> | undefined;
+    const baseRoute: DataControllerCallback = {
+      func: async (_ctx, _p, body: Record<string, string | null>) => {
+        writtenBody = body;
+        return {};
+      },
+      args: [],
+      method: "PUT",
+    };
+    const { withColumnConditions } =
+      await import("@antelopejs/interface-dms/base/table-view/internal/column-conditions");
+    const wrapped = withColumnConditions(baseRoute, "edit");
+    await wrapped.func.call(
+      controller,
+      testRequest,
+      { id: "deal-lost" },
+      { stage: "proposal" },
+    );
+    assert.deepStrictEqual(writtenBody, {
+      stage: "proposal",
+      lostReason: null,
+    });
   });
 });

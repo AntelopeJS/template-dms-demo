@@ -72,19 +72,16 @@ const escapeRegExp = (text: string) =>
  * office's calendar and {SEQ:n} the sequence on n digits (4 without a width).
  * The sequence follows on from the highest one already used for the same date tokens, so
  * "F-{YYYY}-{SEQ:4}" starts again at F-2027-0001 on the first invoice of 2027.
- * A pattern that cannot number (see isNumberPattern) falls back to
- * `fallback`, so a document is never left without a number. A number `isFree`
- * refuses is passed over.
+ * A number `isFree` refuses is passed over.
  */
 export function nextNumber(
   pattern: string,
   date: Date,
   used: Iterable<string>,
-  fallback: string,
   isFree: (number: string) => boolean = () => true,
 ): string {
-  const parts = parse(pattern) ?? parse(fallback);
-  if (!parts) throw new Error(`Invalid numbering pattern ${fallback}`);
+  const parts = parse(pattern);
+  if (!parts) throw new Error(`Invalid numbering pattern ${pattern}`);
   const source = parts
     .map((part) => {
       if (part.kind === "text") return escapeRegExp(part.value);

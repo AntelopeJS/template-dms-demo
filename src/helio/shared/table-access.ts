@@ -5,9 +5,11 @@ import type {
 import { GetMetadata } from "@antelopejs/interface-core";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { User } from "@antelopejs/interface-dms/auth/db";
+import type { Action } from "@antelopejs/interface-dms/component";
 import {
   type TableView,
   TableViewMeta,
+  type TableViewTab,
 } from "@antelopejs/interface-dms/base/table-view";
 import { RoleModel, TenantMemberModel } from "@antelopejs/interface-dms/db";
 import {
@@ -48,10 +50,40 @@ export async function callerPermissions(
 export function mayRun(
   permissions: Set<string>,
   controller: ControllerClass,
-  action: "list" | "add",
+  action: "list" | "add" | "edit",
 ): Promise<boolean> {
   const meta = GetMetadata(controller, TableViewMeta);
   return HasAnyPermission(permissions, meta.actionPermissionIds(action));
+}
+
+/** Looks up one of `table`'s built-in actions (`list`, `edit`, `delete`…) or throws. */
+export function requireTableAction(
+  table: ReturnType<typeof TableView>,
+  id: string,
+): Action {
+  const action = table.getAction(id);
+  if (!action) throw new Error(`The table has no "${id}" action`);
+  return action;
+}
+
+type TabOption = Pick<
+  TableViewTab,
+  "label" | "icon" | "iconColor" | "textColor"
+> & { value: string };
+
+/** Builds one filter tab per select option on `field`. */
+export function tabsOf(
+  field: string,
+  options: readonly TabOption[],
+): TableViewTab[] {
+  return options.map((item) => ({
+    id: item.value,
+    label: item.label,
+    icon: item.icon,
+    iconColor: item.iconColor,
+    textColor: item.textColor,
+    filter: { accessorKey: field, value: item.value, mode: "is" },
+  }));
 }
 
 /**

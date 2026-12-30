@@ -140,7 +140,6 @@
       },
       "kpis": {
         "label": "Receivables at a glance",
-        "amount": "{amount}",
         "outstanding": {
           "label": "Outstanding",
           "detail": "No invoice awaiting payment | {count} invoice awaiting payment | {count} invoices awaiting payment"

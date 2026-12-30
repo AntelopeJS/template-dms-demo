@@ -1,6 +1,5 @@
 import { HTTPResult } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
-import type { Action } from "@antelopejs/interface-dms/component";
 import { DefaultLayout } from "@antelopejs/interface-dms/base/layouts";
 import {
   ResourceForm,
@@ -9,20 +8,24 @@ import {
 import { QuickAction } from "@antelopejs/interface-dms/quick-actions";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { helioSalesCategory } from "../category";
+import { HELIO_PAGES } from "../dashboard/links";
+import { syncQuoteCustomerNames } from "../sales/customer-names";
 import { helioQuickActions } from "../shared/quick-actions";
+import { tabsOf } from "../shared/table-access";
 import { CUSTOMER_KINDS, customerController } from "./customer-controller";
 import { countCustomerDeals } from "./customer-deals";
-import { syncCustomerNames } from "./customer-names";
 import { hasCustomerRecords } from "./customer-records";
 import { CustomerModel } from "./database";
-import {
-  CUSTOMER_DELETE_CONFIRM_URL,
-  INVOICES_URL,
-  PIPELINE_URL,
-  PROJECTS_URL,
-  QUOTES_URL,
-} from "./links";
+import { syncDerivedFields } from "./deal-derived";
+import { CUSTOMER_DELETE_CONFIRM_URL } from "./links";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
+
+async function syncCustomerNames(tenantId: string): Promise<void> {
+  await Promise.all([
+    syncDerivedFields(tenantId),
+    syncQuoteCustomerNames(tenantId),
+  ]);
+}
 
 async function refuseActiveCustomers(
   tenantId: string,
@@ -83,14 +86,7 @@ export class PageHelioCustomers extends PageController(
       { field: "owner", label: "$helio.crm.customers.quickFilters.owner" },
       { field: "source", label: "$helio.crm.customers.quickFilters.source" },
     ],
-    tabs: CUSTOMER_KINDS.map((kind) => ({
-      id: kind.value,
-      label: kind.label,
-      icon: kind.icon,
-      iconColor: kind.iconColor,
-      textColor: kind.textColor,
-      filter: { accessorKey: "kind", value: kind.value, mode: "is" },
-    })),
+    tabs: tabsOf("kind", CUSTOMER_KINDS),
     queryParamFilters: {
       segment: {
         field: "segments",
@@ -188,13 +184,19 @@ export class PageHelioCustomers extends PageController(
           id: "deals",
           label: "$helio.crm.customers.actions.deals",
           icon: "i-ph-kanban",
-          target: { type: "page", url: `${PIPELINE_URL}?customer={{row._id}}` },
+          target: {
+            type: "page",
+            url: `${HELIO_PAGES.pipeline}?customer={{row._id}}`,
+          },
         },
         {
           id: "quotes",
           label: "$helio.crm.customers.actions.quotes",
           icon: "i-ph-file-text",
-          target: { type: "page", url: `${QUOTES_URL}?customer={{row._id}}` },
+          target: {
+            type: "page",
+            url: `${HELIO_PAGES.quotes}?customer={{row._id}}`,
+          },
         },
         {
           id: "projects",
@@ -202,7 +204,7 @@ export class PageHelioCustomers extends PageController(
           icon: "i-ph-hard-hat",
           target: {
             type: "page",
-            url: `${PROJECTS_URL}?customer={{row._id}}&table.view=all`,
+            url: `${HELIO_PAGES.projects}?customer={{row._id}}&table.view=all`,
           },
         },
         {
@@ -211,7 +213,7 @@ export class PageHelioCustomers extends PageController(
           icon: "i-ph-receipt",
           target: {
             type: "page",
-            url: `${INVOICES_URL}?customer={{row._id}}&table.tab=all`,
+            url: `${HELIO_PAGES.invoices}?customer={{row._id}}&table.tab=all`,
           },
         },
         {
@@ -259,14 +261,3 @@ QuickAction("helio-new-customer", {
     component: PageHelioCustomers.table,
   },
 });
-
-/**
- * One of the customers table's own actions (`add`, `edit`, `delete`…): the
- * routes written by hand answer to the permission of the
- * action they stand for.
- */
-export function customersTableAction(id: string): Action {
-  const action = PageHelioCustomers.table.getAction(id);
-  if (!action) throw new Error(`The customers table has no "${id}" action`);
-  return action;
-}

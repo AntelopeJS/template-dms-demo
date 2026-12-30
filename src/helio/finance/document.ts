@@ -12,8 +12,9 @@ import {
 import { currentSettings } from "../settings/current";
 import { DEFAULT_BRAND_COLOR } from "../settings/defaults";
 import { toEuros } from "../shared/money";
+import { escapeHtml } from "../shared/html";
 import { OFFICE_TIME_ZONE } from "../shared/office-time";
-import type { HelioSettingsValues, InvoicingSettings } from "../settings/types";
+import type { HelioSettingsValues } from "../settings/types";
 import { type DocumentTexts, documentTexts } from "./document-texts";
 
 interface DocumentParty {
@@ -31,27 +32,13 @@ interface DocumentData {
   company: CompanyIdentity;
   /** The footer and late-payment terms of the Settings page. */
   terms: Pick<
-    InvoicingSettings,
+    HelioSettingsValues,
     "invoiceFooter" | "lateInterestRate" | "recoveryFee"
   >;
   customer: DocumentParty;
   projectCode?: string;
   quoteNumber?: string;
 }
-
-const HTML_ESCAPES: ReadonlyMap<string, string> = new Map([
-  ["&", "&amp;"],
-  ["<", "&lt;"],
-  [">", "&gt;"],
-  ['"', "&quot;"],
-  ["'", "&#39;"],
-]);
-
-const escapeHtml = (value: string | number | undefined): string =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (char) => HTML_ESCAPES.get(char) ?? char,
-  );
 
 const fill = (template: string, values: ReadonlyMap<string, string>): string =>
   template.replace(
