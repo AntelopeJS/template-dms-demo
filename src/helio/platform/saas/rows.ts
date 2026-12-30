@@ -7,12 +7,11 @@ import {
   GetModel,
   triggerEvent,
 } from "@antelopejs/interface-database-decorators";
-
-const MS_PER_DAY = 86_400_000;
+import { DAY_MS } from "../../shared/seed";
 
 /** The date `days` away from `from`; negative is in the past. */
 export function addDays(from: Date, days: number): Date {
-  return new Date(from.getTime() + days * MS_PER_DAY);
+  return new Date(from.getTime() + days * DAY_MS);
 }
 
 /** The date `months` calendar months after `from`, same day and time, or the last day of a month too short to have that day. */
@@ -49,10 +48,6 @@ export type SeedTable<T> = DataModel<T> &
  * text per locale.
  */
 export type SeedRow<T> = { _id: string } & PlainData<T>;
-
-/** The table class a model stores. */
-export type RowOf<Model extends DataModel> =
-  Model extends DataModel<infer T> ? T : never;
 
 /** Turns a fresh instance into what gets stored, before it is converted. */
 export type PrepareInstance<T> = (instance: T) => T;
@@ -92,20 +87,16 @@ function toStoredRow<T extends object>(
  * Stripe, so the seed writes rows the way dms-saas itself stores them, as its
  * own playground does.
  *
- * @param model Table model to write through
- * @param rows Rows to write, each with its `_id`
  * @param instanceId Tenant of a tenant-scoped table
  * @param prepare Last touch on each instance, e.g. writing every locale
- * @returns How many rows were written
  */
 export async function insertMissing<T extends object>(
   model: SeedTable<T>,
   rows: SeedRow<T>[],
   instanceId?: InstanceId,
   prepare: PrepareInstance<T> = keepInstance,
-): Promise<number> {
+): Promise<void> {
   const { table } = GetModel(model, instanceId);
-  let written = 0;
   for (const row of rows) {
     if (await table.get(row._id).run()) continue;
     const stored = toStoredRow(model, row, prepare);
@@ -115,7 +106,5 @@ export async function insertMissing<T extends object>(
       if (await table.get(row._id).run()) continue;
       throw error;
     }
-    written++;
   }
-  return written;
 }

@@ -50,7 +50,6 @@ const CLASSES = {
 
 type Translate = (key: string) => string;
 
-/** The tokens a token nests, for the kinds that nest any. */
 function childTokens(token: Token): Token[] | undefined {
   return "tokens" in token ? token.tokens : undefined;
 }
@@ -170,7 +169,7 @@ function renderList(token: Tokens.List, t: Translate): VNodeChild {
   const start = token.ordered && token.start !== 1 ? token.start : undefined;
   return h(
     token.ordered ? "ol" : "ul",
-    { class: listClass, start: start === "" ? undefined : start },
+    { class: listClass, start },
     token.items.map((item) => renderListItem(item, t)),
   );
 }

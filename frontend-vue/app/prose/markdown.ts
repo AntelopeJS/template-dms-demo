@@ -7,14 +7,14 @@ import {
   type TokensList,
 } from "marked";
 
-export type ProseHeadingLevel = 2 | 3 | 4;
+type ProseHeadingLevel = 2 | 3 | 4;
 
 /**
  * How a link of the text is followed: a DMS route in place, an `#anchor` on
  * the page, another site in a new tab, a `mailto:` / `tel:` address by the
  * system.
  */
-export type ProseLinkKind = "internal" | "anchor" | "external" | "contact";
+type ProseLinkKind = "internal" | "anchor" | "external" | "contact";
 
 const CALLOUT_KINDS = [
   "note",
@@ -44,7 +44,7 @@ export interface ProseCalloutToken extends Omit<Tokens.Blockquote, "type"> {
  * A token {@link parseProse} reads: one of marked's own kinds, or a heading
  * or callout it gave an anchor or a kind.
  */
-export type ProseToken = MarkedToken | ProseHeadingToken | ProseCalloutToken;
+type ProseToken = MarkedToken | ProseHeadingToken | ProseCalloutToken;
 
 const PROSE_TOKEN_TYPES: ReadonlySet<string> = new Set<ProseToken["type"]>([
   "blockquote",
@@ -92,9 +92,7 @@ const SAFE_IMAGE_SCHEMES = new Set(["http", "https"]);
 const CONTACT_LINK_PATTERN = /^(?:mailto|tel):/i;
 /** A scheme, or `//` as a browser reads it: a backslash stands for a slash there. */
 const EXTERNAL_LINK_PATTERN = /^(?:[a-z][a-z\d+.-]*:|[\\/]{2})/i;
-const SPACE_CODE = 0x20;
-const DELETE_CODE = 0x7f;
-const LAST_C1_CODE = 0x9f;
+const IGNORED_URL_CHARACTERS = /[\p{Cc} ]+/gu;
 
 /** Attributes that open an external link safely in a new tab. */
 export const EXTERNAL_LINK_ATTRIBUTES = {
@@ -102,46 +100,25 @@ export const EXTERNAL_LINK_ATTRIBUTES = {
   rel: "noopener noreferrer",
 } as const;
 
-/**
- * Drops the control characters and spaces a browser ignores in a URL, inside
- * a scheme too (`java\tscript:`).
- */
-function stripIgnoredCharacters(url: string): string {
-  return Array.from(url)
-    .filter((character) => {
-      const code = character.codePointAt(0) ?? SPACE_CODE;
-      return code > SPACE_CODE && (code < DELETE_CODE || code > LAST_C1_CODE);
-    })
-    .join("");
-}
-
-/**
- * Whether an address may become a link: `http(s)`, `mailto:`, `tel:`, a path
- * or an `#anchor`. Anything else (`javascript:`, `data:`, `vbscript:`) is
- * refused, entities and ignored characters decoded first.
- */
-export function isSafeLinkUrl(href: string): boolean {
-  return hasSafeScheme(href, SAFE_LINK_SCHEMES);
-}
-
 /** Whether an address may be an image's source: `http(s)` or a path. */
 export function isSafeImageUrl(src: string): boolean {
   return hasSafeScheme(src, SAFE_IMAGE_SCHEMES);
 }
 
 function hasSafeScheme(url: string, schemes: Set<string>): boolean {
-  const normalized = stripIgnoredCharacters(decodeHTML(url));
+  const normalized = decodeHTML(url).replace(IGNORED_URL_CHARACTERS, "");
   if (!normalized) return false;
   const scheme = SCHEME_PATTERN.exec(normalized)?.[1];
   return !scheme || schemes.has(scheme.toLowerCase());
 }
 
 /**
- * How a link is followed (see {@link ProseLinkKind}). Nothing for an address
- * {@link isSafeLinkUrl} refuses: the text stays, without a link.
+ * How a link is followed (see {@link ProseLinkKind}). Nothing for an unsafe
+ * address (`javascript:`, `data:`, `vbscript:`): the text stays, without a
+ * link.
  */
 export function proseLinkKind(href: string): ProseLinkKind | undefined {
-  if (!isSafeLinkUrl(href)) return undefined;
+  if (!hasSafeScheme(href, SAFE_LINK_SCHEMES)) return undefined;
   if (CONTACT_LINK_PATTERN.test(href.trim())) return "contact";
   if (href.startsWith("#")) return "anchor";
   return EXTERNAL_LINK_PATTERN.test(href) ? "external" : "internal";
@@ -162,7 +139,7 @@ function plainText(tokens: Token[] | undefined): string {
  * The anchor of a heading: lower case, accents dropped, words joined by
  * dashes ("Les accès" → `les-acces`).
  */
-export function slugify(text: string): string {
+function slugify(text: string): string {
   return text
     .normalize("NFD")
     .replace(/[\u0300-\u036F]/g, "")

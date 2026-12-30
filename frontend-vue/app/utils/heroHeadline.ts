@@ -1,5 +1,5 @@
 /** A run of the hero's headline, drawn highlighted or not. */
-export interface HeadlineSegment {
+interface HeadlineSegment {
   text: string;
   isHighlighted: boolean;
 }

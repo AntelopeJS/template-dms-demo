@@ -3,7 +3,6 @@
 .env.*
 .amp
 .antelope
-.dms/scratch
 .dms-frontend
 **/node_modules
 **/dist

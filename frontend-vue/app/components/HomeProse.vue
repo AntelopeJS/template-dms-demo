@@ -73,7 +73,6 @@ const hasError = computed(
   <article
     v-else-if="markdown"
     class="text-default min-w-0 text-[15px] leading-7"
-    data-demo-prose
   >
     <ProseTokens :tokens="tokens" />
   </article>

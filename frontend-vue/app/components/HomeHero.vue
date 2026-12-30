@@ -80,7 +80,6 @@ function linkProps(to: string): Record<string, string> {
   <section
     class="border-primary/15 from-primary/12 via-primary/4 rounded-(--dms-radius-card) border bg-linear-135 to-transparent px-5 py-8 sm:px-10 sm:py-14"
     :aria-labelledby="props.title ? titleId : undefined"
-    data-demo-hero
   >
     <div
       class="grid gap-10"
@@ -129,7 +128,7 @@ function linkProps(to: string): Record<string, string> {
         </div>
       </div>
 
-      <div v-if="icons.length" class="min-w-0" data-demo-hero-media>
+      <div v-if="icons.length" class="min-w-0">
         <div class="flex items-center justify-center py-4" aria-hidden="true">
           <div
             v-for="(icon, index) in icons"

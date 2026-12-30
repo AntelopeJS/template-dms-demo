@@ -63,9 +63,4 @@ export function destroy(): void {
   stopSaasShowcase();
 }
 
-/** Stops the timers, like `destroy()`. */
-export function stop(): void {
-  stopServiceSimulator();
-  stopMonitoringSimulator();
-  stopSaasShowcase();
-}
+export { destroy as stop };

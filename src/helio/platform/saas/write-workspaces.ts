@@ -9,19 +9,15 @@ import {
 } from "@antelopejs/interface-dms/db";
 import {
   type PaidUsagePeriod,
+  type TenantBillingInfo,
   TenantBillingInfoModel,
+  type TenantSubscription,
   TenantSubscriptionModel,
 } from "@antelopejs/interface-dms-saas/db";
 import { RecomputeTenantBillingState } from "@antelopejs/interface-dms-saas/billing";
-import {
-  addDays,
-  addMonths,
-  insertMissing,
-  type RowOf,
-  type SeedRow,
-} from "./rows";
+import { addDays, addMonths, insertMissing, type SeedRow } from "./rows";
 import { findPlan } from "./plans";
-import { dunningSince, nextRenewal } from "./schedule";
+import { dunningSince, isInvoiced, nextRenewal } from "./schedule";
 import {
   type SeedWorkspace,
   stripeSubscriptionIdOf,
@@ -30,17 +26,9 @@ import {
 import { helioUuid } from "../../shared/clock";
 
 const MEMBER_ROLE_SUFFIX = "member";
-const VAT_VERIFIED = "verified";
-/** Billing states Stripe would hold a subscription for. */
-const BILLED_STATUSES = new Set([
-  "active",
-  "past_due",
-  "trialing",
-  "cancelled",
-]);
 
 /** When the workspace was created, relative to now. */
-export function workspaceCreatedAt(workspace: SeedWorkspace, now: Date): Date {
+function workspaceCreatedAt(workspace: SeedWorkspace, now: Date): Date {
   return addDays(addMonths(now, -workspace.ageMonths), -workspace.ageDays);
 }
 
@@ -91,7 +79,6 @@ function paidUsagePeriods(
   workspace: SeedWorkspace,
   start: Date,
 ): PaidUsagePeriod[] {
-  if (workspace.status === "trialing") return [];
   return [
     {
       stripeSubscriptionId: stripeSubscriptionIdOf(workspace),
@@ -129,11 +116,9 @@ function toSubscriptionRow(
   workspace: SeedWorkspace,
   createdAt: Date,
   now: Date,
-): SeedRow<RowOf<typeof TenantSubscriptionModel>> {
-  const isBilled =
-    BILLED_STATUSES.has(workspace.status) &&
-    findPlan(workspace.planId).price > 0;
-  const isPaid = isBilled && workspace.status !== "trialing";
+): SeedRow<TenantSubscription> {
+  const isBilled = findPlan(workspace.planId).price > 0;
+  const isPaid = isInvoiced(workspace);
   return {
     _id: workspace.id,
     revision: helioUuid(workspace.id),
@@ -171,11 +156,11 @@ function toSubscriptionRow(
 
 function toBillingInfoRow(
   workspace: SeedWorkspace,
-): SeedRow<RowOf<typeof TenantBillingInfoModel>> {
+): SeedRow<TenantBillingInfo> {
   return {
     ...workspace.billing,
     _id: workspace.id,
-    vatVerificationStatus: workspace.billing.vatNumber ? VAT_VERIFIED : null,
+    vatVerificationStatus: workspace.billing.vatNumber ? "verified" : null,
   };
 }
 

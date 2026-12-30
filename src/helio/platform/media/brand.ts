@@ -3,9 +3,9 @@ import type { MediaAssetDeclaration } from "@antelopejs/interface-dms-media";
 import { type DocSpec, renderDocument } from "./pdf-layout";
 
 /** `content/helio` at the project root, from src/ or dist/ alike. */
-export const CONTENT_DIR = path.join(__dirname, "../../../../content/helio");
+const CONTENT_DIR = path.join(__dirname, "../../../../content/helio");
 
-export interface BrandFile {
+interface BrandFile {
   slug: string;
   name: string;
   mimetype: string;

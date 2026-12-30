@@ -27,8 +27,6 @@ const MAPPED = "verify_mapped";
 const scaffoldDev: Journey = {
   title:
     "a project scaffolded from the template installs, starts with `ajs project dev --watch` against the run's PostgreSQL until it prints the onboarding address, and Ctrl+C exits 130 and frees the API port (the pack's `scaffold-dev` with `DATABASE_URL` set, which a DMS needs)",
-  entryPoint:
-    '`ajs project init --template "DMS Demo"`, `pnpm install`, then `ajs project dev --watch` (what `pnpm dev` runs) with `DATABASE_URL` set as the README\'s optional `.env` does',
   async run(context) {
     const project = await scaffolded(context);
     const backend = await startBackend(context, project);
@@ -202,8 +200,6 @@ async function checkOwner(
 const onboarding: Journey = {
   title:
     "the first start prints the README's onboarding address on the dashboard's origin; the wizard refuses a wrong setup token and passwords outside the README's policy, creates the owner once with the printed token, and the owner logs in",
-  entryPoint:
-    "the `[DMS] No owner exists yet` line of `pnpm dev`, then `/api/onboarding/register`, `/api/auth/login` and `/api/auth/me`, which the dashboard's wizard and login screen call",
   async run(context) {
     const project = await scaffolded(context);
     const backend = await startBackend(context, project);
@@ -226,8 +222,6 @@ const PROVISIONED_PLANS = [
 const databaseMapping: Journey = {
   title:
     "with `DATABASE_URL` naming another database, the DMS and Helio write every table into it and none into the `template_dms_demo` database the README names",
-  entryPoint:
-    "`pnpm dev` with `DATABASE_URL`, the variable the README's Environment table maps, naming another database",
   async run(context) {
     const project = await scaffolded(context);
     await createDatabase(context, `psql creates ${MAPPED}`, MAPPED);
@@ -283,8 +277,6 @@ const databaseMapping: Journey = {
 
 const scaffoldChecks: Journey = {
   title: "a project scaffolded from the template passes its own checks",
-  entryPoint:
-    '`ajs project init --template "DMS Demo"`, `pnpm install`, then `pnpm run checks`',
   withoutDatabase: true,
   async run(context) {
     const project = await scaffolded(context);

@@ -7,11 +7,11 @@ export interface SeedFeature {
   id: string;
   displayName: LocalizedText;
   description: LocalizedText;
-  tooltip: LocalizedText | null;
+  tooltip?: LocalizedText;
   valueType: FeatureValueType;
   defaultValue: boolean | number;
   /** `singular | plural` where the unit agrees with its number. */
-  unit: LocalizedText | null;
+  unit?: LocalizedText;
   isDetailRow: boolean;
   order: number;
 }
@@ -45,7 +45,6 @@ export const FEATURES: SeedFeature[] = [
       en: "Office staff, sales reps and technicians who sign in to Helio.",
       fr: "Employés de bureau, commerciaux et techniciens qui se connectent à Helio.",
     },
-    tooltip: null,
     valueType: "number",
     defaultValue: 1,
     unit: { en: "user | users", fr: "utilisateur | utilisateurs" },
@@ -62,10 +61,8 @@ export const FEATURES: SeedFeature[] = [
       en: "Customer file, product catalogue, PDF quotes, installation projects and invoicing.",
       fr: "Fichier clients, catalogue produits, devis PDF, chantiers d'installation et facturation.",
     },
-    tooltip: null,
     valueType: "boolean",
     defaultValue: true,
-    unit: null,
     isDetailRow: false,
     order: 2,
   },
@@ -76,10 +73,8 @@ export const FEATURES: SeedFeature[] = [
       en: "Kanban of every deal from first contact to signature, with weighted forecasts.",
       fr: "Kanban de chaque affaire, du premier contact à la signature, avec prévisions pondérées.",
     },
-    tooltip: null,
     valueType: "boolean",
     defaultValue: false,
-    unit: null,
     isDetailRow: false,
     order: 3,
   },
@@ -90,10 +85,8 @@ export const FEATURES: SeedFeature[] = [
       en: "After-sales tickets with priorities, SLA deadlines and technician assignment.",
       fr: "Tickets après-vente avec priorités, échéances SLA et affectation des techniciens.",
     },
-    tooltip: null,
     valueType: "boolean",
     defaultValue: false,
-    unit: null,
     isDetailRow: false,
     order: 4,
   },
@@ -113,7 +106,6 @@ export const FEATURES: SeedFeature[] = [
     },
     valueType: "boolean",
     defaultValue: false,
-    unit: null,
     isDetailRow: false,
     order: 5,
   },
@@ -124,7 +116,6 @@ export const FEATURES: SeedFeature[] = [
       en: "Installations whose telemetry Helio collects.",
       fr: "Installations dont Helio collecte la télémétrie.",
     },
-    tooltip: null,
     valueType: "number",
     defaultValue: 0,
     unit: { en: "site | sites", fr: "site | sites" },
@@ -141,10 +132,8 @@ export const FEATURES: SeedFeature[] = [
       en: "Automatic follow-ups, reminders and alerts between sales, projects and service.",
       fr: "Relances, rappels et alertes automatiques entre ventes, chantiers et SAV.",
     },
-    tooltip: null,
     valueType: "boolean",
     defaultValue: false,
-    unit: null,
     isDetailRow: false,
     order: 7,
   },
@@ -155,10 +144,8 @@ export const FEATURES: SeedFeature[] = [
       en: "REST API and webhooks to connect accounting, inverters and the website.",
       fr: "API REST et webhooks pour relier la comptabilité, les onduleurs et le site web.",
     },
-    tooltip: null,
     valueType: "boolean",
     defaultValue: false,
-    unit: null,
     isDetailRow: true,
     order: 8,
   },
@@ -169,7 +156,6 @@ export const FEATURES: SeedFeature[] = [
       en: "Site photos, signed quotes, certificates and technical sheets.",
       fr: "Photos de chantier, devis signés, attestations et fiches techniques.",
     },
-    tooltip: null,
     valueType: "number",
     defaultValue: 1,
     unit: { en: "GB | GB", fr: "Go | Go" },
@@ -186,7 +172,6 @@ export const FEATURES: SeedFeature[] = [
       en: "Maximum time before a Helio specialist answers, on business days.",
       fr: "Délai maximal avant la réponse d'un spécialiste Helio, en jours ouvrables.",
     },
-    tooltip: null,
     valueType: "number",
     defaultValue: 48,
     unit: { en: "hour | hours", fr: "heure | heures" },
@@ -203,10 +188,8 @@ export const FEATURES: SeedFeature[] = [
       en: "Sign in with Microsoft Entra ID or Google Workspace.",
       fr: "Connexion avec Microsoft Entra ID ou Google Workspace.",
     },
-    tooltip: null,
     valueType: "boolean",
     defaultValue: false,
-    unit: null,
     isDetailRow: true,
     order: 11,
   },

@@ -6,14 +6,14 @@ import {
 } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 
-export interface StopTimings {
+interface StopTimings {
   /** How long the group gets to exit after an interrupt before it is terminated. */
   interruptMs: number;
   /** How long the group gets to exit after a termination before it is killed. */
   terminateMs: number;
 }
 
-export const DEFAULT_STOP_TIMINGS: StopTimings = {
+const DEFAULT_STOP_TIMINGS: StopTimings = {
   interruptMs: 10_000,
   terminateMs: 5_000,
 };

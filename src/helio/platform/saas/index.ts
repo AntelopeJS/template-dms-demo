@@ -6,17 +6,18 @@ import { writeDefaultBilling } from "./default-billing";
 import { attachHqPlan, nameDefaultWorkspace } from "./default-workspace";
 import { linkAllWorkspaces, registerOwnerLink } from "./owner";
 import { readGrantablePermissions } from "./permissions";
+import { addDays } from "./rows";
 import { upkeepWorkspace } from "./upkeep";
 import { grantNewPermissions, writeCatalogue } from "./write-catalogue";
 import { grantMemberRoles, writeWorkspace } from "./write-workspaces";
 import { WORKSPACES } from "./workspaces";
 import { helioNow } from "../../shared/clock";
+import { DAY_MS } from "../../shared/seed";
 
 const LOG_PREFIX = "[helio:saas]";
 /** When the catalogue was first published, relative to the first boot. */
 const CATALOGUE_AGE_DAYS = 540;
-const MS_PER_DAY = 86_400_000;
-const UPKEEP_INTERVAL_MS = MS_PER_DAY / 2;
+const UPKEEP_INTERVAL_MS = DAY_MS / 2;
 
 let upkeepTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -38,10 +39,7 @@ export async function provisionSaasShowcase(): Promise<void> {
   const now = new Date(helioNow());
   const grantable = await readGrantablePermissions();
   await attachHqPlan(now);
-  await writeCatalogue(
-    grantable,
-    new Date(now.getTime() - CATALOGUE_AGE_DAYS * MS_PER_DAY),
-  );
+  await writeCatalogue(grantable, addDays(now, -CATALOGUE_AGE_DAYS));
   await nameDefaultWorkspace();
   for (const workspace of WORKSPACES) {
     await writeWorkspace(workspace, grantable, now);

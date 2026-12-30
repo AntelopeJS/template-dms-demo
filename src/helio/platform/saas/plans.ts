@@ -1,6 +1,5 @@
 import type {
   PlanAudience,
-  PlanBillingMode,
   PlanInterval,
 } from "@antelopejs/interface-dms-saas/db";
 import { PLAN_UNLIMITED } from "@antelopejs/interface-dms-saas/db";
@@ -45,16 +44,14 @@ export interface SeedPlan {
   name: LocalizedText;
   description: LocalizedText;
   audience: PlanAudience;
-  /** In major units of `currency`, as the plan editor stores it. */
+  /** In major units (EUR), as the plan editor stores it. */
   price: number;
-  currency: string;
   interval: PlanInterval;
-  billingMode: PlanBillingMode;
   trialDays: number;
   maxMembers: number;
   isPublic: boolean;
   order: number;
-  borderLabel: LocalizedText | null;
+  borderLabel?: LocalizedText;
   inheritsFromPlanId: string | null;
   grant: PlanGrant;
   features: Record<string, boolean | number>;
@@ -67,14 +64,14 @@ export interface SeedPlan {
 const DEMO_ONLY_SUBTREES = ["pages.components"];
 
 /** Unlocked by Pro: selling as a team and running after-sales service. */
-export const PRO_SUBTREES = [
+const PRO_SUBTREES = [
   "helio.sales.pipeline",
   "helio.operations.service",
   "helio.operations.team",
 ];
 
 /** Unlocked by Business: live supervision of the installed fleet. */
-export const BUSINESS_SUBTREES = ["helio.monitoring"];
+const BUSINESS_SUBTREES = ["helio.monitoring"];
 
 /** What the base plan leaves out: the add-ons and the demo-only pages. */
 export const BASE_EXCLUDED_SUBTREES = [
@@ -82,8 +79,6 @@ export const BASE_EXCLUDED_SUBTREES = [
   ...PRO_SUBTREES,
   ...BUSINESS_SUBTREES,
 ];
-
-const EUR = "EUR";
 
 /**
  * The Helio price list. Helio SRL built its ERP for its own installation
@@ -103,14 +98,11 @@ export const PLANS: SeedPlan[] = [
     },
     audience: "individual",
     price: 0,
-    currency: EUR,
     interval: "month",
-    billingMode: "flat",
     trialDays: 0,
     maxMembers: 2,
     isPublic: true,
     order: 1,
-    borderLabel: null,
     inheritsFromPlanId: null,
     grant: { kind: "base" },
     features: {
@@ -137,14 +129,11 @@ export const PLANS: SeedPlan[] = [
     },
     audience: "any",
     price: 89,
-    currency: EUR,
     interval: "month",
-    billingMode: "flat",
     trialDays: 14,
     maxMembers: 5,
     isPublic: true,
     order: 2,
-    borderLabel: null,
     inheritsFromPlanId: PLAN_IDS.starter,
     grant: { kind: "subtrees", prefixes: PRO_SUBTREES },
     features: {
@@ -165,9 +154,7 @@ export const PLANS: SeedPlan[] = [
     },
     audience: "business",
     price: 219,
-    currency: EUR,
     interval: "month",
-    billingMode: "flat",
     trialDays: 14,
     maxMembers: 15,
     isPublic: true,
@@ -195,14 +182,11 @@ export const PLANS: SeedPlan[] = [
     },
     audience: "business",
     price: 4990,
-    currency: EUR,
     interval: "year",
-    billingMode: "flat",
     trialDays: 0,
     maxMembers: PLAN_UNLIMITED,
     isPublic: true,
     order: 4,
-    borderLabel: null,
     inheritsFromPlanId: PLAN_IDS.business,
     grant: { kind: "subtrees", prefixes: [] },
     features: {
@@ -223,14 +207,11 @@ export const PLANS: SeedPlan[] = [
     },
     audience: "business",
     price: 0,
-    currency: EUR,
     interval: "month",
-    billingMode: "flat",
     trialDays: 0,
     maxMembers: PLAN_UNLIMITED,
     isPublic: false,
     order: 99,
-    borderLabel: null,
     inheritsFromPlanId: null,
     grant: { kind: "all" },
     features: {

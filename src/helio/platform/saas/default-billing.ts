@@ -2,20 +2,21 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import { TenantModel } from "@antelopejs/interface-dms/db";
 import {
+  type CreditNote,
   CreditNoteModel,
   type Invoice,
   InvoiceModel,
+  type Refund,
   RefundModel,
   TenantBillingInfoModel,
 } from "@antelopejs/interface-dms-saas/db";
 import { PLAN_IDS } from "./plans";
-import { addDays, insertMissing, type RowOf, type SeedRow } from "./rows";
+import { addDays, insertMissing, type SeedRow } from "./rows";
 import { type BillingPeriod, billingPeriods } from "./schedule";
 import { invoiceIdOf, writeInvoices } from "./write-invoices";
-import type { SeedWorkspace } from "./workspaces";
+import { BE_VAT, type SeedWorkspace } from "./workspaces";
 import { helioInstalledAt } from "../../shared/clock";
 
-const BE_VAT = 21;
 const PERCENT = 100;
 /** The latest invoice is the one issued on the day the demo was installed. */
 const HISTORY_MONTHS = 11;
@@ -24,6 +25,8 @@ const CREDITED_PERIOD = 8;
 const CREDIT_DELAY_DAYS = 6;
 /** A third of a month's Business fee, in cents excluding VAT. */
 const CREDIT_SUBTOTAL = 7300;
+const CREDIT_TAX = Math.round((CREDIT_SUBTOTAL * BE_VAT) / PERCENT);
+const CREDIT_TOTAL = CREDIT_SUBTOTAL + CREDIT_TAX;
 const CREDIT_NUMBER = "HELIO-CN-0001";
 const CREDIT_NOTE_ID = `${DEFAULT_TENANT_ID}-cn-0001`;
 const REFUND_ID = "re_demo_helio_0001";
@@ -73,28 +76,17 @@ async function writeBillingInfo(): Promise<void> {
   );
 }
 
-interface CreditAmounts {
-  subtotal: number;
-  tax: number;
-  total: number;
-}
-
-function creditAmounts(): CreditAmounts {
-  const tax = Math.round((CREDIT_SUBTOTAL * HELIO_BILLING.taxRate) / PERCENT);
-  return { subtotal: CREDIT_SUBTOTAL, tax, total: CREDIT_SUBTOTAL + tax };
-}
-
 /** The credit note itself. Its amount includes the VAT it gives back, as Stripe's does. */
 function toCreditNoteRow(
   parentId: string,
   issuedAt: Date,
-): SeedRow<RowOf<typeof CreditNoteModel>> {
+): SeedRow<CreditNote> {
   return {
     _id: CREDIT_NOTE_ID,
     invoiceId: parentId,
     stripeCreditNoteId: CREDIT_NOTE_ID,
     number: CREDIT_NUMBER,
-    amount: creditAmounts().total,
+    amount: CREDIT_TOTAL,
     currency: "eur",
     reason: CREDIT_REASON,
     memo: CREDIT_MEMO,
@@ -116,8 +108,7 @@ function toCreditNoteDocumentRow(
   parent: Invoice,
   period: BillingPeriod,
   issuedAt: Date,
-): SeedRow<RowOf<typeof InvoiceModel>> {
-  const { subtotal, tax, total } = creditAmounts();
+): SeedRow<Invoice> {
   return {
     _id: CREDIT_NOTE_ID,
     documentType: "credit_note",
@@ -125,10 +116,10 @@ function toCreditNoteDocumentRow(
     stripeCreditNoteId: CREDIT_NOTE_ID,
     number: CREDIT_NUMBER,
     parentInvoiceNumber: parent.number,
-    amount: -total,
-    subtotal: -subtotal,
-    tax: -tax,
-    total: -total,
+    amount: -CREDIT_TOTAL,
+    subtotal: -CREDIT_SUBTOTAL,
+    tax: -CREDIT_TAX,
+    total: -CREDIT_TOTAL,
     amountPaid: 0,
     attemptCount: 0,
     nextPaymentAttemptAt: null,
@@ -142,7 +133,7 @@ function toCreditNoteDocumentRow(
       {
         description: CREDIT_MEMO,
         quantity: 1,
-        amount: -subtotal,
+        amount: -CREDIT_SUBTOTAL,
         currency: parent.currency,
         periodStart: period.start,
         periodEnd: period.end,
@@ -163,12 +154,12 @@ function toCreditNoteDocumentRow(
   };
 }
 
-function toRefundRow(issuedAt: Date): SeedRow<RowOf<typeof RefundModel>> {
+function toRefundRow(issuedAt: Date): SeedRow<Refund> {
   return {
     _id: REFUND_ID,
     creditNoteId: CREDIT_NOTE_ID,
     stripeRefundId: REFUND_ID,
-    amount: creditAmounts().total,
+    amount: CREDIT_TOTAL,
     currency: "eur",
     status: "succeeded",
     failureReason: null,

@@ -1,10 +1,11 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import {
+  type Invoice,
   type InvoiceLine,
   InvoiceModel,
 } from "@antelopejs/interface-dms-saas/db";
 import { findPlan } from "./plans";
-import { addDays, insertMissing, type RowOf, type SeedRow } from "./rows";
+import { addDays, insertMissing, type SeedRow } from "./rows";
 import { type BillingPeriod, billingPeriods } from "./schedule";
 import type { SeedWorkspace } from "./workspaces";
 import { helioNow } from "../../shared/clock";
@@ -58,7 +59,7 @@ function toInvoiceRow(
   period: BillingPeriod,
   isOpen: boolean,
   now: Date,
-): SeedRow<RowOf<typeof InvoiceModel>> {
+): SeedRow<Invoice> {
   const plan = findPlan(workspace.planId);
   const subtotal = Math.round(plan.price * MINOR_PER_MAJOR);
   const tax = Math.round((subtotal * workspace.taxRate) / PERCENT);

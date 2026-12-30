@@ -12,7 +12,7 @@ import {
   vertical,
 } from "./scenery";
 
-export type HouseStage = "before" | "during" | "after";
+type HouseStage = "before" | "during" | "after";
 
 interface HouseStyle {
   wall: Rgb;
@@ -105,7 +105,7 @@ function drawWalls(r: Raster, style: HouseStyle): void {
 
 function drawRoof(r: Raster, style: HouseStyle): void {
   const [tl, tr, br, bl] = ROOF;
-  r.quad(ROOF, (_x, y) =>
+  r.polygon(ROOF, (_x, y) =>
     mix(
       mix(style.roof, hex("#ffffff"), 0.1),
       style.roof,
@@ -113,14 +113,14 @@ function drawRoof(r: Raster, style: HouseStyle): void {
     ),
   );
   for (let v = 0.06; v < 1; v += 0.06) {
-    r.quad(
+    r.polygon(
       subQuad(ROOF, 0, v, 1, v + 0.006),
       mix(style.roof, hex("#000000"), 0.3),
       0.5,
     );
   }
   r.line(tl, tr, 6, mix(style.roof, hex("#000000"), 0.35));
-  r.quad(
+  r.polygon(
     [
       [bl[0] - 4, bl[1]],
       [br[0] + 4, br[1]],

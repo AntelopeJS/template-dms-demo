@@ -9,8 +9,8 @@ import {
   type Journey,
   type JourneyContext,
 } from "./harness.mts";
+import { running } from "./processes.mts";
 import {
-  alive,
   scaffolded,
   startBackend,
   startDetached,
@@ -23,7 +23,6 @@ const POLL_MS = 1000;
 const frontendVerify: Journey = {
   title:
     "`pnpm frontend:verify` builds and type-checks `frontend-vue` against the installed `@antelopejs/dms-frontend` and `@antelopejs/dms`, without a backend",
-  entryPoint: "`pnpm frontend:verify` in the scaffolded project",
   withoutDatabase: true,
   async run(context) {
     const project = await scaffolded(context);
@@ -31,7 +30,7 @@ const frontendVerify: Journey = {
       "pnpm frontend:verify",
       "pnpm",
       ["frontend:verify"],
-      { cwd: project, timeoutMs: 600_000 },
+      { cwd: project },
     );
     context.expect(verify.step, [exitIs(verify, 0)]);
   },
@@ -45,7 +44,7 @@ async function waitForPage(
   let page = await context.http("the dashboard answers", url);
   for (
     let attempt = 1;
-    attempt < DASHBOARD_ATTEMPTS && page.status !== 200 && alive(pid);
+    attempt < DASHBOARD_ATTEMPTS && page.status !== 200 && running(pid);
     attempt += 1
   ) {
     await sleep(POLL_MS);
@@ -57,8 +56,6 @@ async function waitForPage(
 const dashboardDev: Journey = {
   title:
     "with the backend running, `pnpm frontend:dev` discovers it through `.antelope/dev.json` and serves the onboarding address the backend printed, and proxies the API to it",
-  entryPoint:
-    "`pnpm dev`, then `pnpm frontend:dev` in a second terminal, then the `/onboarding?token=…` address of the log, as the README's Getting started says",
   async run(context) {
     const project = await scaffolded(context);
     const backend = await startBackend(context, project);

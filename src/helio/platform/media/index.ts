@@ -6,7 +6,6 @@ import {
   ImportMediaAsset,
   type MediaAssetDeclaration,
   type MediaDeclarationStatus,
-  type MediaFolderDeclaration,
 } from "@antelopejs/interface-dms-media";
 import { brandFiles } from "./brand";
 import { contractDocuments, type LibraryDocument } from "./contracts";
@@ -44,35 +43,24 @@ function documentAssets(
  * away.
  */
 function brandAssets(): PendingAsset[] {
-  const files = brandFiles();
-  const assets = files.map((file): PendingAsset => ({
-    key: `${FOLDER_KEYS.brand}.${file.slug}`,
+  const assets = brandFiles().map(({ slug, ...file }): PendingAsset => ({
+    key: `${FOLDER_KEYS.brand}.${slug}`,
     folder: { key: FOLDER_KEYS.brand },
-    name: file.name,
-    mimetype: file.mimetype,
-    alt: file.alt,
-    source: file.source,
+    ...file,
   }));
-  const logo = files.find((file) => file.slug === "logo");
+  const logo = assets.find(
+    (asset) => asset.key === `${FOLDER_KEYS.brand}.logo`,
+  );
   if (logo)
     assets.push({
+      ...logo,
       key: "helio.media.settings-logo",
       folder: { binding: SETTINGS_LOGO_BINDING },
-      name: logo.name,
-      mimetype: logo.mimetype,
-      alt: logo.alt,
-      source: logo.source,
     });
   return assets;
 }
 
-/** The media library the demo declares: its folders and the assets to upload. */
-interface PlannedContent {
-  folders: MediaFolderDeclaration[];
-  assets: PendingAsset[];
-}
-
-function plannedContent(): PlannedContent {
+function plannedContent() {
   const projects = photoProjects();
   const datasheets: PendingAsset[] = buildDatasheets().map((sheet) => ({
     key: `${FOLDER_KEYS.datasheets}.${sheet.product.sku.toLowerCase()}`,
@@ -133,7 +121,9 @@ async function declareMedia(signal?: AbortSignal): Promise<Tally> {
   const tally: Tally = {};
   for (const folder of folders) {
     signal?.throwIfAborted();
-    await declare(tally, folder.key, () => EnsureMediaFolder(folder));
+    await declare(tally, folder.key, () =>
+      EnsureMediaFolder({ tenantId: DEFAULT_TENANT_ID, ...folder }),
+    );
   }
   for (const asset of assets) {
     await yieldToEventLoop();
