@@ -2,8 +2,8 @@ import { defineComponent, h, resolveComponent, type VNodeChild } from "vue";
 import { decodeHTML } from "entities";
 import type { Token, Tokens } from "marked";
 import ProseCallout from "./ProseCallout.vue";
+import { EXTERNAL_LINK_ATTRIBUTES } from "../utils/link";
 import {
-  EXTERNAL_LINK_ATTRIBUTES,
   isProseToken,
   isSafeImageUrl,
   type ProseCalloutToken,

@@ -58,7 +58,9 @@ export function textOf(value: JsonValue | undefined): string | undefined {
 
 /** Whether a body leaves a field empty (0 and false are values). */
 export const isBlank = (value: JsonValue | undefined): boolean =>
-  value === undefined || value === null || value === "";
+  value === undefined ||
+  value === null ||
+  (isText(value) && value.trim() === "");
 
 /**
  * A data API route whose body gets the values `fill` writes in before the

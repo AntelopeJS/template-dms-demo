@@ -24,7 +24,6 @@
       },
       "snapshot": {
         "label": "Right now",
-        "money": "{amount}",
         "pipeline": "Open pipeline",
         "pipelineDetail": "{count} open deal, {weighted} weighted | {count} open deals, {weighted} weighted",
         "worksites": "Worksites in progress",

@@ -6,7 +6,7 @@ import {
   NotificationCategory,
   NotificationSubject,
 } from "@antelopejs/interface-dms/notifications";
-import { INVOICES_URL } from "../crm/links";
+import { HELIO_PAGES } from "../dashboard/links";
 import type { Invoice } from "./database";
 
 /** Declared at import time, before the subject that belongs to it. */
@@ -44,7 +44,7 @@ export async function notifyInvoicesReminded(
       .description("$helio.finance.notifications.reminded.description")
       .params({ numbers: invoices.map(({ number }) => number).join(", ") })
       .subject(remindersSubject)
-      .linkTo(`${INVOICES_URL}?table.tab=overdue`)
+      .linkTo(`${HELIO_PAGES.invoices}?table.tab=overdue`)
       .build()
       .toUsers(owners, { readScope: "shared", tenantId });
   } catch (error) {

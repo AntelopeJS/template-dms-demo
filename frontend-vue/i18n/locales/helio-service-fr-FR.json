@@ -64,8 +64,7 @@
         "description": "Les tickets SAV au fil de l'eau : triez-les, attribuez-les et résolvez-les en ouvrant chacun dans un volet."
       },
       "live": {
-        "missed": "{count} nouveau ticket | {count} nouveaux tickets",
-        "newTickets": "{count} nouveau ticket | {count} nouveaux tickets"
+        "missed": "{count} nouveau ticket | {count} nouveaux tickets"
       },
       "stats": {
         "label": "Le SAV en un coup d'œil",

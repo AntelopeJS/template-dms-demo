@@ -1,10 +1,19 @@
 import assert from "node:assert";
-import { describe, it } from "node:test";
-import { Project } from "../projects/database";
+import { afterEach, describe, it, mock } from "node:test";
+import { User } from "@antelopejs/interface-dms/auth/db";
+import { Project, ProjectModel } from "../projects/database";
 import { isLate } from "../projects/detail-data";
-import { Ticket, type TicketStatus } from "../service/database";
-import { TeamMember } from "./database";
-import { onSiteMeter, ticketCoverageMeter } from "./workload";
+import { Ticket, TicketModel, type TicketStatus } from "../service/database";
+import { storeRows } from "../shared/stored-rows.test-helper";
+import { TeamMember, TeamMemberModel } from "./database";
+import { PageHelioTeam } from "./page";
+import {
+  OPEN_TICKET_STATUSES,
+  onSiteMeter,
+  teamStats,
+  ticketCoverageMeter,
+  ticketLoad,
+} from "./workload";
 
 const technician = Object.assign(new TeamMember(), {
   _id: "team-05",
@@ -48,13 +57,83 @@ void describe("a site on its last planned day", () => {
 });
 
 void describe("the ticket coverage", () => {
-  void it("counts only the open tickets it is given", () => {
-    const statuses: TicketStatus[] = ["new", "waiting", "resolved", "closed"];
-    const tickets = statuses.map((status) =>
-      Object.assign(new Ticket(), { status, assignee: technician._id }),
+  afterEach(() => mock.restoreAll());
+
+  void it("splits open tickets across technicians, office and unassigned and queries open statuses on routes", async () => {
+    const office = Object.assign(new TeamMember(), {
+      _id: "team-08",
+      name: "Nadia",
+      role: "office",
+      online: true,
+    });
+    const openTickets = [
+      Object.assign(new Ticket(), {
+        _id: "t1",
+        status: "new",
+        priority: "urgent",
+        assignee: technician._id,
+        slaDueAt: new Date("2026-06-15T10:00:00Z"),
+      }),
+      Object.assign(new Ticket(), {
+        _id: "t2",
+        status: "open",
+        priority: "normal",
+        assignee: office._id,
+        slaDueAt: new Date("2026-06-15T10:00:00Z"),
+      }),
+      Object.assign(new Ticket(), {
+        _id: "t3",
+        status: "waiting",
+        priority: "normal",
+        slaDueAt: new Date("2026-06-15T10:00:00Z"),
+      }),
+    ];
+    const meter = ticketCoverageMeter({
+      members: [technician, office],
+      tickets: openTickets,
+    });
+    assert.strictEqual(meter.max, 3);
+    assert.deepStrictEqual(
+      meter.segments?.map((segment) => segment.value),
+      [1, 1, 1],
     );
-    const meter = ticketCoverageMeter({ members: [technician], tickets });
-    assert.strictEqual(meter.max, 2);
-    assert.strictEqual(meter.segments?.[0]?.value, 2);
+    assert.strictEqual(
+      ticketLoad({
+        members: [technician, office],
+        tickets: openTickets,
+        now: new Date("2026-06-15T12:00:00Z"),
+      }).length,
+      2,
+    );
+    assert.strictEqual(
+      teamStats({
+        members: [technician, office],
+        tickets: openTickets,
+        projects: [],
+        now: new Date("2026-06-15T12:00:00Z"),
+      }).length,
+      4,
+    );
+
+    const queried: TicketStatus[][] = [];
+    const allTickets = [
+      ...openTickets,
+      Object.assign(new Ticket(), { _id: "t4", status: "resolved" }),
+    ];
+    storeRows(TeamMemberModel, [technician, office]);
+    storeRows(ProjectModel, []);
+    storeRows(TicketModel, allTickets);
+    mock.method(
+      TicketModel.prototype,
+      "getBy",
+      async (index: string, ...values: TicketStatus[]) => {
+        if (index === "status") queried.push(values);
+        return allTickets.filter((ticket) => values.includes(ticket.status));
+      },
+    );
+    const page = Object.assign(new PageHelioTeam(), { tenantId: "default" });
+    const coverage = await page.workloadCoverage(new User());
+    assert.strictEqual(coverage.max, 3);
+    assert.deepStrictEqual(queried, [[...OPEN_TICKET_STATUSES]]);
   });
 });

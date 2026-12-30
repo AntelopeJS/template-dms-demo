@@ -33,12 +33,7 @@ function numberAfter(rows: readonly Partial<Pick<Ticket, "number">>[]): string {
     .filter(isText)
     .filter((number) => number.length < NUMBER_MAX_LENGTH)
     .map((number) => number.toUpperCase());
-  return nextNumber(
-    NUMBER_PATTERN,
-    new Date(helioNow()),
-    numbers,
-    NUMBER_PATTERN,
-  );
+  return nextNumber(NUMBER_PATTERN, new Date(helioNow()), numbers);
 }
 
 /**

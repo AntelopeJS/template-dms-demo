@@ -2,11 +2,14 @@ import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import * as realtime from "@antelopejs/interface-dms/realtime";
+import { renderProductVisual } from "../catalog/visuals";
 import { Customer, CustomerModel } from "../crm/database";
 import { type Activity, ActivityModel } from "../dashboard/database";
 import { storeRows, storeTransitions } from "../shared/stored-rows.test-helper";
 import { cancelInvoices, markInvoicesPaid, remindInvoices } from "./actions";
+import { overdueInvoicesBanner } from "./banner";
 import { Invoice, InvoiceModel } from "./database";
+import { invoiceKpis } from "./kpis";
 
 const TENANT = "default";
 
@@ -28,8 +31,8 @@ function storeOverdue(...others: Partial<Invoice>[]): Invoice {
   mock.method(
     InvoiceModel.prototype,
     "getBy",
-    async (_index: "_id", ...ids: string[]) =>
-      rows.filter(({ _id }) => ids.includes(_id)).map((row) => copy(row)),
+    async (index: keyof Invoice, ...values: unknown[]) =>
+      rows.filter((row) => values.includes(row[index])).map((row) => copy(row)),
   );
   storeTransitions(GetModel(InvoiceModel, TENANT).table, rows);
   storeRows(CustomerModel, []);
@@ -105,5 +108,36 @@ void describe("two actions on one invoice at once", () => {
     mock.timers.tick(60_000);
     await remind();
     assert.strictEqual(invoice.reminderCount, 2);
+  });
+});
+
+void describe("invoice sums and SVG escaping", () => {
+  void it("sums overdue amounts in the banner and KPI strip", async () => {
+    storeOverdue({ _id: "i2", amountDue: 5_000, total: 5_000 });
+    const banner = await overdueInvoicesBanner(TENANT);
+    assert.deepStrictEqual(banner?.title, {
+      key: "$helio.finance.banner.overdue",
+      params: {
+        count: { type: "count", value: 2 },
+        amount: { type: "money", value: 17_100, currency: "EUR" },
+      },
+    });
+    const kpis = await invoiceKpis(TENANT, {
+      overdue: "/overdue",
+      outstanding: "/outstanding",
+      paid: "/paid",
+    });
+    const overdue = kpis.find((item) => item.id === "overdue");
+    assert.deepStrictEqual(overdue?.value, {
+      key: "$helio.amount",
+      params: {
+        amount: { type: "money", value: 17_100, currency: "EUR" },
+      },
+    });
+  });
+
+  void it("escapes XML special characters in product visuals", () => {
+    const svg = renderProductVisual("cat-panels", `A&B<C>"D"`);
+    assert.match(svg, /A&amp;B&lt;C&gt;&quot;D&quot;/);
   });
 });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import { splitHeadline } from "../utils/heroHeadline";
+import { EXTERNAL_LINK_ATTRIBUTES, isExternalLink } from "../utils/link";
 
 /** A link button of the hero: a DMS route, an `#anchor` or a web address. */
 interface HeroAction {
@@ -41,12 +42,6 @@ const props = withDefaults(defineProps<HomeHeroProps>(), {
 const MAX_ACTIONS = 3;
 const MAX_ICONS = 3;
 
-const EXTERNAL_LINK = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
-const EXTERNAL_LINK_ATTRIBUTES = {
-  target: "_blank",
-  rel: "noopener noreferrer",
-} as const;
-
 /** The icon composition: the middle tile leads, the others lean behind it. */
 const ICON_TILES = [
   "bg-primary/10 ring-primary/25 text-primary size-20 -rotate-6 sm:size-24",
@@ -72,7 +67,7 @@ const icons = computed(() => props.icons.slice(0, MAX_ICONS));
 
 /** An absolute address opens in a new tab; a route or an anchor in place. */
 function linkProps(to: string): Record<string, string> {
-  return EXTERNAL_LINK.test(to) ? { to, ...EXTERNAL_LINK_ATTRIBUTES } : { to };
+  return isExternalLink(to) ? { to, ...EXTERNAL_LINK_ATTRIBUTES } : { to };
 }
 </script>
 

@@ -248,14 +248,6 @@ class projectDataAPI extends DataController(
     filterable: true,
     defaultValue: "planned",
     display: new DefaultDisplays.StatusPillDisplay({
-      tones: {
-        planned: "neutral",
-        scheduled: "info",
-        in_progress: "primary",
-        inspection: "secondary",
-        done: "success",
-        on_hold: "warning",
-      },
       liveValues: ["in_progress"],
     }),
     size: 160,

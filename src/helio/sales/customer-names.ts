@@ -1,6 +1,5 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { CustomerModel } from "../crm/database";
-import { onCustomerRenamed } from "../crm/customer-names";
 import { QuoteModel } from "./database";
 
 /**
@@ -25,5 +24,3 @@ export async function syncQuoteCustomerNames(tenantId: string): Promise<void> {
     ),
   );
 }
-
-onCustomerRenamed(syncQuoteCustomerNames);

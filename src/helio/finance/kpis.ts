@@ -29,14 +29,17 @@ interface KpiLinks {
 }
 
 const money = (amountInCents: number): ComposedText => ({
-  key: "$helio.finance.kpis.amount",
+  key: "$helio.amount",
   params: {
     amount: { type: "money", value: amountInCents, currency: "EUR" },
   },
 });
 
-const sum = (invoices: Invoice[], pick: (invoice: Invoice) => number) =>
-  invoices.reduce((total, invoice) => total + pick(invoice), 0);
+/** Sums `pick` across `invoices`. */
+export const sumInvoices = (
+  invoices: readonly Invoice[],
+  pick: (invoice: Invoice) => number,
+): number => invoices.reduce((total, invoice) => total + pick(invoice), 0);
 
 function outstandingCell(invoices: Invoice[], to: string): StatGroupItem {
   const open = invoices.filter(isPayable);
@@ -45,7 +48,7 @@ function outstandingCell(invoices: Invoice[], to: string): StatGroupItem {
     icon: "i-ph-hourglass-medium",
     tone: "info",
     eyebrow: "$helio.finance.kpis.outstanding.label",
-    value: money(sum(open, (invoice) => invoice.amountDue)),
+    value: money(sumInvoices(open, (invoice) => invoice.amountDue)),
     detail: {
       key: "$helio.finance.kpis.outstanding.detail",
       params: { count: { type: "count", value: open.length } },
@@ -65,7 +68,7 @@ function overdueCell(invoices: Invoice[], to: string): StatGroupItem {
     icon: "i-ph-warning-circle",
     tone: late.length > 0 ? "error" : "success",
     eyebrow: "$helio.finance.kpis.overdue.label",
-    value: money(sum(late, (invoice) => invoice.amountDue)),
+    value: money(sumInvoices(late, (invoice) => invoice.amountDue)),
     detail:
       late.length > 0
         ? {
@@ -94,7 +97,7 @@ function collectedCell(invoices: Invoice[], to: string): StatGroupItem {
     icon: "i-ph-hand-coins",
     tone: "success",
     eyebrow: "$helio.finance.kpis.collected.label",
-    value: money(sum(paid, (invoice) => invoice.total)),
+    value: money(sumInvoices(paid, (invoice) => invoice.total)),
     detail: {
       key: "$helio.finance.kpis.collected.detail",
       params: { count: { type: "count", value: paid.length } },
@@ -115,11 +118,11 @@ function dsoCell(invoices: Invoice[]): StatGroupItem {
   const billed = invoices.filter(
     (invoice) => isBilled(invoice) && invoice.issuedAt.getTime() >= since,
   );
-  const receivable = sum(
+  const receivable = sumInvoices(
     invoices.filter(isPayable),
     (invoice) => invoice.amountDue,
   );
-  const sales = sum(billed, (invoice) => invoice.total);
+  const sales = sumInvoices(billed, (invoice) => invoice.total);
   const dso =
     sales > 0 ? Math.round((receivable / sales) * DSO_WINDOW_DAYS) : 0;
   return {

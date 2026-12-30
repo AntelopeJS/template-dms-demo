@@ -5,9 +5,6 @@ import { nextNumber } from "../settings/number-pattern";
 import { numberedWrites } from "../shared/numbered-writes";
 import { QuoteModel } from "./database";
 
-/** The pattern a quote is numbered with when the Settings page has none usable. */
-const DEFAULT_PATTERN = "Q-{YYYY}-{SEQ:4}";
-
 /** The numbering of a workspace, as its last `loadQuoteNumbers` read it. */
 interface QuoteNumbers {
   pattern: string;
@@ -52,7 +49,7 @@ export function takeQuoteNumber(tenantId: string, issuedAt: Date): string {
   if (!numbers)
     throw new Error("Quote numbers were not loaded before the creation");
   const { pattern, used } = numbers;
-  const number = nextNumber(pattern, issuedAt, used, DEFAULT_PATTERN);
+  const number = nextNumber(pattern, issuedAt, used);
   used.add(number);
   return number;
 }

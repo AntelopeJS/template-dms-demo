@@ -1,7 +1,8 @@
 import { helioNow } from "./clock";
 import { atLocalHour } from "./office-time";
 
-export const HOUR_MS = 60 * 60 * 1000;
+export const MINUTE_MS = 60 * 1000;
+export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
 
 /** How long one build of the sample rows serves the workspaces opened. */
@@ -89,4 +90,20 @@ export function daysFromNow(days: number, hour = 10): Date {
 /** Zero-padded id: `padId("cust", 7, 3)` → `cust-007`. */
 export function padId(prefix: string, index: number, width: number): string {
   return `${prefix}-${String(index).padStart(width, "0")}`;
+}
+
+/** Numbers seeds chronologically within each year: `<prefix>-2026-0001`, … */
+export function numberByYear(
+  seeds: readonly { issuedAt: Date; number: string }[],
+  prefix: string,
+): void {
+  const counters = new Map<number, number>();
+  for (const seed of [...seeds].sort(
+    (a, b) => a.issuedAt.getTime() - b.issuedAt.getTime(),
+  )) {
+    const year = seed.issuedAt.getFullYear();
+    const next = (counters.get(year) ?? 0) + 1;
+    counters.set(year, next);
+    seed.number = `${prefix}-${year}-${String(next).padStart(4, "0")}`;
+  }
 }

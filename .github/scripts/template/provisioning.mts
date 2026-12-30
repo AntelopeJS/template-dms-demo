@@ -5,7 +5,7 @@ import {
   type App,
   type JourneyContext,
 } from "./harness.mts";
-import { DATABASE, query } from "./project.mts";
+import { DATABASE, query, startBackend, type Backend } from "./project.mts";
 
 const PROVISIONING = `coalesce((select case when "provisioningPending" is true then 'pending' else 'done' end from "dms-core".tenants where _id = 'default'), 'absent')`;
 /** What the DMS logs when an attempt to provision its default tenant ended with a hook, Helio's included, rejecting: the tenant stays pending until the next start. */
@@ -85,4 +85,21 @@ export async function provisioned(
     ],
     { critical: true },
   );
+}
+
+/** Starts the backend with simulators off (plus any extra `env`) and waits until default-tenant provisioning finishes. */
+export async function startProvisioned(
+  context: JourneyContext,
+  project: string,
+  env: Record<string, string> = {},
+): Promise<Backend> {
+  const backend = await startBackend(context, project, {
+    env: { HELIO_SIMULATORS: "off", ...env },
+  });
+  await provisioned(
+    context,
+    backend.app,
+    "psql reads the default tenant's provisioning",
+  );
+  return backend;
 }

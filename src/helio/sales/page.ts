@@ -2,28 +2,22 @@ import { DefaultLayout } from "@antelopejs/interface-dms/base/layouts";
 import { TableView } from "@antelopejs/interface-dms/base/table-view";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { QuickAction } from "@antelopejs/interface-dms/quick-actions";
-import { onSaleProductController } from "../catalog/controller";
+import { onSaleProductController } from "../catalog/on-sale-controller";
 import { helioSalesCategory } from "../category";
 import { helioQuickActions } from "../shared/quick-actions";
-import { servePickerWith } from "../shared/table-access";
+import { servePickerWith, tabsOf } from "../shared/table-access";
 import { quoteRowActions } from "./actions";
 import { syncQuoteCustomerNames } from "./customer-names";
 import { assertDealOfCustomer } from "./deal-rule";
 import { assertVatRate } from "./vat-rate";
-import { QUOTE_STATUSES, quoteController } from "./controller";
+import { quoteController } from "./controller";
 import { loadQuoteNumbers } from "./numbering";
+import { QUOTE_STATUSES } from "./options";
 import { quoteViews } from "./views";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /** One tab per status, each counting its quotes. */
-const statusTabs = QUOTE_STATUSES.map((status) => ({
-  id: status.value,
-  label: status.label,
-  icon: status.icon,
-  iconColor: status.iconColor,
-  textColor: status.textColor,
-  filter: { accessorKey: "status", value: status.value, mode: "is" },
-}));
+const statusTabs = tabsOf("status", QUOTE_STATUSES);
 
 /**
  * The quotes Helio sends its customers: drafted with their lines, sent for
@@ -60,20 +54,10 @@ export class PageHelioQuotes extends PageController(
     pageSize: 25,
     tabs: statusTabs,
     views: quoteViews,
-    quickFilters: [
-      { field: "customer", label: "$helio.sales.quotes.quickFilters.customer" },
-    ],
+    quickFilters: [{ field: "customer" }],
     queryParamFilters: {
-      customer: {
-        field: "customer",
-        visible: true,
-        label: "$helio.sales.quotes.chips.customer",
-      },
-      deal: {
-        field: "deal",
-        visible: true,
-        label: "$helio.sales.quotes.chips.deal",
-      },
+      customer: { field: "customer", visible: true },
+      deal: { field: "deal", visible: true },
     },
     expandable: {
       fieldsLabel: "$helio.sales.quotes.expand.label",

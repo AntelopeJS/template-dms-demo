@@ -10,7 +10,7 @@ import { ruleJourneys } from "./journeys-rules.mts";
 import { serverJourneys } from "./journeys-servers.mts";
 import { execute, workspaceJourneys } from "./journeys-workspaces.mts";
 import { items, keys, pick, text, type Json } from "./json.mts";
-import { provisioned } from "./provisioning.mts";
+import { startProvisioned } from "./provisioning.mts";
 import {
   call,
   createOwner,
@@ -19,13 +19,11 @@ import {
   literal,
   query,
   scaffolded,
-  startBackend,
   type Backend,
   type Owner,
 } from "./project.mts";
 
 const CUSTOMERS = helioTable("helio_customers");
-const SIMULATORS_OFF = { HELIO_SIMULATORS: "off" };
 const NEW_CUSTOMER = {
   name: "Verify Solar SRL",
   kind: "business",
@@ -398,14 +396,7 @@ const helioData: Journey = {
     "Helio's tables live in the DMS's tenant schema, as the `helio_*` tables the template names, and its customers hold the fields `Customer` declares: the list answers every stored row, the Projects page's first 25 projects answer within 2 s, the guarded routes refuse a request without a token, a business needs a valid VAT number and is found by it with or without its dots, and only an archived customer can be deleted",
   async run(context) {
     const project = await scaffolded(context);
-    const backend = await startBackend(context, project, {
-      env: SIMULATORS_OFF,
-    });
-    await provisioned(
-      context,
-      backend.app,
-      "psql reads the default tenant's provisioning",
-    );
+    const backend = await startProvisioned(context, project);
     const owner = await createOwner(context, backend);
     await checkStoredSchema(context);
     const customerId = await checkStoredCustomers(context, backend, owner);
@@ -468,12 +459,7 @@ const restart: Journey = {
     "the first start provisions the default tenant with every Helio step, and a second start on the same database writes no Helio data twice: every demo collection and the tenants, plans, e-mail templates and media folders Helio provisions keep their counts, a plan gets a page registered since but not one an operator removed, and the setup token the second start prints creates the owner",
   async run(context) {
     const project = await scaffolded(context);
-    const first = await startBackend(context, project, { env: SIMULATORS_OFF });
-    await provisioned(
-      context,
-      first.app,
-      "psql reads the default tenant's provisioning",
-    );
+    const first = await startProvisioned(context, project);
     const before = await query(
       context,
       "psql counts the rows after the first start",
@@ -495,14 +481,7 @@ const restart: Journey = {
       ),
     ]);
     await editStarterPlan(context);
-    const second = await startBackend(context, project, {
-      env: SIMULATORS_OFF,
-    });
-    await provisioned(
-      context,
-      second.app,
-      "psql reads the default tenant's provisioning again",
-    );
+    const second = await startProvisioned(context, project);
     const after = await query(
       context,
       "psql counts the rows after the second start",

@@ -4,6 +4,7 @@ import { mailInvoiceReminder } from "../platform/mailing/send";
 import { CustomerModel } from "../crm/database";
 import { type ActivityEntry, logActivity } from "../dashboard/log";
 import { teamIdsByRole } from "../shared/roster";
+import { moveStatus } from "../shared/move-status";
 import { rowId } from "../shared/row-id";
 import { DAY_MS } from "../shared/seed";
 import { PAYMENT_METHODS } from "./controller";
@@ -144,32 +145,7 @@ async function pickInvoices(
     .filter((invoice): invoice is Invoice => !!invoice && accepts(invoice));
 }
 
-/**
- * Writes `status` and `patch` on an invoice that still has the status it was
- * read in, and answers whether it did. A payment, a cancellation and the sweep
- * may all have read it at once: the database lets one through.
- */
-async function moveInvoice(
-  tenantId: string,
-  invoice: Invoice,
-  status: InvoiceStatus,
-  patch: Partial<Invoice> = {},
-): Promise<boolean> {
-  const outcome = await GetModel(InvoiceModel, tenantId)
-    .table.atomicMutation(invoice._id, {
-      type: "update",
-      revisionField: "status",
-      expectedRevision: invoice.status,
-      nextRevision: status,
-      patch,
-    })
-    .run();
-  if (outcome === "unknown")
-    throw new Error(`Invoice ${invoice._id}: write outcome unknown`);
-  return outcome === "applied";
-}
-
-/** Moves each of `invoices` with `moveInvoice`, and answers those it moved. */
+/** Moves each of `invoices` with `moveStatus`, and answers those it moved. */
 async function moveInvoices(
   tenantId: string,
   invoices: Invoice[],
@@ -177,7 +153,9 @@ async function moveInvoices(
   patch?: Partial<Invoice>,
 ): Promise<Invoice[]> {
   const moved = await Promise.all(
-    invoices.map((invoice) => moveInvoice(tenantId, invoice, status, patch)),
+    invoices.map((invoice) =>
+      moveStatus(InvoiceModel, tenantId, invoice, status, patch),
+    ),
   );
   return invoices.filter((_, index) => moved[index]);
 }

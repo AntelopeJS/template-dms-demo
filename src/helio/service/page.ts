@@ -19,12 +19,8 @@ import {
 import { QuickAction } from "@antelopejs/interface-dms/quick-actions";
 import { helioOperationsCategory } from "../category";
 import { helioQuickActions } from "../shared/quick-actions";
-import {
-  assertCanRun,
-  assertCanWriteTickets,
-  setTicketWriteAction,
-} from "./access";
-import { logTicketReopened, ticketClosed } from "./activity";
+import { assertCan } from "./access";
+import { logTicketsReopened, ticketClosed } from "./activity";
 import { ticketAssigneeController, ticketHolders } from "./assignees";
 import { ticketController } from "./controller";
 import { TicketModel } from "./database";
@@ -128,7 +124,7 @@ export class PageHelioService extends PageController(
     liveHold: {
       whileOnScreen: true,
       whileSearching: true,
-      missedLabel: "$helio.service.live.newTickets",
+      missedLabel: "$helio.service.live.missed",
     },
     queryParamFilters: {
       ticket: {
@@ -202,12 +198,12 @@ export class PageHelioService extends PageController(
           isClosedTicketStatus(status) &&
           !isClosedTicketStatus(current.status)
         )
-          return () => ticketClosed(tenantId, id, status);
+          return (ticket) => ticketClosed(tenantId, ticket);
         if (
           !isClosedTicketStatus(status) &&
           isClosedTicketStatus(current.status)
         )
-          return () => logTicketReopened(tenantId, id);
+          return (ticket) => logTicketsReopened(tenantId, [ticket]);
         return undefined;
       },
     },
@@ -253,20 +249,16 @@ export class PageHelioService extends PageController(
     @Context() ctx: RequestContext,
     @AuthUser() user: User,
   ): Promise<ConfirmDialogSerialized> {
-    await assertCanWriteTickets(ctx, user);
+    await assertCan(ticketController, "edit", ctx, user);
     return serializeConfirmDialog(
       assignDialog(await ticketHolders(this.tenantId)),
     );
   }
 }
 
-setTicketWriteAction(PageHelioService.table.getAction("edit"));
-
-/** The desk table's `list` action, which the menu badge count requires. */
-const listTickets = PageHelioService.table.getAction("list");
 PageHelioService.table.navBadge({
   count: async (ctx, user) => {
-    await assertCanRun(listTickets, ctx, user);
+    await assertCan(ticketController, "list", ctx, user);
     const tenantId = await openWorkspace(getRequestTenantId(ctx));
     const open = await GetModel(TicketModel, tenantId)
       .table.filter((ticket) => ticket.key("resolvedAt").default(null).eq(null))

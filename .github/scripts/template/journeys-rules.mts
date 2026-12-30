@@ -8,11 +8,10 @@ import {
   literal,
   query,
   scaffolded,
-  startBackend,
   type Api,
   type Reply,
 } from "./project.mts";
-import { firstReminders, provisioned } from "./provisioning.mts";
+import { firstReminders, startProvisioned } from "./provisioning.mts";
 import { rowId, type Workspace } from "./walk-rows.mts";
 
 const ROLES = helioTable("roles");
@@ -519,14 +518,7 @@ const memberRules: Journey = {
     "a member reads and writes what their role covers, whichever route answers it: a project's page tells of its customer, its quote and its invoices only what the member may list in their tables",
   async run(context) {
     const project = await scaffolded(context);
-    const backend = await startBackend(context, project, {
-      env: { HELIO_SIMULATORS: "off" },
-    });
-    await provisioned(
-      context,
-      backend.app,
-      "psql reads the default tenant's provisioning",
-    );
+    const backend = await startProvisioned(context, project);
     await createOwner(context, backend);
     await firstReminders(context);
     await checkProjectAccess(context, backend);

@@ -4,9 +4,10 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { InvoiceModel } from "../finance/database";
 import { QuoteModel } from "../sales/database";
 import { nextNumber } from "../settings/number-pattern";
+import { isBlank } from "../shared/body-defaults";
 import { helioNow } from "../shared/clock";
 import { localTime } from "../shared/office-time";
-import { isObject, isText, type JsonValue } from "../shared/json";
+import { isObject, isText } from "../shared/json";
 import {
   type Project,
   ProjectModel,
@@ -48,14 +49,8 @@ async function nextProjectCode(tenantId: string): Promise<string> {
   const codes = projects
     .map((project) => project.code)
     .filter((code) => code.length < CODE_MAX_LENGTH);
-  return nextNumber(CODE_PATTERN, new Date(helioNow()), codes, CODE_PATTERN);
+  return nextNumber(CODE_PATTERN, new Date(helioNow()), codes);
 }
-
-/** Whether a body value is missing: absent, null or a blank string. */
-const blank = (value: JsonValue | undefined): boolean =>
-  value === undefined ||
-  value === null ||
-  (isText(value) && value.trim() === "");
 
 /**
  * Fills in the code the body of a new project leaves empty. The table's `new`
@@ -65,7 +60,7 @@ export async function fillProjectCode(
   tenantId: string,
   body: Partial<Pick<Project, "code">>,
 ): Promise<void> {
-  if (blank(body.code)) body.code = await nextProjectCode(tenantId);
+  if (isBlank(body.code)) body.code = await nextProjectCode(tenantId);
 }
 
 /**
@@ -190,7 +185,7 @@ export async function assertQuoteOfCustomer(
   customer: string | null | undefined,
   quote: string | null | undefined,
 ): Promise<void> {
-  if (blank(customer) || blank(quote) || !isText(quote)) return;
+  if (isBlank(customer) || isBlank(quote) || !isText(quote)) return;
   const row = await GetModel(QuoteModel, tenantId).get(quote);
   if (row && row.customer !== customer) {
     throw new HTTPResult(400, {

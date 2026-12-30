@@ -106,10 +106,6 @@ export default defineConfig({
         auth: {
           jwtSecret: "dev",
         },
-        frontend: {
-          /** Generated in .antelope/dms-dev.json in development; set DMS_BOOTSTRAP_SECRET for builds. */
-          bootstrapSecret: "",
-        },
       },
     },
     "dms-api": {

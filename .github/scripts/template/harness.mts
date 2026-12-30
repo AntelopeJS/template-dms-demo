@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { createServer, type AddressInfo, type Server } from "node:net";
 import { isAbsolute, join, relative } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { parseJson, type Json } from "./json.mts";
 import { journeyProcesses, running, withDescendants } from "./processes.mts";
@@ -379,28 +380,21 @@ export class JourneyContext {
     ]);
   }
 
-  /** Builds `<work>/<key>` with `build` once per run, then gives every later journey its own copy of that build. */
-  async prepared(
-    key: string,
-    build: (folder: string) => Promise<void>,
-  ): Promise<string> {
-    const folder = join(this.work, key);
-    const kept = this.run.prepared.get(key);
+  /** Builds the scaffolded project once per run, then gives every later journey its own copy of that build. */
+  async prepared(build: (folder: string) => Promise<void>): Promise<string> {
+    const folder = join(this.work, "scaffolded");
+    const kept = this.run.prepared;
     if (kept !== undefined) {
       execFileSync("cp", ["-a", "--reflink=auto", kept, folder]);
       relink(kept, folder);
       return folder;
     }
     mkdirSync(folder);
-    const before = this.failures.length;
     await build(folder);
-    if (this.failures.length === before) {
-      const copy = join(this.run.dir, "prepared", key);
-      mkdirSync(join(copy, ".."), { recursive: true });
-      execFileSync("cp", ["-a", "--reflink=auto", folder, copy]);
-      relink(folder, copy);
-      this.run.prepared.set(key, copy);
-    }
+    const copy = join(this.run.dir, "prepared");
+    execFileSync("cp", ["-a", "--reflink=auto", folder, copy]);
+    relink(folder, copy);
+    this.run.prepared = copy;
     return folder;
   }
 
@@ -534,10 +528,7 @@ export function outputOf(app: App): string {
   return `${read("stdout.txt")}\n${read("stderr.txt")}`;
 }
 
-/** Waits `ms` milliseconds. */
-export function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+export { sleep };
 
 function isAddress(
   address: ReturnType<Server["address"]>,

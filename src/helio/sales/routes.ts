@@ -9,7 +9,6 @@ import {
 } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { User } from "@antelopejs/interface-dms/auth/db";
-import type { Action } from "@antelopejs/interface-dms/component";
 import {
   type ConfirmDialogSerialized,
   serializeConfirmDialog,
@@ -34,21 +33,17 @@ import { PageHelioQuotes } from "./page";
 import { attachment } from "../shared/attachment";
 import { helioNow } from "../shared/clock";
 import { isText, type JsonValue } from "../shared/json";
+import { moveStatus } from "../shared/move-status";
+import { requireTableAction } from "../shared/table-access";
 import { REASON_LENGTH } from "../shared/text-limits";
 import { WorkspaceId } from "../shared/workspace";
 
 /**
- * An action of the quotes table, whose permissions guard these routes: reading
- * a quote (its document, its link) takes `list`, moving it along its life cycle
- * takes `edit`.
+ * The permissions guarding these routes: reading a quote (its document, its
+ * link) takes `list`, moving it along its life cycle takes `edit`.
  */
-function tableAction(id: string): Action {
-  const action = PageHelioQuotes.table.getAction(id);
-  if (!action) throw new Error(`The quotes table has no '${id}' action`);
-  return action;
-}
-const canRead = tableAction("list");
-const canEdit = tableAction("edit");
+const canRead = requireTableAction(PageHelioQuotes.table, "list");
+const canEdit = requireTableAction(PageHelioQuotes.table, "edit");
 
 function refuse(status: number, message: string): HTTPResult {
   return new HTTPResult(status, { message });
@@ -97,18 +92,8 @@ async function moveQuote(
   status: QuoteStatus,
   patch: Partial<Quote>,
 ): Promise<void> {
-  const outcome = await GetModel(QuoteModel, tenantId)
-    .table.atomicMutation(quote._id, {
-      type: "update",
-      revisionField: "status",
-      expectedRevision: quote.status,
-      nextRevision: status,
-      patch,
-    })
-    .run();
-  if (outcome === "unknown")
-    throw new Error(`Quote ${quote._id}: write outcome unknown`);
-  if (outcome !== "applied") throw notInStatus(quote.status);
+  if (!(await moveStatus(QuoteModel, tenantId, quote, status, patch)))
+    throw notInStatus(quote.status);
 }
 
 /** The reason typed when rejecting a quote, refused (400) when the quote could not keep it. */

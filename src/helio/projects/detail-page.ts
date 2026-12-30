@@ -46,7 +46,6 @@ const HEADER_ACTIONS = [
       url: projectDetailRoute("directions"),
       newTab: true,
     },
-    order: 0,
   },
   {
     id: "edit",
@@ -56,7 +55,6 @@ const HEADER_ACTIONS = [
       type: "page" as const,
       url: `${PROJECT_PAGE_URL}/{{params.id}}?${SECTION_KEY}=details`,
     },
-    order: 1,
   },
   {
     id: "done",
@@ -66,12 +64,10 @@ const HEADER_ACTIONS = [
     target: {
       type: "api" as const,
       url: projectDetailRoute("done"),
-      method: "POST" as const,
       successMessage: "$helio.projects.detail.done.success",
     },
     confirm: { from: projectDetailRoute("done-confirm") },
     permission: PageHelioProjects.table.getAction("edit"),
-    order: 2,
   },
 ];
 

@@ -24,7 +24,6 @@
       },
       "snapshot": {
         "label": "En ce moment",
-        "money": "{amount}",
         "pipeline": "Pipeline ouvert",
         "pipelineDetail": "{count} affaire en cours, {weighted} pondérés | {count} affaires en cours, {weighted} pondérés",
         "worksites": "Chantiers en cours",

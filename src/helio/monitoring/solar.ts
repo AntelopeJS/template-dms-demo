@@ -1,7 +1,5 @@
-import { DAY_MS } from "../shared/seed";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "../shared/seed";
 
-const HOUR_MS = 60 * 60 * 1000;
-const MINUTE_MS = 60 * 1000;
 const YEAR_DAYS = 365;
 const SUMMER_SOLSTICE_DOY = 172;
 /** Solar noon in Liège (5.57° E) falls around 11:40 UTC all year round. */

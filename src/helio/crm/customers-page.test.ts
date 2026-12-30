@@ -3,16 +3,31 @@ import { afterEach, describe, it, mock } from "node:test";
 import { GetMetadata } from "@antelopejs/interface-core";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { TableViewMeta } from "@antelopejs/interface-dms/base/table-view";
+import "../catalog";
+import "../projects";
+import {
+  productCategoryController,
+  productFamilyController,
+} from "../catalog/category-controller";
+import { onSaleProductController } from "../catalog/on-sale-controller";
+import { productController } from "../catalog/product-controller";
 import { invoiceController } from "../finance/controller";
 import { Invoice, InvoiceModel } from "../finance/database";
+import { invoiceEditAction, invoiceListAction } from "../finance/table";
 import { siteController } from "../monitoring/controller";
-import { projectController } from "../projects/controller";
+import { projectController } from "../projects/project-controller";
+import { projectTaskController } from "../projects/task-controller";
 import { Project, ProjectModel } from "../projects/database";
+import { quoteRowActions } from "../sales/actions";
 import { quoteController } from "../sales/controller";
 import { Quote, QuoteModel } from "../sales/database";
+import { PageHelioQuotes } from "../sales/page";
 import { ticketController } from "../service/controller";
+import { ticketTabs } from "../service/table-options";
 import { testRequest } from "../shared/new-guard.test-helper";
 import { storeRows } from "../shared/stored-rows.test-helper";
+import { requireTableAction } from "../shared/table-access";
+import { PageHelioTeam } from "../team/page";
 import { customerController, dealController } from "./controller";
 import { HelioCrmRoutes } from "./customer-routes";
 import { PageHelioCustomers } from "./customers-page";
@@ -118,5 +133,71 @@ void describe("the deletion of an archived customer", () => {
       deals.map(({ customerName }) => customerName),
       ["", "Martin"],
     );
+  });
+});
+
+void describe("customer rename, links, tabs and registered controllers", () => {
+  void it("syncs deal and quote customer names when a customer is renamed", async () => {
+    const { controllerGuards } = GetMetadata(customerController, TableViewMeta);
+    const customers = [
+      Object.assign(new Customer(), { _id: "c1", name: "Solar New" }),
+    ];
+    const deals = [
+      Object.assign(new Deal(), {
+        _id: "d1",
+        customer: "c1",
+        customerName: "Solar Old",
+        stage: "proposal" as const,
+      }),
+    ];
+    const quotes = [
+      Object.assign(new Quote(), {
+        _id: "q1",
+        customer: "c1",
+        customerName: "Solar Old",
+      }),
+    ];
+    storeRows(CustomerModel, customers);
+    storeRows(DealModel, deals);
+    storeRows(QuoteModel, quotes);
+    const afterEdit = await controllerGuards?.edit?.(testRequest, {
+      id: "c1",
+      body: { name: "Solar New" },
+      current: { _id: "c1", name: "Solar Old" },
+    });
+    await afterEdit?.(
+      Object.assign(new customerController(), { _id: "c1", name: "Solar New" }),
+    );
+    assert.strictEqual(deals[0]?.customerName, "Solar New");
+    assert.strictEqual(quotes[0]?.customerName, "Solar New");
+  });
+
+  void it("exposes expected links, tabs, actions and registered domain controllers", () => {
+    assert.ok(requireTableAction(PageHelioCustomers.table, "delete"));
+    assert.ok(invoiceListAction);
+    assert.ok(invoiceEditAction);
+    assert.ok(PageHelioQuotes.table.getAction("list"));
+    assert.ok(PageHelioQuotes.table.getAction("edit"));
+    assert.ok(PageHelioTeam);
+    assert.deepStrictEqual(
+      quoteRowActions.custom
+        ?.filter((a) => a.id === "customer" || a.id === "deals")
+        .map((a) => a.target.type === "page" && a.target.url),
+      [
+        "/helio/sales/customers?record={{row.customer._id}}",
+        "/helio/sales/pipeline?customer={{row.customer._id}}",
+      ],
+    );
+    assert.ok(ticketTabs.length === 5);
+    for (const ctrl of [
+      productCategoryController,
+      productFamilyController,
+      productController,
+      onSaleProductController,
+      projectController,
+      projectTaskController,
+    ]) {
+      assert.ok(ctrl);
+    }
   });
 });

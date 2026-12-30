@@ -28,8 +28,7 @@ const CLOSED_PROBABILITY: Partial<Record<DealStage, number>> = {
  * The fields of a deal that derive from others: its probability once closed,
  * its weighted amount (amount × probability), whether it is still open
  * (neither won nor lost), its customer's name (for the search), and the loss
- * reason, kept on a lost deal only (the form hides it on the other stages, and
- * a hidden field would otherwise keep the value it held).
+ * reason, kept on a lost deal only.
  *
  * They are stored rather than declared `@Computed`, for two reasons seen on
  * this DMS version: the data API materializes a `@Computed` field only while a

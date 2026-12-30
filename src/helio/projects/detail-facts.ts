@@ -2,7 +2,6 @@ import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-list";
 import type { MeterSegment } from "@antelopejs/interface-dms/base/meter";
 import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
-import type { Tone } from "@antelopejs/interface-dms/base/types";
 import { isBilled } from "../finance/kpis";
 import { formatVat } from "../settings/company";
 import type { TeamMember } from "../team/database";
@@ -13,28 +12,17 @@ import {
   isLate,
   type ProjectBundle,
 } from "./detail-data";
-import type { Project, ProjectStatus } from "./database";
+import type { Project } from "./database";
 import { directionsUrl, projectPageUrl, recordLink } from "./links";
 import { PROJECT_STATUSES, PROJECT_TYPES } from "./project-controller";
-
-/** The tone each project status is shown in. */
-const STATUS_TONES: Record<ProjectStatus, Tone> = {
-  planned: "neutral",
-  scheduled: "info",
-  in_progress: "primary",
-  inspection: "secondary",
-  done: "success",
-  on_hold: "warning",
-};
 
 const day = (date: Date) =>
   ({ type: "date", value: date.toISOString(), format: "medium" }) as const;
 
 const count = (value: number) => ({ type: "count", value }) as const;
 
-export function statusLabel(status: string): string {
-  return PROJECT_STATUSES.find((item) => item.value === status)?.label ?? "";
-}
+const statusOf = (status: string) =>
+  PROJECT_STATUSES.find((item) => item.value === status);
 
 function typeLabel(type: string): string {
   return PROJECT_TYPES.find((item) => item.value === type)?.label ?? "";
@@ -83,6 +71,7 @@ export function projectFacts(
     copy: Boolean(quote),
   };
   const address = addressLine(project);
+  const status = statusOf(project.status);
   return [
     {
       id: "code",
@@ -111,9 +100,9 @@ export function projectFacts(
     {
       id: "status",
       label: "$helio.projects.columns.status",
-      value: statusLabel(project.status),
+      value: status?.label ?? "",
       type: "status",
-      tone: STATUS_TONES[project.status],
+      tone: status?.iconColor,
     },
     {
       id: "lead",
@@ -225,7 +214,7 @@ export function projectStats(
     tone: totals.overdue > 0 ? "error" : "success",
     eyebrow: "$helio.projects.detail.stats.invoiced",
     value: {
-      key: "$helio.projects.detail.stats.money",
+      key: "$helio.amount",
       params: { amount: money(totals.invoiced) },
     },
     detail:
@@ -244,9 +233,9 @@ export function projectStats(
     {
       id: "status",
       icon: status?.icon,
-      tone: STATUS_TONES[project.status],
+      tone: status?.iconColor,
       eyebrow: "$helio.projects.detail.stats.status",
-      value: statusLabel(project.status),
+      value: status?.label ?? "",
       detail: late
         ? "$helio.projects.detail.stats.late"
         : {

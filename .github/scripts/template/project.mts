@@ -47,7 +47,7 @@ export function literal(value: string): string {
  * installed. The run builds it once under the `scaffolded` key, so every journey of the run copies one build.
  */
 export async function scaffolded(context: JourneyContext): Promise<string> {
-  return context.prepared("scaffolded", async (project) => {
+  return context.prepared(async (project) => {
     const init = await context.scaffold("ajs project init", project);
     context.expect(init.step, [exitIs(init, 0)], { critical: true });
     const install = await context.command(

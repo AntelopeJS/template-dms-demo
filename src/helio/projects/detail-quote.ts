@@ -1,7 +1,7 @@
 import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-list";
 import type { Tone } from "@antelopejs/interface-dms/base/types";
 import type { Quote, QuoteStatus } from "../sales/database";
-import { QUOTE_STATUSES } from "../sales/controller";
+import { QUOTE_STATUSES } from "../sales/options";
 import { recordLink } from "./links";
 
 /** The tone each quote status is shown in. */

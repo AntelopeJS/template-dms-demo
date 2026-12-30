@@ -1,10 +1,17 @@
 import assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
+import { GetModel } from "@antelopejs/interface-database-decorators";
+import { User } from "@antelopejs/interface-dms/auth/db";
+import * as realtime from "@antelopejs/interface-dms/realtime";
 import { Activity, ActivityModel } from "../dashboard/database";
 import { Invoice, InvoiceModel, type InvoiceStatus } from "../finance/database";
+import { Quote, QuoteModel, type QuoteStatus } from "../sales/database";
+import * as quoteExpiry from "../sales/expiry";
+import type { InstallationType } from "../sales/lines";
+import { HelioQuoteRoutes } from "../sales/routes";
 import { helioNow } from "../shared/clock";
-import { storeRows } from "../shared/stored-rows.test-helper";
-import { Customer } from "../crm/database";
+import { storeRows, storeTransitions } from "../shared/stored-rows.test-helper";
+import { Customer, CustomerModel } from "../crm/database";
 import { countActivity, projectActivity } from "./detail-activity";
 import {
   addressLine,
@@ -12,8 +19,26 @@ import {
   loadInvoices,
   type ProjectBundle,
 } from "./detail-data";
-import { customerContact, invoicingMeter, projectFacts } from "./detail-facts";
-import { Project, type ProjectStatus } from "./database";
+import {
+  customerContact,
+  invoicingMeter,
+  projectFacts,
+  projectStats,
+} from "./detail-facts";
+import { PageHelioProject } from "./detail-page";
+import { quoteFacts } from "./detail-quote";
+import { HelioProjectDetailApi } from "./detail-routes";
+import { invoicesPanel, tasksPanel } from "./detail-tabs";
+import {
+  Project,
+  ProjectModel,
+  type ProjectStatus,
+  ProjectTaskModel,
+} from "./database";
+import { recordLink } from "./links";
+import { PageHelioProjects } from "./list-page";
+import { PROJECT_STATUSES, PROJECT_TYPES } from "./project-controller";
+import { PROJECT_TASK_STATUSES } from "./task-controller";
 import { TeamMember } from "../team/database";
 
 const TENANT = "default";
@@ -164,5 +189,120 @@ void describe("the history of a project page", () => {
   void it("says a paused project started only when it did", async () => {
     assert.deepStrictEqual(await historyOf("on_hold", -7, []), []);
     assert.strictEqual((await historyOf("on_hold", -7, [started])).length, 1);
+  });
+});
+
+void describe("project statuses, links, tabs and status transitions", () => {
+  void it("derives status tones and labels from PROJECT_STATUSES and links from Helio pages", () => {
+    for (const item of PROJECT_STATUSES) {
+      const moved = Object.assign(new Project(), project, {
+        status: item.value,
+      });
+      const fact = projectFacts(bundleOf({ project: moved })).find(
+        ({ id }) => id === "status",
+      );
+      const stat = projectStats(bundleOf({ project: moved })).find(
+        ({ id }) => id === "status",
+      );
+      assert.strictEqual(fact?.value, item.label);
+      assert.strictEqual(fact?.tone, item.iconColor);
+      assert.strictEqual(stat?.value, item.label);
+      assert.strictEqual(stat?.tone, item.iconColor);
+      assert.strictEqual(item.iconColor, item.textColor);
+    }
+    for (const taskStatus of PROJECT_TASK_STATUSES) {
+      assert.strictEqual(taskStatus.iconColor, taskStatus.textColor);
+    }
+    assert.strictEqual(
+      recordLink("customer", "c1"),
+      "/helio/sales/customers?record=c1",
+    );
+    assert.strictEqual(
+      recordLink("quote", "q1"),
+      "/helio/sales/quotes?record=q1",
+    );
+    assert.strictEqual(
+      recordLink("invoice", "i1"),
+      "/helio/invoices?record=i1",
+    );
+    assert.strictEqual(
+      recordLink("member", "m1"),
+      "/helio/operations/team?record=m1",
+    );
+    const installTypes: InstallationType[] = PROJECT_TYPES.map((t) => t.value);
+    assert.strictEqual(installTypes.length, 4);
+  });
+
+  void it("maps quote statuses and builds project detail panels and page", () => {
+    for (const status of [
+      "draft",
+      "sent",
+      "accepted",
+      "rejected",
+      "expired",
+    ] satisfies QuoteStatus[]) {
+      const quote = Object.assign(new Quote(), {
+        _id: "q1",
+        number: "Q-2026-0001",
+        status,
+        issuedAt: new Date("2026-05-01"),
+        subtotal: 10_000,
+        vatRate: 0.21,
+        total: 12_100,
+      });
+      const fact = quoteFacts(quote).find(({ id }) => id === "status");
+      assert.ok(fact?.value);
+    }
+    assert.ok(PageHelioProject);
+    assert.ok(PageHelioProjects.table);
+    assert.ok(tasksPanel());
+    assert.ok(invoicesPanel());
+  });
+
+  void it("moves project and quote statuses atomically and rejects conflicts", async () => {
+    mock.method(realtime, "PublishMessage", async () => undefined);
+    const active = Object.assign(new Project(), project, {
+      _id: "p-run",
+      status: "in_progress" as const,
+    });
+    const projects = [active];
+    storeRows(ProjectModel, projects);
+    storeTransitions(GetModel(ProjectModel, TENANT).table, projects);
+    storeRows(ProjectTaskModel, []);
+    storeRows(ActivityModel, []);
+    const projectApi = Object.assign(new HelioProjectDetailApi(), {
+      tenantId: TENANT,
+    });
+    const res = await projectApi.markDone(new User(), "p-run");
+    assert.deepStrictEqual(res, { ok: true });
+    assert.strictEqual(active.status, "done");
+    await assert.rejects(projectApi.markDone(new User(), "p-run"), {
+      status: 409,
+    });
+
+    const quote = Object.assign(new Quote(), {
+      _id: "q-send",
+      number: "Q-2026-0010",
+      customer: "c1",
+      validUntil: new Date("2027-01-01"),
+    });
+    quote.status = "draft";
+    const quotes = [quote];
+    mock.method(quoteExpiry, "expireLapsedQuotes", async () => undefined);
+    storeRows(QuoteModel, quotes);
+    storeTransitions(GetModel(QuoteModel, TENANT).table, quotes);
+    storeRows(CustomerModel, [
+      Object.assign(new Customer(), { _id: "c1", name: "Dupont" }),
+    ]);
+    const quoteApi = Object.assign(new HelioQuoteRoutes(), {
+      tenantId: TENANT,
+    });
+    await assert.rejects(
+      quoteApi.reject("q-send", { reason: "no" }, new User()),
+      { status: 409 },
+    );
+    quote.status = "sent";
+    await quoteApi.reject("q-send", { reason: "price" }, new User());
+    assert.strictEqual(quote.status, "rejected");
   });
 });

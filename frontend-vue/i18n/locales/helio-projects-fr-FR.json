@@ -127,7 +127,6 @@
         "invoiceIssued": "Facture {number} émise",
         "invoicePaid": "Facture {number} payée",
         "invoiceOverdue": "Facture {number} en retard de paiement",
-        "amount": "{amount}",
         "by": "par {name}"
       },
       "detail": {
@@ -171,7 +170,6 @@
           "tasksValue": "{done} sur {total}",
           "tasksOpen": "plus rien à faire | {count} encore ouverte | {count} encore ouvertes",
           "invoiced": "Facturé TVAC",
-          "money": "{amount}",
           "due": "{amount} restant dû",
           "settled": "Plus rien à payer",
           "noTasks": "Aucune tâche",

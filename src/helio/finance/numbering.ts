@@ -2,7 +2,7 @@ import { HTTPResult } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { defaultVatRate } from "../sales/vat-rate";
 import { currentSettings } from "../settings/current";
-import { DEFAULT_INVOICE_PATTERN, pickerDay } from "../settings/defaults";
+import { pickerDay } from "../settings/defaults";
 import { nextNumber } from "../settings/number-pattern";
 import { isBlank } from "../shared/body-defaults";
 import { isText } from "../shared/json";
@@ -36,7 +36,6 @@ async function nextInvoiceNumber(
     settings.invoiceNumberPattern,
     date,
     used,
-    DEFAULT_INVOICE_PATTERN,
     (candidate) => !references.has(structuredReference(candidate)),
   );
 }

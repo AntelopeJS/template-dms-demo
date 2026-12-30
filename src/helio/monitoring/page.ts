@@ -39,14 +39,14 @@ import {
 } from "./stats";
 import { fleetTable } from "./table";
 import { helioNow } from "../shared/clock";
+import { parseInstant } from "../shared/period";
 import { openWorkspace } from "../platform/workspace-data";
 import { WorkspaceId } from "../shared/workspace";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 
 /** The instant a held table froze its rows at, else now. */
 function heldAt(query: URLSearchParams): number {
-  const held = Date.parse(query.get("liveHeldAt") ?? "");
-  return Number.isFinite(held) ? held : helioNow();
+  return parseInstant(query.get("liveHeldAt")) ?? helioNow();
 }
 
 async function findSite(tenantId: string, id: string): Promise<FleetSite> {

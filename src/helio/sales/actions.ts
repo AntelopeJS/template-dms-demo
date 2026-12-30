@@ -4,7 +4,8 @@ import {
   type TableViewRowActionOptions,
 } from "@antelopejs/interface-dms/base/table-view";
 import type { CustomRowAction } from "@antelopejs/interface-dms/base/types/row-action";
-import { CUSTOMER_QUICK_VIEW_URL, PIPELINE_URL } from "../crm/links";
+import { CUSTOMER_QUICK_VIEW_URL } from "../crm/links";
+import { HELIO_PAGES } from "../dashboard/links";
 import { quoteController, type QuoteRow } from "./controller";
 import { REASON_LENGTH } from "../shared/text-limits";
 import { quoteActionUrl } from "./links";
@@ -153,7 +154,7 @@ const openDeals: CustomRowAction<QuoteRow> = {
   icon: "i-ph-kanban",
   target: {
     type: "page",
-    url: `${PIPELINE_URL}?customer={{row.customer._id}}`,
+    url: `${HELIO_PAGES.pipeline}?customer={{row.customer._id}}`,
   },
 };
 

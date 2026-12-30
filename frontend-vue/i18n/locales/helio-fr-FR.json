@@ -1,5 +1,6 @@
 {
   "helio": {
+    "amount": "{amount}",
     "nav": {
       "root": "Helio",
       "sales": "Ventes",

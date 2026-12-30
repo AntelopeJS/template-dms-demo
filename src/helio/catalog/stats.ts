@@ -70,7 +70,7 @@ function stockValueItem(products: Product[]) {
     icon: "i-ph-warehouse",
     eyebrow: "$helio.catalog.stats.stockValue",
     value: {
-      key: "$helio.catalog.stats.amount",
+      key: "$helio.amount",
       params: {
         amount: {
           type: "money",

@@ -9,6 +9,7 @@ import {
 import type { ConfirmDialog } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import type { CustomRowAction } from "@antelopejs/interface-dms/base/types/row-action";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
+import { tabsOf } from "../shared/table-access";
 import type { TeamMember } from "../team/database";
 import { ticketController, type TicketRow } from "./controller";
 import { SERVICE_DESK_PATH, TICKET_STATUSES } from "./options";
@@ -105,14 +106,7 @@ export const ticketViews: TableViewViewsOptions = {
 };
 
 /** One tab per status. */
-export const ticketTabs: TableViewTab[] = TICKET_STATUSES.map((status) => ({
-  id: status.value,
-  label: status.label,
-  icon: status.icon,
-  iconColor: status.iconColor,
-  textColor: status.textColor,
-  filter: { accessorKey: "status", value: status.value, mode: "is" },
-}));
+export const ticketTabs: TableViewTab[] = tabsOf("status", TICKET_STATUSES);
 
 /** The footer of the desk: the open urgent and the waiting tickets, and the status legend. */
 export const ticketFooter: TableViewFooterOptions<TicketRow> = {

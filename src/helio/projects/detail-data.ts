@@ -7,7 +7,7 @@ import type { Customer } from "../crm/database";
 import { invoiceController } from "../finance/controller";
 import { InvoiceModel } from "../finance/database";
 import type { Invoice } from "../finance/database";
-import { isBilled } from "../finance/kpis";
+import { isBilled, sumInvoices } from "../finance/kpis";
 import { quoteController } from "../sales/controller";
 import { formatAddress } from "../platform/mailing/format";
 import { QuoteModel } from "../sales/database";
@@ -155,11 +155,9 @@ export interface InvoiceTotals {
 /** What the billed invoices of a project add up to, VAT included, in euro cents. */
 export function invoiceTotals(invoices: Invoice[]): InvoiceTotals {
   const billed = invoices.filter(isBilled);
-  const sum = (rows: Invoice[], pick: (row: Invoice) => number) =>
-    rows.reduce((total, row) => total + pick(row), 0);
   return {
-    invoiced: sum(billed, (row) => row.total),
-    due: sum(billed, (row) => row.amountDue),
+    invoiced: sumInvoices(billed, (row) => row.total),
+    due: sumInvoices(billed, (row) => row.amountDue),
     overdue: billed.filter((row) => row.status === "overdue").length,
   };
 }

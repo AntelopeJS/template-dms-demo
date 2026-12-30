@@ -33,11 +33,10 @@ import {
   Select,
   TableViewRoutes,
 } from "@antelopejs/interface-dms/base/table-view";
-import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import { ACTIVE_CUSTOMERS, customerController } from "../crm/controller";
 import { mailTicketsResolved } from "../platform/mailing/send";
 import { siteController } from "../monitoring/controller";
-import { assertCanWriteTickets } from "./access";
+import { assertCan } from "./access";
 import { logTicketsReopened, logTicketsResolved } from "./activity";
 import { isTicketHolder, ticketAssigneeController } from "./assignees";
 import {
@@ -46,23 +45,21 @@ import {
   type TicketPriority,
   type TicketStatus,
 } from "./database";
+import { announceTickets } from "./events";
 import { announcingTicket, inTurn, NUMBER_MAX_LENGTH } from "./numbering";
 import { BUILT_IN_LEVELS, type ServiceLevels, slaDueAt } from "./sla";
 import {
   isClosedTicketStatus,
-  SERVICE_TOPIC,
   TICKET_CATEGORIES,
   TICKET_CHANNELS,
   TICKET_PRIORITIES,
   TICKET_STATUSES,
 } from "./options";
 import { helioNow } from "../shared/clock";
+import { composedDay as day } from "../shared/composed-day";
 import { WorkspaceId, WorkspaceModel } from "../shared/workspace";
 
 const HOUR_MS = 60 * 60 * 1000;
-
-const day = (date: Date) =>
-  ({ type: "date", value: date.toISOString(), format: "day" }) as const;
 
 /**
  * The tickets' data controller: the generated routes of the desk table, the
@@ -423,7 +420,7 @@ class ticketDataAPI extends DataController(
     @AuthUser() user: User,
     @JSONBody() body: { assignee?: string },
   ): Promise<{ count: number }> {
-    await assertCanWriteTickets(ctx, user);
+    await assertCan(ticketController, "edit", ctx, user);
     const assignee = body?.assignee;
     if (!assignee || !(await isTicketHolder(this.tenantId, assignee))) {
       throw new HTTPResult(400, {
@@ -454,7 +451,7 @@ class ticketDataAPI extends DataController(
     @Context() ctx: RequestContext,
     @AuthUser() user: User,
   ): Promise<{ count: number }> {
-    await assertCanWriteTickets(ctx, user);
+    await assertCan(ticketController, "edit", ctx, user);
     const ids = await resolveBulkRowIds(this, ctx, user);
     const open = (await this.loadTickets(ids)).filter(
       ({ status }) => !isClosedTicketStatus(status),
@@ -476,25 +473,22 @@ class ticketDataAPI extends DataController(
   /**
    * "Reopen" on a resolved or closed ticket: it is open again, its resolution
    * date cleared, and the activity feed says so. Tickets still open are left as
-   * they are. The date is cleared with `null`, as `undefined` would leave it in
-   * place.
+   * they are.
    */
   @Post("bulk/reopen")
   async bulkReopen(
     @Context() ctx: RequestContext,
     @AuthUser() user: User,
   ): Promise<{ count: number }> {
-    await assertCanWriteTickets(ctx, user);
+    await assertCan(ticketController, "edit", ctx, user);
     const ids = await resolveBulkRowIds(this, ctx, user);
     const closed = (await this.loadTickets(ids)).filter(({ status }) =>
       isClosedTicketStatus(status),
     );
-    const reopened = Object.fromEntries([
-      ["status", "open"],
-      ["resolvedAt", null],
-    ]);
     await Promise.all(
-      closed.map(({ _id }) => this.model.update(_id, reopened)),
+      closed.map(({ _id }) =>
+        this.model.update(_id, { status: "open", resolvedAt: undefined }),
+      ),
     );
     await logTicketsReopened(this.tenantId, closed);
     return this.published(closed.map(({ _id }) => _id));
@@ -518,12 +512,7 @@ class ticketDataAPI extends DataController(
    * stats follow the topic instead.
    */
   private async published(ids: string[]): Promise<{ count: number }> {
-    if (ids.length > 0) {
-      await PublishMessage(SERVICE_TOPIC, "tickets.updated", {
-        payload: { ids },
-        tenantId: this.tenantId,
-      });
-    }
+    await announceTickets(this.tenantId, "tickets.updated", ids);
     return { count: ids.length };
   }
 }

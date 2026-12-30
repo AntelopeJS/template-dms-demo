@@ -1,5 +1,4 @@
 import { HTTPResult } from "@antelopejs/interface-api";
-import type { Action } from "@antelopejs/interface-dms/component";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import {
   ResourceForm,
@@ -10,6 +9,7 @@ import {
 import type { CustomRowAction } from "@antelopejs/interface-dms/base/types/row-action";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { assertVatRate } from "../sales/vat-rate";
+import { requireTableAction } from "../shared/table-access";
 import { logInvoicePaid } from "./actions";
 import {
   INVOICE_STATUSES,
@@ -401,12 +401,6 @@ export const invoicesTable = TableView(invoiceController, {
   },
 });
 
-function requireAction(id: string): Action {
-  const action = invoicesTable.getAction(id);
-  if (!action) throw new Error(`The invoice table has no "${id}" action`);
-  return action;
-}
-
 /** The table's permissions, guarding the page routes that act like them. */
-export const invoiceListAction = requireAction("list");
-export const invoiceEditAction = requireAction("edit");
+export const invoiceListAction = requireTableAction(invoicesTable, "list");
+export const invoiceEditAction = requireTableAction(invoicesTable, "edit");
