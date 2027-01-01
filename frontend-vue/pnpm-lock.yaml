@@ -12,8 +12,8 @@ importers:
         specifier: ^9.0.0
         version: 9.0.0
       marked:
-        specifier: ^17.0.6
-        version: 17.0.6
+        specifier: ^18.0.0
+        version: 18.4.4
       vue:
         specifier: ^3.5.45
         version: 3.5.48(typescript@6.0.3)
